@@ -109,6 +109,15 @@ Ces choix sont retenus d'un lancement à l'autre (voir [Stockage](configuration.
 - **Œuvres (à gauche) :** un clic affiche une œuvre seule, avec sa fiche (taille prévue, gain, durée, avancement) ; « Toute la file » revient à la liste complète. Sous 1 320 px de large, seules les affiches restent ; sous 1 100 px, la colonne se replie.
 - **Liste :** un panneau par œuvre, avec son gain et son préréglage ; un film seul tient sur une ligne. La densité et les colonnes se règlent dans Apparence › File d'attente. La flèche à côté de « Liste / Grille » règle la disposition : lignes ou taille des éléments, image et titre dans les lignes.
 
+### Fiche détaillée
+
+Double-clic sur un fichier de la file, ou bouton d'agrandissement de l'inspecteur. `Échap` ou **Retour à la file** la ferment ; `‹` `›` passent au fichier voisin. La page ne défile pas, quelle que soit la taille de la fenêtre.
+
+- **En-tête :** état du fichier, dossier source, Studio, et l'action du moment (encoder, mettre en pause, ouvrir la destination, réessayer).
+- **À vérifier :** une ligne sous l'en-tête, avec un bouton vers l'onglet concerné. S'il y a plusieurs points, des flèches passent de l'un à l'autre.
+- **À gauche, toujours visible :** le lecteur, puis la taille prévue (l'avancement pendant l'encodage, le bilan ensuite), le type et le préréglage.
+- **À droite, en onglets :** Pistes, Nom et dossier, Encodage, Studio (calage, coupes, chapitres), Détection, Vérification (fichier terminé) et Source. Une liste trop longue se feuillette avec des flèches ou la molette ; la commande FFmpeg complète et les détails techniques s'ouvrent dans une petite fenêtre.
+
 ## Apparence & thèmes
 
 Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` (`rencodex.appearance`, `theme`, `accentColor`, `bgColor`) et inclus dans l'export de configuration (section `appearance`).

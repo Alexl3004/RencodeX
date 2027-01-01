@@ -13,6 +13,8 @@
   import { nameTokens } from "#lib/inspector/nameTokens";
   import { conflictView, nameParts, renameTitle, sizeLine } from "#lib/inspector/outputView";
   import type { OutputExistsPolicy } from "#lib/stores/types";
+  import { inFiche } from "#components/fiche/ficheContext";
+  import Sides from "#components/fiche/Sides.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import MoreMenu from "./MoreMenu.svelte";
@@ -160,6 +162,7 @@
   ]);
 
   let showSource = $state(false);
+  const fiche = inFiche();
 </script>
 
 {#snippet alertLine(a: ApercuAlert)}
@@ -189,11 +192,13 @@
 {/snippet}
 
 {#if single}
+  <Sides>
+    {#snippet top()}
   <header class="ohead">
     <div class="ohead-main">
-      <p class="olabel">Nom du fichier final</p>
+      <p class={["olabel", fiche && "olabel--line"]} title={fiche ? single.filename : undefined}>Nom du fichier final{#if fiche}<span>d'origine : {single.filename}</span>{/if}</p>
       {#if single.output_name}<OutputNameField file={single} large />{:else}<p class="onote onote--flat">Calcul en cours…</p>{/if}
-      {#if size}<p class="osize" title={sizeHint}>{sizeLine(size)}</p>{/if}
+      {#if size && !fiche}<p class="osize" title={sizeHint}>{sizeLine(size)}</p>{/if}
     </div>
     <MoreMenu label="Autres actions sur le nom" items={more} />
   </header>
@@ -204,10 +209,12 @@
         {#each tokens as t, i (i)}<li><span>{t.text}</span><small>{t.role}</small></li>{/each}
       </ul>
     {/if}
-    <p class="onote">Nom d'origine : {single.filename}</p>
+    {#if !fiche}<p class="onote">Nom d'origine : {single.filename}</p>{/if}
   </ConfigSection>
-  <TitleSourceChoice {files} />
-  <OutputDestination {files} />
+    {/snippet}
+    {#snippet left()}<TitleSourceChoice {files} />{/snippet}
+    {#snippet right()}<OutputDestination {files} />{/snippet}
+  </Sides>
 {:else if files.length > 1}
   <TracksHead title={renameTitle(batch)} note={batchNote}>
     <MoreMenu label="Autres actions sur les noms" items={more} />
@@ -238,6 +245,9 @@
   .olabel, .osize { margin: 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
   .olabel { margin-bottom: var(--sp-2); }
   .osize { margin-top: var(--sp-3); }
+  /* Fiche détaillée : le nom d'origine tient sur la ligne du titre (la taille prévue est déjà à gauche). */
+  .olabel--line { display: flex; gap: var(--sp-5); font-weight: 600; color: var(--color-text); }
+  .olabel--line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--color-subtext); }
   .onote { margin: 0; padding: var(--sp-2) var(--sp-6); font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); overflow-wrap: anywhere; }
   .onote--flat { padding-inline: 0; }
 

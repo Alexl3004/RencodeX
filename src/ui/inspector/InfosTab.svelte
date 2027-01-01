@@ -11,6 +11,7 @@
   import { Button } from "#components/base";
   import ResultReport from "./ResultReport.svelte";
   import ConfigSection from "./ConfigSection.svelte";
+  import Sides from "#components/fiche/Sides.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import FileLines from "./FileLines.svelte";
@@ -87,6 +88,8 @@
 {/snippet}
 
 {#if file && view}
+  <Sides>
+  {#snippet left()}
   {#if resultSummaryKind(file)}<ResultReport {file} />{/if}
   <ConfigSection title="Fichier" actions={copy} flush>
     {#each sourceLines(file) as l (l.label)}<ConfigRow label={l.label} value={l.value} />{/each}
@@ -98,6 +101,8 @@
       </div>
     {/if}
   </ConfigSection>
+  {/snippet}
+  {#snippet right()}
   {#if name}
     <ConfigSection title="Lu dans le nom" flush>
       <ol class="nm" aria-label="Morceaux du nom">
@@ -133,6 +138,8 @@
       {:else}<p class="nm-miss">Ce fichier ne contient aucune étiquette.</p>{/each}
     </DetailsFold>
   {/if}
+  {/snippet}
+  </Sides>
 {:else if agg}
   <ConfigSection title={`${agg.totalSize} au total`} actions={copy} flush>
     {#if agg.warningCount > 0}

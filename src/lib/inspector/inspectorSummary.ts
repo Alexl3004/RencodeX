@@ -1,9 +1,6 @@
-// inspectorSummary.ts — résumé de l'inspecteur, logique pure.
-// Des APERÇUS, pas des liens (la navigation vers les onglets passe par le rail) ; trois valeurs se modifient sur place :
-// type, préréglage, nom de sortie. Compact : deux sections seulement — « Réglages » (type, origine, préréglage, nom,
-// destination — bibliothèque si le tri range le fichier, sinon dossier de sortie —, vérification) puis « Pistes conservées ». Le détail des réglages d'encodage est dans Avancé › Paramètres d'encodage.
-// Les valeurs viennent des fonctions déjà utilisées ailleurs (vues de pistes de l'onglet Pistes, origine de la
-// détection) : ce module ne fait que l'ordre, les libellés, l'agrégation multi-sélection et les cas « — ».
+// inspectorSummary.ts — aides du résumé d'un fichier, logique pure : pistes conservées ou exclues en une ligne,
+// bloc d'infos (titre, épisode, type, année) et faits sur le fichier. Servent à l'inspecteur, à la fiche détaillée
+// et à l'aperçu rapide (QuickLook).
 
 import type { AppFile } from "#lib/stores/types";
 import type { TrackView } from "./tracksModel";
@@ -11,27 +8,6 @@ import { formatBitrate, formatFps, videoCodecLabel } from "./infosModel";
 import { containerLabel } from "#lib/fileTable/rowModel";
 import { formatSize } from "#lib/utils";
 import { langName } from "#lib/stores/naming";
-
-export type SummarySectionId = "settings" | "tracks";
-
-export interface SummaryRow {
-  label: string;
-  /** Valeur affichée ; « — » si inconnue. */
-  value: string;
-  /** Valeur absente ou secondaire : affichée en atténué. */
-  muted: boolean;
-  /** Valeur modifiable sur place (sélecteur ou champ) ; absent = lecture seule. */
-  edit?: SummaryEdit;
-  /** Dossier de destination : affiché avec l'indicateur « existe / sera créé » (comme la revue avant encodage). */
-  dir?: boolean;
-  /** Seconde ligne atténuée sous la valeur (ligne « Encodage » : bits, AQ, passes). */
-  sub?: string;
-  /** Valeur longue tenue sur UNE ligne (points de suspension, valeur entière en infobulle). */
-  oneLine?: boolean;
-}
-
-/** Valeurs modifiables depuis le résumé : type de média, nom de sortie (fichier unique), préréglage. */
-export type SummaryEdit = "kind" | "output" | "preset";
 
 /** Pistes conservées d'un type, en UNE ligne (la hauteur du Résumé ne grandit pas avec le nombre de pistes) :
  *  type, langues, codecs de sortie (« ×3 » s'il y a plusieurs pistes), drapeaux réunis. Le détail est dans l'onglet Pistes. */
@@ -49,52 +25,6 @@ export interface SummaryTrack {
   /** Drapeaux distincts réunis : « Forcé, Défaut, SDH ». */
   flags: string;
 }
-
-export interface SummarySection {
-  id: SummarySectionId;
-  title: string;
-  /** Résumé discret à droite du titre (« 2 audio · 1 ST »). */
-  aside?: string;
-  rows: SummaryRow[];
-  /** Section Pistes, fichier unique : une ligne par piste conservée. */
-  tracks?: SummaryTrack[];
-}
-
-export interface SummaryInput {
-  /** Type de contenu (« Série »…). */
-  kind: string | null;
-  /** Origine de la détection ; `null` = sans objet (avant analyse, ou déjà lisible dans le bloc d'infos) → ligne masquée. */
-  detection: string | null;
-  /** Fichier unique : vues de pistes de la sortie ; `null` en multi ou sans pistes connues. */
-  tracks: TrackView[] | null;
-  /** Multi-sélection : langues conservées par type, déjà agrégées (`langCounts`). */
-  tracksAggregate?: { audio: string; subs: string } | null;
-  outputName: string | null;
-  /** Nom de sortie modifiable sur place (fichier unique) ; en multi, chaque fichier garde le sien. */
-  outputEditable?: boolean;
-  outputDir: string | null;
-  /** Tri en bibliothèque : dossier où la sortie sera rangée (aperçu Rust) ; `null` = pas de rangement. */
-  libraryDir?: string | null;
-  /** Tri activé mais ce fichier ne sera pas rangé : raison (« Non trié : … ») ; `null` = rien à signaler. */
-  libraryNote?: string | null;
-  preset: string | null;
-  /** Réglages d'encodage du préréglage (deux lignes) ; absent = ligne masquée (multi-sélection). */
-  encode?: { line: string; sub: string } | null;
-  /** État de la vérification ; `null` = aucun fichier terminé → ligne masquée. */
-  verify: string | null;
-  /**
-   * Fichier unique TERMINÉ : chemin réel de la sortie (`null` si inconnu, ancienne session). La section devient « Sortie »,
-   * en lecture seule et courte : préréglage, nom et dossier réels. Type et préréglage ne se modifient plus, et la
-   * vérification est déjà dans l'en-tête du rapport.
-   */
-  finished?: { outputPath: string | null } | null;
-}
-
-const DASH = "—";
-const row = (label: string, value: string | null | undefined, muted = false): SummaryRow => ({
-  label, value: value?.trim() ? value : DASH, muted: muted || !value?.trim(),
-});
-const editable = (r: SummaryRow, edit: SummaryEdit): SummaryRow => ({ ...r, edit });
 
 type FlagView = Pick<TrackView, "isDefault" | "isForced" | "isOriginal" | "isSdh" | "isAudioDescription" | "isCommentary" | "delayMs">;
 
@@ -144,13 +74,6 @@ export function excludedSummary(views: readonly TrackView[]): string {
   return [part("audio", "audio"), part("subtitle", "ST")].filter(Boolean).join(" · ");
 }
 
-/** « 2 audio · 1 ST » : pistes conservées. */
-export function keptAside(views: readonly TrackView[]): string {
-  const a = views.filter((v) => v.kind === "audio" && v.included).length;
-  const s = views.filter((v) => v.kind === "subtitle" && v.included).length;
-  return [`${a} audio`, s ? `${s} sous-titre${s > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
-}
-
 /** Langues conservées sur plusieurs fichiers : « fre ×3, eng ×2 » (nombre de fichiers qui gardent la langue), les plus fréquentes d'abord. */
 export function langCounts(perFile: readonly (readonly string[])[]): string {
   const n = new Map<string, number>();
@@ -159,64 +82,6 @@ export function langCounts(perFile: readonly (readonly string[])[]): string {
     .sort((a, b) => b[1] - a[1])   // tri stable : à égalité, ordre de la première apparition
     .map(([l, c]) => { const name = isUnknown(l) ? "langue inconnue" : l; return perFile.length > 1 ? `${name} ×${c}` : name; })
     .join(", ");
-}
-
-/** Sections du résumé : « Réglages » (valeurs modifiables d'abord), puis « Pistes conservées ». */
-export function summarySections(i: SummaryInput): SummarySection[] {
-  const name = row("Nom de sortie", i.outputName);
-  const out: SummarySection[] = i.finished ? [finishedSection(i, i.finished.outputPath)] : [{
-    id: "settings",
-    title: "Réglages",
-    rows: [
-      editable(row("Type", i.kind), "kind"),
-      ...(i.detection !== null ? [row("Origine", i.detection, true)] : []),
-      editable(row("Préréglage", i.preset), "preset"),
-      // Maquette L2-01 : réglages d'encodage du préréglage, sur deux lignes (détail dans Avancé › Paramètres d'encodage).
-      ...(i.encode ? [{ ...row("Encodage", i.encode.line), sub: i.encode.sub || undefined }] : []),
-      i.outputEditable ? editable(name, "output") : name,
-      // Destination réelle : la bibliothèque si le fichier y sera rangé, sinon le dossier de sortie.
-      i.libraryDir ? { ...row("Bibliothèque", i.libraryDir), dir: true } : { ...row("Dossier", i.outputDir), dir: !!i.outputDir?.trim() },
-      ...(!i.libraryDir && i.libraryNote ? [row("Bibliothèque", i.libraryNote, true)] : []),
-      ...(i.verify !== null ? [row("Vérification", i.verify)] : []),
-    ],
-  }];
-  if (i.tracks) {
-    const kept = summaryTracks(i.tracks);
-    const excluded = excludedSummary(i.tracks);
-    out.push({
-      id: "tracks",
-      title: "Pistes conservées",
-      aside: kept.length ? keptAside(i.tracks) : undefined,
-      tracks: kept,
-      rows: [
-        ...(kept.length === 0 ? [row("Pistes", "Aucune piste audio ni sous-titre", true)] : []),
-        ...(excluded ? [row("Exclues", excluded, true)] : []),
-      ],
-    });
-  } else if (i.tracksAggregate) {
-    out.push({
-      id: "tracks",
-      title: "Pistes conservées",
-      rows: [row("Audio", i.tracksAggregate.audio || "Aucune"), row("Sous-titres", i.tracksAggregate.subs || "Aucun")],
-    });
-  }
-  return out;
-}
-
-/** Section « Sortie » d'un fichier terminé : ce qui a été produit, où, avec quel préréglage. Lecture seule. */
-function finishedSection(i: SummaryInput, outputPath: string | null): SummarySection {
-  const cut = outputPath ? Math.max(outputPath.lastIndexOf("\\"), outputPath.lastIndexOf("/")) : -1;
-  const fileName = cut >= 0 ? outputPath!.slice(cut + 1) : i.outputName;
-  const dir = cut > 0 ? outputPath!.slice(0, cut) : (i.libraryDir ?? i.outputDir);
-  return {
-    id: "settings",
-    title: "Sortie",
-    rows: [
-      row("Préréglage", i.preset),
-      { ...row("Nom de sortie", fileName), oneLine: true },
-      { ...row("Dossier", dir), dir: !!dir?.trim() },
-    ],
-  };
 }
 
 // ── Bloc d'infos compact (entre l'aperçu et la fiche) ───────────────────────

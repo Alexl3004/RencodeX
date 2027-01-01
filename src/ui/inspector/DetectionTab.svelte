@@ -15,6 +15,8 @@
   import WorkPoster from "#components/WorkPoster.svelte";
   import { detectProfileKey, isProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { overridesFromProfileKey, profileSelectOptions } from "#lib/inspector/profileOverrides";
+  import Sides from "#components/fiche/Sides.svelte";
+  import { inFiche } from "#components/fiche/ficheContext";
   import ConfigRow from "./ConfigRow.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import MoreMenu from "./MoreMenu.svelte";
@@ -121,6 +123,7 @@
     const paths = [singleFile.path];
     if (v === AUTO || isMediaTypeId(v)) encoder.setMediaType(paths, v);
   }
+  const fiche = inFiche();
 </script>
 
 {#snippet more()}<MoreMenu label="Autres actions sur la détection" items={menu} />{/snippet}
@@ -133,6 +136,8 @@
   {#if singleFile && det}
     {@const sf = singleFile}
     {@const work = det.work}
+    <Sides>
+    {#snippet left()}
     <div class="dt">
       {#if asked}
         {@render suggestions(asked)}
@@ -156,7 +161,11 @@
           {#if work?.url}{@const url = work.url}<Button size="md" variant="ghost" title={url} onclick={() => void openTmdbPage(url)}>Voir sur TMDB</Button>{/if}
         </div>
       {/if}
-
+    </div>
+    {/snippet}
+    {#snippet right()}
+    <div class="dt dt--kind">
+      {#if fiche}<header class="chead"><h3>Type de média</h3></header>{/if}
       <div class="dkind">
         <ConfigRow label="Type" control>
           <Select size="md" class="w-full" aria-label="Type d'œuvre" value={kindValue} disabled={!singleEditable} onchange={onKind}
@@ -183,6 +192,8 @@
         </ConfigRow>
       {/if}
     </DetailsFold>
+    {/snippet}
+    </Sides>
   {:else}
     <EmptyState title="Analyse en cours…" busy delay={200} />
   {/if}
@@ -213,6 +224,7 @@
 
 <style>
   .dt { border-bottom: 1px solid var(--color-border); }
+  .dt:has(+ .dt--kind) { border-bottom: 0; }
   .dw { display: flex; align-items: flex-start; gap: var(--sp-6); padding: var(--sp-6) var(--sp-4) 0 var(--sp-6); min-width: 0; }
   .dw-t { flex: 1 1 0; min-width: 0; font-size: var(--fs-xs); line-height: 18px; color: var(--color-subtext); }
   .dw-t p { margin: 0; overflow-wrap: anywhere; }
@@ -222,6 +234,7 @@
   }
   .dact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-5) var(--sp-6) 0; }
   .dact :global(.btn) { font-weight: 400; }
+  .chead h3 { margin: 0; font: inherit; }
   .dkind { padding: var(--sp-4) 0 var(--sp-5); }
   .dwhy { font-size: var(--fs-xs); color: var(--color-subtext); }
   .dreasons { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }

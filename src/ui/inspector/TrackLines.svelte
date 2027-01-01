@@ -11,8 +11,10 @@
   Composant de présentation : aucun accès aux stores.
 -->
 <script lang="ts">
-  import { GripVertical, TriangleAlert } from "@lucide/svelte";
+  import { ArrowLeft, Ellipsis, GripVertical, TriangleAlert } from "@lucide/svelte";
   import { tick, type Snippet } from "svelte";
+  import { Button } from "#components/base";
+  import PagedBox from "#components/fiche/PagedBox.svelte";
   import { KIND_LABEL, flagValue, isExcluded, warningTip, type PisteCardMode, type TrackFlag } from "#lib/inspector/pisteCardModel";
   import type { PisteExtraCells } from "#lib/inspector/pisteColumns";
   import { shortDelay } from "#lib/inspector/syncEntries";
@@ -24,7 +26,7 @@
 
   type Kind = "audio" | "subtitle";
 
-  let { tracks, mode, before, cells, extras, editable, whole, reorderable, opened, inline, onToggle, onIncludedChange, onFlagChange, onRename, onMove, onContextMenu, warningsOf, label, detail, subtitleActions, externals, externalCount = 0 }: {
+  let { tracks, mode, before, cells, extras, editable, whole, reorderable, opened, inline, onToggle, onIncludedChange, onFlagChange, onRename, onMove, onContextMenu, warningsOf, label, detail, subtitleActions, externals, externalCount = 0, columns = false, corner }: {
     /** Pistes à afficher, dans l'ordre de sortie. */
     tracks: readonly TrackView[];
     mode: PisteCardMode;
@@ -55,6 +57,10 @@
     /** Lignes des sous-titres venus d'un fichier (SubtitleFileLines). */
     externals?: Snippet;
     externalCount?: number;
+    /** Fiche détaillée : Audio et Sous-titres côte à côte, sans défilement. */
+    columns?: boolean;
+    /** Menu de l'onglet, au bout de la ligne Vidéo (`columns`). */
+    corner?: Snippet;
   } = $props();
 
   const KINDS: readonly Kind[] = ["audio", "subtitle"];
@@ -131,6 +137,18 @@
     void settle(d.from);
   }
 
+  /** `columns` : referme les réglages et rend le focus à la ligne de la piste. */
+  async function closeDetail(index: number) {
+    onToggle(index);
+    await tick();
+    rowEl(index)?.focus();
+  }
+  function onDetailKey(e: KeyboardEvent, index: number) {
+    if (e.key !== "Escape" || e.defaultPrevented || (e.target as HTMLElement).matches("input:not([type=checkbox]), textarea") || document.querySelector('[role="listbox"]:not([data-file-list]), [role="menu"]')) return;
+    e.preventDefault();
+    void closeDetail(index);
+  }
+
   function onKey(e: KeyboardEvent, t: TrackView) {
     if (e.target !== e.currentTarget) return; // la case et les boutons de la ligne gardent leurs touches
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -205,14 +223,16 @@
       {#each ["default", "forced"] as const as flag (flag)}
         <TrackFlagToggle {flag} on={flagValue(v, flag)} partly={flag === "default" ? cell?.defaultPartly : cell?.forcedPartly} excluded={off} editable={canEdit} onToggle={(value) => onFlagChange(t, flag, value)} />
       {/each}
+      {#if columns && onContextMenu}
+        <Button size="sm" variant="ghost" class="tl-more" title="Autres actions" aria-label="Autres actions : {lineLang(v)}" aria-haspopup="menu"
+          onclick={(e: MouseEvent) => { e.stopPropagation(); onContextMenu(e, t); }}><Ellipsis class="ico" aria-hidden="true" /></Button>
+      {/if}
     </span>
   </div>
-  {#if inline && opened === t.index}<div class="detail">{@render detail()}</div>{/if}
+  {#if inline && !columns && opened === t.index}<div class="detail">{@render detail()}</div>{/if}
 {/snippet}
 
-<div class="tl" role="grid" aria-label={label} bind:this={rootEl}>
-  <span class="sr-only" role="status" aria-live="polite">{announce}</span>
-
+{#snippet videoRows(unfold: boolean)}
   {#each videos as t (t.index)}
     {@const fmt = lineFormat(shown(t), mode, extras?.get(t.index)?.channels)}
     <div {...rowProps(t)} aria-label="Vidéo" class={["head", "head--row", opened === t.index && "row--open"]}>
@@ -220,8 +240,48 @@
       <span role="gridcell" class="head-v">{cells?.get(t.index)?.formatDiffers ? "Format différent selon les fichiers" : [fmt.text, fmt.from].filter(Boolean).join(", ")}</span>
     </div>
     {#each changes(t) as c (c)}<p class="empty">{c}</p>{/each}
-    {#if inline && opened === t.index}<div class="detail">{@render detail()}</div>{/if}
+    {#if unfold && inline && opened === t.index}<div class="detail">{@render detail()}</div>{/if}
   {/each}
+{/snippet}
+
+<div class={["tl", columns && "tl--cols"]} role="grid" aria-label={label} bind:this={rootEl}>
+  <span class="sr-only" role="status" aria-live="polite">{announce}</span>
+
+  {#if columns}
+    <!-- Fiche détaillée : la vidéo en haut, puis Audio et Sous-titres côte à côte, feuilletés ; les réglages d'une piste prennent la place de sa liste. -->
+    <div class="tl-top">
+      <div class="tl-video">{@render videoRows(false)}{#if videos.length === 0}<div class="head"><span class="head-v">{groups.length === 0 ? "Aucune piste ne correspond au filtre." : ""}</span></div>{/if}</div>
+      {@render corner?.()}
+    </div>
+    <div class="tl-cols">
+      {#each KINDS as kind (kind)}
+        {@const g = groups.find((x) => x.kind === kind)}
+        {@const open = tracks.find((t) => t.index === opened && (t.kind === kind || (t.kind === "video" && kind === "audio")))}
+        <div class="tl-col">
+          <div class="head" role="presentation" data-track-head={kind}>
+            {#if open}
+              <Button size="sm" variant="ghost" class="tl-back" title="Revenir à la liste (Échap)" onclick={() => void closeDetail(open.index)}><ArrowLeft class="ico" aria-hidden="true" />{KIND_LABEL[kind]}</Button>
+              <span class="head-n">{open.kind === "video" ? "Réglages de la vidéo" : `Réglages : ${lineLang(shown(open))}`}</span>
+            {:else}
+              <span class="head-t">{KIND_LABEL[kind]}</span>
+              {#if g && g.list.length > 0}<span class="head-n">{g.list.filter((t) => !isExcluded(shown(t))).length} {kind === "audio" ? "gardée" : "gardé"}{g.list.length > 1 ? "s" : ""} sur {g.list.length}</span>{/if}
+              {#if kind === "subtitle" && subtitleActions}<span class="head-a">{@render subtitleActions()}</span>{/if}
+            {/if}
+          </div>
+          {#if open}
+            <div class="tl-set" role="presentation" onkeydown={(e) => onDetailKey(e, open.index)}><PagedBox label="réglages de la piste">{@render detail()}</PagedBox></div>
+          {:else if g}
+            <PagedBox items="[data-row], [data-sub-row]" label={KIND_LABEL[kind]}>
+              {#each g.list as t (t.index)}{@render line(t)}{/each}
+              {#if kind === "subtitle"}{@render externals?.()}{/if}
+              {#if g.empty}<p class="empty">{kind === "audio" ? "Aucune piste audio." : "Aucun sous-titre."}</p>{/if}
+            </PagedBox>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  {:else}
+  {@render videoRows(true)}
 
   {#each groups as g (g.kind)}
     <div class="head" role="presentation" data-track-head={g.kind}>
@@ -234,6 +294,7 @@
   {:else}
     {#if videos.length === 0}<p class="empty">Aucune piste ne correspond au filtre.</p>{/if}
   {/each}
+  {/if}
 </div>
 
 <style>
@@ -283,4 +344,29 @@
   .row--open:has(+ .detail) { border-bottom-color: transparent; }
   .detail :global(.props) { padding-left: calc(var(--sp-6) * 2 + var(--sp-5)); padding-top: var(--sp-2); }
   .empty { margin: 0; padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--row-line); font-size: var(--fs-xs); color: var(--color-subtext); }
+
+  /* Fiche détaillée : deux colonnes qui remplissent la hauteur ; le format passe sous la langue. */
+  .tl--cols { flex: 1 1 0; min-height: 0; }
+  .tl-top { flex: none; display: flex; align-items: center; padding-right: var(--sp-4); border-bottom: 1px solid var(--color-border); }
+  .tl-video { flex: 1 1 0; min-width: 0; }
+  .tl--cols .head { min-height: var(--bar-h); background: transparent; }
+  .tl-top .head { border-bottom: 0; }
+  .tl-top .head-v { margin-left: 0; }
+  .tl-cols { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .tl-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; container: inspector / inline-size; }
+  .tl-col + .tl-col { border-left: 1px solid var(--color-border); }
+  .tl-col .head { padding-right: var(--sp-4); gap: var(--sp-3); }
+  .head-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .tl-col .head-a { flex: none; margin-right: 0; }
+  .tl-col :global(.btn.tl-back) { margin-left: calc(-1 * var(--sp-4)); font-weight: 400; }
+  .tl-set { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .tl-cols :global(.row) { grid-template-columns: var(--sp-6) minmax(0, 1fr) auto; align-items: center; padding-block: var(--sp-2); padding-right: var(--sp-4); }
+  .tl-cols :global(.row .c-keep) { grid-row: 1 / span 2; }
+  .tl-cols :global(.row .c-name) { grid-area: 1 / 2; }
+  .tl-cols :global(.row .c-fmt) { grid-area: 2 / 2; overflow: hidden; text-overflow: ellipsis; text-align: left; font-size: var(--fs-xs); line-height: 16px; color: var(--color-subtext); }
+  .tl-cols :global(.row .c-fmt .note) { display: inline; margin-left: var(--sp-3); }
+  .tl-cols :global(.row .c-flags) { grid-area: 1 / 3 / span 2; }
+  .tl-cols .c-flags { display: flex; gap: var(--sp-3); }
+  .tl-cols :global(.btn.tl-more) { width: var(--ctl-h-sm); padding: 0; justify-content: center; color: var(--color-subtext); }
+  .tl-cols .grip { top: 50%; translate: 0 -50%; }
 </style>
