@@ -82,6 +82,29 @@ mod tests_sources {
         reset();
     }
 
+    // ── DCP ───────────────────────────────────────────────────────────────
+
+    #[test]
+    fn dcp_is_detected_and_removed_from_title() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        reset();
+        for name in [
+            "Film.Title.2024.MULTi.1080p.DCP.x265-GRP.mkv",
+            "Film Title (2024) VOSTFR 1080p DCPRip x264.mkv",
+            "Film.Title.2024.DCP-Rip.1080p.mkv",
+            "Film.Title.2024.DCP.mkv",
+            "Film Title (2024) [DCP] [1080p].mkv",
+            "Film.Title.2024.1080p.WEB.DCP.x265.mkv",
+        ] {
+            let (title, source) = cleaned(name);
+            assert_eq!(source, "DCP", "source sur : {name}");
+            assert_eq!(title.to_lowercase(), "film title", "titre sur : {name}");
+        }
+        // Pas au milieu d'un mot.
+        assert_eq!(detect_source("Film DCPX 1080p"), "");
+        reset();
+    }
+
     // ── sources personnalisées ────────────────────────────────────────────
 
     #[test]

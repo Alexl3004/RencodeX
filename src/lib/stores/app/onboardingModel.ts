@@ -248,7 +248,7 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
     title: "Nommage",
     items: [
       { key: "template",   label: "Nom",         where: "Nommage › Nom de sortie",      desc: "Nom d'origine, nom propre ou complet, et réglage de chaque bloc pour les films, séries et animés." },
-      { key: "format",     label: "Écritures",   where: "Nommage › Nom de sortie",      desc: "Casse, séparateur, format saison/épisode, année, source web, nom de votre team." },
+      { key: "format",     label: "Écritures",   where: "Nommage › Nom de sortie",      desc: "Casse, séparateur, format saison/épisode, année, sources web et DCP, nom de votre team." },
       { key: "exclusions", label: "Exclusions",  where: "Nommage › Mots exclus", desc: "Mots et tags à retirer du nom source (plateformes, sources, tags techniques)." },
       { key: "lang-tags",  label: "Tags de langue", where: "Nommage › Langues", desc: "Règles, alias et régions (VFF / VFQ) pour le tag de langue." },
       { key: "preview",    label: "Aperçu",      where: "Nommage › Banc d'essai",     desc: "Résultat du nommage sur vos fichiers avant encodage." },

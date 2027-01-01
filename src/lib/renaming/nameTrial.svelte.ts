@@ -1,4 +1,4 @@
-// nameTrial.svelte.ts — noms essayés dans Nommage, partagés par le Banc d'essai et le bandeau des pages Langues et
+// nameTrial.svelte.ts — noms essayés dans Nommage, partagés par le Banc d'essai et la page
 // Mots exclus (le temps de la session). Chaque nom passe par `clean_filename` (Rust, donc avec les mots exclus actuels),
 // puis par le même calcul que la file. Rien n'est renommé ni ajouté à la file.
 
@@ -108,6 +108,11 @@ class NameTrial {
       value: (d.tpl && encoder.trialNameFor(f, { movie: d.tpl, series: d.tpl, anime: d.tpl })) || row.cleaned[d.key],
     }));
   }
+  /** Tag de langue du nom : celui du fichier de la file, sinon d'après les langues supposées. */
+  langOf(row: TrialRow): string {
+    const tpl = { movie: "{audio}", series: "{audio}", anime: "{audio}" };
+    return row.file ? encoder.nameWithTemplates(row.file, tpl) : encoder.trialNameFor(fakeFile(row.raw, row.cleaned, this.langs), tpl);
+  }
   missingOf = (row: TrialRow): string[] => missingFields(row.cleaned);
   removedOf = (row: TrialRow): string[] => removedWords(row.raw, row.cleaned);
   /** « Nom d'origine » : le nettoyage ne change rien au nom de ce type. */
@@ -117,14 +122,6 @@ class NameTrial {
     this.#typed = text;
     this.#langs = langs;
     if (this.selected >= parseTrialNames(text).length) this.selected = 0;
-  }
-  /** Remplace le nom affiché (bandeau) ; les autres noms collés restent. */
-  replaceCurrent(name: string) {
-    const next = parseTrialNames(name);
-    if (next.length === 0) return;
-    const names = this.active ? [...this.allNames] : [];
-    names.splice(this.selected, names.length ? 1 : 0, ...next);
-    this.setText(names.join("\n"));
   }
   setLangs(langs: TrialLangs) {
     if (this.#typed === null) this.#typed = this.text;

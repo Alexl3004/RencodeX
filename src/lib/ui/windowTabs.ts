@@ -62,7 +62,7 @@ export type LangTagsTabId = (typeof LANGTAGS_TABS)[number]["id"];
 export const EXCLUSIONS_TABS = [
   { id: "groups", label: "Groupes" },
   { id: "tags", label: "Tags" },
-  { id: "providers", label: "Providers" },
+  { id: "providers", label: "Plateformes" },
   { id: "sources", label: "Sources" },
 ] as const satisfies readonly TabDef[];
 export type ExclusionsTabId = (typeof EXCLUSIONS_TABS)[number]["id"];

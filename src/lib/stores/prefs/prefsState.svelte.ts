@@ -10,7 +10,7 @@ import type {
   VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, LibrarySortConfig, QualityMetric,
   QualityThresholdMode, VerifyCheckOverrides,
   YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode, TitleSource,
-  CodecFormat, SourceCase, WebSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
+  CodecFormat, SourceCase, WebSourceFormat, DcpSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
   MultipassMode, ContainerFormat, TitleMode, EncoderTagMode, TrackTitleMode, ChaptersMode,
   MetadataMode, AttachmentsMode, SubExtractFormat, SubExtractNaming, SubExtractPathMode,
   EncodePreset, AudioPreset, SubtitleCodecRules, NamingTemplate, LangTagMapping,
@@ -69,6 +69,7 @@ export interface PrefsState {
   sourceCase: SourceCase;
   yearFormat: YearFormat;
   webSourceFormat: WebSourceFormat;
+  dcpSourceFormat: DcpSourceFormat;
   tagSeparator: TagSeparator;
   providerCase: ProviderCase;
   team: string;
@@ -196,6 +197,7 @@ export function createPrefsState(): PrefsState {
     sourceCase: "original",
     yearFormat: "parentheses",
     webSourceFormat: "WEB-DL",
+    dcpSourceFormat: "DCP",
     tagSeparator: " ",
     providerCase: "original",
     team: "",

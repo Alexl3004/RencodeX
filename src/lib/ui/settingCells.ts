@@ -11,9 +11,9 @@ export const verifyTab = pick<VerifyTabId>([[/^si le critère/i, "criteria"], [/
 
 /** Nom de sortie : le tableau des écritures porte tout ce qui n'est ni le choix du modèle ni son texte. */
 export const templateTab = pick<TemplateTabId>([
-  [/^(comment nommer|blocs du nom|entre les blocs)/i, "model"], [/^modèle en texte/i, "text"], [/./, "formats"],
+  [/^(le nom$|deviendra|bloc «|entre les blocs)/i, "model"], [/^modèle en texte/i, "text"], [/./, "formats"],
 ]);
-export const exclusionsTab = pick<ExclusionsTabId>([[/^tags/i, "tags"], [/^providers/i, "providers"], [/source/i, "sources"], [/./, "groups"]]);
+export const exclusionsTab = pick<ExclusionsTabId>([[/^tags/i, "tags"], [/^plateformes/i, "providers"], [/source/i, "sources"], [/./, "groups"]]);
 export const langTagsTab = pick<LangTagsTabId>([[/^alias/i, "aliases"], [/./, "rules"]]);
 
 export const appearanceTab = pick<AppearanceTabId>([

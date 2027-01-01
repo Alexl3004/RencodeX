@@ -44,6 +44,7 @@ export function createResetMethods(
     s.sourceCase          = "original";
     s.yearFormat          = "parentheses";
     s.webSourceFormat     = "WEB-DL";
+    s.dcpSourceFormat     = "DCP";
     s.tagSeparator        = " ";
     s.providerCase        = "original";
     s.seasonEpisodeFormat = "S01E01";
@@ -136,6 +137,7 @@ export function createResetMethods(
     s.sourceCase           = "original";
     s.yearFormat           = "parentheses";
     s.webSourceFormat      = "WEB-DL";
+    s.dcpSourceFormat      = "DCP";
     s.tagSeparator         = " ";
     s.providerCase         = "original";
     s.activePresetId       = base.id;

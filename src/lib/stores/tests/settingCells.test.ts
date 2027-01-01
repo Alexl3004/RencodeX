@@ -89,7 +89,7 @@ it("Pages de Nommage : chaque réglage cherché existe, dans le bon onglet", () 
     if (e.window === "renaming-template" && blocks.some((b) => norm(b).startsWith(norm(anchor)))) continue;
     expect(norm(pages[e.window as keyof typeof pages]), `${e.window} › ${anchor}`).toMatch(new RegExp(`[">]\\s*${norm(anchor).replace(/[()?.]/g, "\\$&")}`));
   }
-  expect(["Comment nommer", "Blocs du nom", "Entre les blocs", "Modèle en texte", "Titre", "Tous les blocs et leurs écritures"].map(templateTab)).toEqual(["model", "model", "model", "text", "formats", "formats"]);
+  expect(["Le nom", "Deviendra", "Entre les blocs", "Modèle en texte", "Titre", "Tous les blocs et leurs écritures"].map(templateTab)).toEqual(["model", "model", "model", "text", "formats", "formats"]);
   expect(["Règles", "Tester les règles", "Alias de région"].map(langTagsTab)).toEqual(["rules", "rules", "aliases"]);
   expect(RENAMING_INDEX.filter((e) => e.window === "renaming-exclusions").map((e) => exclusionsTab(e.anchor ?? e.label))).toEqual(["groups", "tags", "providers", "sources"]);
 });

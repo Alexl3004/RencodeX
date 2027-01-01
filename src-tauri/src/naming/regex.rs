@@ -102,6 +102,12 @@ pub static SRC_REMUX: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)\bRemux\b").unwrap()
 );
 
+/// DCP (Digital Cinema Package, copie de cinéma) et DCPRip. Score 11 : plus précis
+/// qu'un `WEB` ou `BluRay` présent dans le même nom.
+pub static SRC_DCP: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bDCP(?:[-.\s]?Rip)?\b").unwrap()
+);
+
 // ── Sources : table intégrée + sources personnalisées ─────────────────────
 //
 // Les regex `SRC_*` ci-dessus restent inchangées. `detect_source` /
@@ -136,6 +142,7 @@ pub const CUSTOM_SOURCE_SCORE: i32 = 7;
 /// Table intégrée, dans l'ordre historique de `strip_sources`.
 pub static BUILTIN_SOURCES: &[BuiltinSource] = &[
     BuiltinSource { label: "Remux",  score: 11, aliases: &["REMUX"],                       year_hint: false, re: &SRC_REMUX },
+    BuiltinSource { label: "DCP",    score: 11, aliases: &["DCP", "DCPRip", "DCP-Rip"],    year_hint: true,  re: &SRC_DCP },
     BuiltinSource { label: "WEB-DL", score: 10, aliases: &["WEB-DL", "WEBDL", "WEB DL"],   year_hint: true,  re: &SRC_WEBDL },
     BuiltinSource { label: "WEBRip", score: 9,  aliases: &["WEBRip", "WEB-Rip"],           year_hint: true,  re: &SRC_WEBRIP },
     BuiltinSource { label: "BluRay", score: 10, aliases: &["BluRay", "Blu-Ray", "Blu Ray"], year_hint: true,  re: &SRC_BLURAY },

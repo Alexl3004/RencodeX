@@ -493,6 +493,7 @@ export function buildTagValues(
     sourceCase      = "original",
     yearFormat      = "parentheses",
     webSourceFormat = "WEB-DL",
+    dcpSourceFormat = "DCP",
     providerCase    = "upper",
     keepJapaneseVer = false,
     bitDepthFormat  = "10bit",
@@ -537,6 +538,7 @@ export function buildTagValues(
 
   const applySourceCase = (s: string): string => {
     if (/^WEB(?:-?DL|-?Rip)?$/i.test(s)) return applyWebFormat(s); // pas /^WEB/i : « WEB-HR » perso ne doit pas être déformé
+    if (s === "DCP") return dcpSourceFormat;
     switch (sourceCase) {
       case "upper": return s.toUpperCase();
       case "lower": return s.toLowerCase();

@@ -93,8 +93,8 @@ export const ENCODING_INDEX: readonly EncodingEntry[] = ENCODING_RAW;
 
 const RENAMING_RAW: RenamingEntry[] = [
   // ── Nommage › Nom de sortie (structure + mise en forme) ────────────────────────────────────────
-  { window: "renaming-template", label: "Garder le nom d'origine", section: "Nom de sortie", anchor: "Comment nommer", keywords: "nom propre complet plex jellyfin ne pas renommer original simple" },
-  { window: "renaming-template", label: "Blocs du nom", section: "Nom de sortie", anchor: "Blocs du nom", keywords: "template nom libre variables blocs glisser réordonner tags ordre des tags structure du nom séparateur team film série anime" },
+  { window: "renaming-template", label: "Garder le nom d'origine", section: "Nom de sortie", anchor: "Le nom", keywords: "nom propre complet plex jellyfin ne pas renommer original simple" },
+  { window: "renaming-template", label: "Blocs du nom", section: "Nom de sortie", anchor: "Deviendra", keywords: "template nom libre variables blocs glisser réordonner tags ordre des tags structure du nom séparateur team film série anime" },
   { window: "renaming-template", label: "Éditer le template en texte brut", section: "Nom de sortie › Modèle texte", anchor: "Modèle en texte", keywords: "avancé variables" },
   { window: "renaming-template", label: "Tous les blocs et leurs écritures", section: "Nom de sortie", anchor: "Tous les blocs et leurs écritures", keywords: "mise en forme format des noms casse options" },
   { window: "renaming-template", label: "Casse du titre", section: "Nom de sortie › Blocs", anchor: "Titre", keywords: "casse majuscules minuscules source du titre tmdb" },
@@ -115,8 +115,8 @@ const RENAMING_RAW: RenamingEntry[] = [
   // ── Nommage › Mots exclus ─────────────────────────────────────────────
   { window: "renaming-exclusions", label: "Groupes exclus", section: "Mots exclus › Groupes", anchor: "Groupes intégrés", keywords: "exclusions groupes team release ignorer ajouts personnalisés liste noire" },
   { window: "renaming-exclusions", label: "Tags exclus", section: "Mots exclus › Tags", anchor: "Tags intégrés", keywords: "exclusions tags techniques ignorer ajouts personnalisés liste noire" },
-  { window: "renaming-exclusions", label: "Providers exclus", section: "Mots exclus › Providers", anchor: "Providers intégrés", keywords: "exclusions providers plateformes ignorer ajouts personnalisés liste noire" },
-  { window: "renaming-exclusions", label: "Sources reconnues", section: "Mots exclus › Sources", anchor: "Sources intégrées", keywords: "exclusions sources alias web bluray ajouts personnalisés" },
+  { window: "renaming-exclusions", label: "Plateformes exclues", section: "Mots exclus › Plateformes", anchor: "Plateformes intégrées", keywords: "exclusions providers plateformes ignorer ajouts personnalisés liste noire" },
+  { window: "renaming-exclusions", label: "Sources reconnues", section: "Mots exclus › Sources", anchor: "Sources intégrées", keywords: "exclusions sources alias web bluray dcp ajouts personnalisés" },
 
   // ── Nommage › Banc d'essai ────────────────────────────────────────────
   { window: "renaming-preview", label: "Essayer un nom de fichier", section: "Banc d'essai", anchor: "Noms à essayer", keywords: "tester aperçu du nom coller plusieurs noms mot de trop groupe généré série film" },

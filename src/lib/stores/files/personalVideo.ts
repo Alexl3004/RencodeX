@@ -20,7 +20,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 /** Noms donnés par les téléphones, caméras et messageries : « 20180117_212240 », « VID_2024… », « GOPR0123 ». */
 const DEVICE_NAME = /^(?:(?:vid|img|mvi|mov|pxl|dscn?|dscf|gopr|gh|gx|dji|wp|video)[ _-]?\d{3,}|\d{8}[ _-]\d{6}|\d{4}-\d{2}-\d{2}[ _.-]\d{2}|whatsapp video)/;
 const FAMILY_NAME = /^(?:(?:nos|mes|les|notre|mon)[ _.-]+)?(?:vacances|anniversaire|mariage|bapteme|noel|week-?end|voyage|kermesse|naissance)(?![a-z])/;
-const RELEASE_TAG = /(?:^|[ _.\-[(])(?:\d{3,4}[pi]|4k|[xh]\.?26[45]|hevc|avc|blu-?ray|b[dr]rip|web(?:-?dl|rip)?|hdtv|dvdrip|remux|multi|vostfr|vf[fqi]?|truefrench|s\d{1,2}e\d{1,3})(?=$|[ _.\-\])])/;
+const RELEASE_TAG = /(?:^|[ _.\-[(])(?:\d{3,4}[pi]|4k|[xh]\.?26[45]|hevc|avc|blu-?ray|b[dr]rip|web(?:-?dl|rip)?|hdtv|dvdrip|remux|dcp(?:-?rip)?|multi|vostfr|vf[fqi]?|truefrench|s\d{1,2}e\d{1,3})(?=$|[ _.\-\])])/;
 const CAMERA_EXT = /\.(?:mp4|mov|m4v|avi|3gp|mts|m2ts|mpg|mpeg|wmv)$/;
 
 type PersonalInput = Pick<AppFile, "filename"> & Partial<Pick<AppFile, "personal" | "content_kind_override" | "animation_override" | "remote_kind">>;

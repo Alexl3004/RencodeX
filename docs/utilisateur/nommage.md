@@ -4,6 +4,15 @@
 
 Deux modes (Nommage → Template) : **tags ordonnés** (défaut) ou **template libre** par type de média (`movie`, `series`, `anime`, détecté par `detectMediaKind` : pistes japonaises, numérotation, nom, durée). Le nom est analysé côté Rust (`clean_filename`) puis assemblé côté front (`naming.ts`).
 
+## Les quatre pages
+
+Toutes prennent pour exemple le fichier choisi dans la file (sinon une œuvre fictive).
+
+- **Nom de sortie** : le fichier d'origine, le nom obtenu en blocs (ceux que le fichier laisse vides sont à part, « Absents ici »), puis les réglages du bloc choisi et l'origine de sa valeur. Chaque réglage dit s'il vaut pour tous les types ou un seul. « Réinitialiser… » distingue les blocs et les écritures.
+- **Langues** : la règle utilisée par le fichier choisi est signalée ; le test porte sur ses vraies pistes ou sur des pistes simulées.
+- **Mots exclus** : les mots retirés du fichier choisi sont barrés ; vos ajouts à gauche, la liste intégrée à droite (Groupes, Tags, Plateformes, Sources).
+- **Banc d'essai** : essaie des noms sans rien renommer ; « Régler » mène au réglage qui décide de chaque valeur.
+
 ## Tags (15)
 
 | Id           | Description                                                                                                | Exemple                     |
@@ -16,7 +25,7 @@ Deux modes (Nommage → Template) : **tags ordonnés** (défaut) ou **template l
 | `audio`      | Tag de langue (voir ci-dessous)                                                                            | `VOSTFR`                    |
 | `resolution` | Résolution                                                                                                 | `1080P`                     |
 | `provider`   | Plateforme détectée                                                                                        | `AMZN`, `NF`                |
-| `source`     | Source                                                                                                     | `BluRay`, `WEB-DL`, `Remux` |
+| `source`     | Source                                                                                                     | `BluRay`, `WEB-DL`, `Remux`, `DCP` |
 | `hdr`        | HDR (`DV` toujours en premier)                                                                             | `DV HDR10`                  |
 | `codec`      | Codec de sortie (codec source en mode copie)                                                               | `H265`                      |
 | `bitdepth`   | `10bit` en mode encodage, vide en mode copie                                                               | `10bit`                     |
@@ -54,6 +63,7 @@ Règles de sécurité : une correspondance *ambiguë* ou introuvable, une base i
 | Format du codec             | `H265`, `H.265`, `HEVC`                      | `H265`      |
 | Casse de la source          | original, majuscules, minuscules             | original    |
 | Format WEB                  | `WEB-DL`, `WEBDL`, `Web-DL`                  | `WEB-DL`    |
+| Format DCP                  | `DCP`, `dcp`, `DCPRip`, `DCP-Rip`            | `DCP`       |
 | Année                       | `(2021)` ou `2021`                           | parenthèses |
 | Provider                    | original, majuscules, minuscules, masqué     | original    |
 | Séparateur                  | espace, `.`, `_`                             | espace      |

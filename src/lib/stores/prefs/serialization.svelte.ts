@@ -6,7 +6,7 @@ import { sanitizeSubtitleStyle, type SubtitleStyle } from "../../subtitles/subti
 import type {
   AudioCodec, AudioCodecRules, CodecFormat, EpisodeOnlyFormat, MediaKind, NamingTemplate,
   OutputExistsPolicy, ProviderCase, SeasonEpisodeFormat, SourceCase,
-  SubtitleCodecRules, SubtitleTargetCodec, TagId, TagSeparator, TitleCaseMode, TitleSource, WebSourceFormat,
+  SubtitleCodecRules, SubtitleTargetCodec, TagId, TagSeparator, TitleCaseMode, TitleSource, WebSourceFormat, DcpSourceFormat,
   LangTagMapping, LibrarySortConfig,
 } from "../types";
 import { isTitleSource } from "../tmdbNaming";
@@ -124,6 +124,7 @@ export type LoadedPrefs = {
   year_format?: string;
   year_parentheses?: boolean;
   web_source_format?: string;
+  dcp_source_format?: string;
   tag_separator?: string;
   provider_case?: string;
   keep_japanese_ver?: boolean;
@@ -162,6 +163,7 @@ export function snapshotPrefs(s: PrefsState) {
     source_case:             s.sourceCase,
     year_format:             s.yearFormat,
     web_source_format:       s.webSourceFormat,
+    dcp_source_format:       s.dcpSourceFormat,
     tag_separator:           s.tagSeparator,
     provider_case:           s.providerCase,
     team:                    s.team,
@@ -289,6 +291,8 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.yearFormat = p.year_parentheses ? "parentheses" : "plain";
   if (["WEB-DL", "WEBDL", "Web-DL"].includes(p.web_source_format ?? ""))
     s.webSourceFormat = p.web_source_format as WebSourceFormat;
+  if (["DCP", "dcp", "DCPRip", "DCP-Rip"].includes(p.dcp_source_format ?? ""))
+    s.dcpSourceFormat = p.dcp_source_format as DcpSourceFormat;
   if ([" ", ".", "_", "-"].includes(p.tag_separator ?? ""))
     s.tagSeparator = p.tag_separator as TagSeparator;
   if (["original", "upper", "lower", "hidden"].includes(p.provider_case ?? ""))

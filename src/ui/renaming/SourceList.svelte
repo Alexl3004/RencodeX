@@ -60,6 +60,11 @@
     }
   }
 
+  /** Source cherchée en vain : ajoutée sous ce libellé. */
+  async function addFound() {
+    if (await run("add_custom_source", { label: filter.trim(), aliases: [] })) filter = "";
+  }
+
   // Alias éditables : intégrées → data.aliases[label minuscule], perso → def.aliases.
   const userAliases = (label: string, custom?: SourceDef) =>
     custom ? custom.aliases : (data.aliases[key(label)] ?? []);
@@ -83,41 +88,36 @@
   }
 </script>
 
-<!-- Ajout et sources personnalisées à gauche, sources intégrées à droite ; le filtre agit sur les deux listes, qui
+<!-- Deux panneaux égaux : vos sources (ajout, liste) et les sources intégrées ; la recherche agit sur les deux listes, qui
      défilent chacune dans leur panneau. -->
-<ServiceGrid cols="aside">
-<ServiceGrid cols="stack">
-<ServicePanel title="Nouvelle source" note="Plusieurs graphies en entrée, un seul libellé en sortie. « WEB-HR » reconnaît aussi WEB.HR, WEB HR et WEBHR.">
-  <div class="add">
-    <div class="row">
-      <Field
-        mono
-        class="flex-1 min-w-40"
-        placeholder="Libellé (ex : WEB-HR)"
-        aria-label="Libellé de la source"
-        maxlength={20}
-        bind:value={newLabel}
-        disabled={busy}
-        onkeydown={(e) => e.key === "Enter" && newLabel.trim() && addSource()}
-      />
-      <Field
-        mono
-        class="flex-1 min-w-40"
-        placeholder="Alias, séparés par des virgules"
-        aria-label="Alias de la source"
-        bind:value={newAliases}
-        disabled={busy}
-        onkeydown={(e) => e.key === "Enter" && newLabel.trim() && addSource()}
-      />
-      <Button variant="primary" onclick={addSource} disabled={busy || !newLabel.trim()}>Ajouter</Button>
-    </div>
-    {#if error}<Note tone="warn">{error}</Note>{/if}
+<ServiceGrid>
+<ServicePanel title="Vos sources" note="Plusieurs graphies reconnues, un seul libellé écrit. « WEB-HR » reconnaît aussi WEB.HR, WEB HR et WEBHR.">
+  {#snippet actions()}{#if data.custom.length}<span class="count">{data.custom.length} ajoutée{data.custom.length > 1 ? "s" : ""}</span>{/if}{/snippet}
+  <div class="row">
+    <Field
+      mono
+      class="flex-1 min-w-40"
+      placeholder="Libellé (ex : WEB-HR)"
+      aria-label="Libellé de la source"
+      maxlength={20}
+      bind:value={newLabel}
+      disabled={busy}
+      onkeydown={(e) => e.key === "Enter" && newLabel.trim() && addSource()}
+    />
+    <Field
+      mono
+      class="flex-1 min-w-40"
+      placeholder="Alias, séparés par des virgules"
+      aria-label="Alias de la source"
+      bind:value={newAliases}
+      disabled={busy}
+      onkeydown={(e) => e.key === "Enter" && newLabel.trim() && addSource()}
+    />
+    <Button onclick={addSource} disabled={busy || !newLabel.trim()}>Ajouter</Button>
   </div>
-</ServicePanel>
-
-<ServicePanel title="Vos sources" note={data.custom.length ? `${data.custom.length} ajoutée${data.custom.length > 1 ? "s" : ""}` : undefined}>
+  {#if error}<Note tone="warn">{error}</Note>{/if}
   {#if data.custom.length === 0}
-    <Note>Aucune source ajoutée. Ajoutez ci-dessus celles que RenCodeX ne reconnaît pas.</Note>
+    <p class="none">Rien d'ajouté. Ajoutez ici les sources que RenCodeX ne reconnaît pas.</p>
   {:else if customShown.length === 0}
     <p class="none">Aucune de vos sources pour « {filter} ».</p>
   {:else}
@@ -148,13 +148,15 @@
     </div>
   {/if}
 </ServicePanel>
-</ServiceGrid>
-<ServicePanel
-  title="Sources intégrées"
-  note="{data.builtin.filter(enabled).length}/{data.builtin.length} actives. Désactivée, une source n'est plus reconnue dans les noms."
->
-  <div class="find"><SearchField mono hotkey placeholder="Filtrer toutes les sources…" label="Filtrer les sources" bind:value={filter} /></div>
-  {#if builtinShown.length === 0}<p class="none">Aucune source intégrée pour « {filter} ».</p>{/if}
+<ServicePanel title="Sources intégrées" note="Désactivée, une source n'est plus reconnue dans les noms.">
+  {#snippet actions()}<span class="count">{data.builtin.filter(enabled).length === data.builtin.length ? `${data.builtin.length} sources` : `${data.builtin.filter(enabled).length} sur ${data.builtin.length}`}</span>{/snippet}
+  <div class="find"><SearchField mono hotkey placeholder="Chercher une source : est-elle déjà reconnue ?" label="Chercher une source" bind:value={filter} /></div>
+  {#if builtinShown.length === 0}
+    <div class="empty">
+      <span>« {filter.trim()} » n'est pas intégrée.</span>
+      {#if customShown.length === 0}<Button disabled={busy} onclick={() => void addFound()}>Ajouter à vos sources</Button>{:else}<span>Elle est déjà dans vos sources.</span>{/if}
+    </div>
+  {/if}
   <div class="items items--builtin">
     {#each builtinShown as b (b.label)}
       {@const on = enabled(b)}
@@ -191,13 +193,14 @@
 </ServiceGrid>
 
 <style>
-  .add { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-5); }
-  .find { margin-top: var(--sp-5); }
-  .none { margin: var(--sp-5) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .row { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+  .count { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4); font-size: var(--fs-body-lg); color: var(--color-subtext); }
+  .none { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .row, .find { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-4); padding: var(--sp-5) 0; border-top: 1px solid var(--color-border); }
+  .find :global(> *) { flex: 1 1 0; }
 
   /* ── Lignes ────────────────────────────────────────────────────────────── */
-  .items { display: flex; flex-direction: column; flex: 1 1 0; margin-top: var(--sp-4); overflow-y: auto; }
+  .items { display: flex; flex-direction: column; flex: 1 1 0; overflow-y: auto; }
   .items--mine { min-height: calc(var(--ctl-h-lg) * 4); }
   .items--builtin { min-height: calc(var(--ctl-h-lg) * 6); }
   .item {

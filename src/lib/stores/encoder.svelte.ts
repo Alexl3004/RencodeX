@@ -210,6 +210,7 @@ function createEncoder() {
       sourceCase:      prefs.sourceCase,
       yearFormat:      prefs.yearFormat,
       webSourceFormat: prefs.webSourceFormat,
+      dcpSourceFormat: prefs.dcpSourceFormat,
       tagSeparator:    prefs.tagSeparator,
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
@@ -281,6 +282,10 @@ function createEncoder() {
   }
   function setWebSourceFormat(v: import("./types").WebSourceFormat) {
     prefs.setWebSourceFormat(v);
+    filesStore.refreshOutputNames();
+  }
+  function setDcpSourceFormat(v: import("./types").DcpSourceFormat) {
+    prefs.setDcpSourceFormat(v);
     filesStore.refreshOutputNames();
   }
   function setTagSeparator(v: import("./types").TagSeparator) {
@@ -562,6 +567,7 @@ function createEncoder() {
     previewNameFor:            filesStore.previewNameFor,
     trialNameFor:              filesStore.trialNameFor,
     nameWithTemplates:         filesStore.nameWithTemplates,
+    langInputFor:              filesStore.langInputFor,
     // Préréglage d'encodage par fichier
     canSetFilePreset:          filesStore.canSetFilePreset,
     setFilePreset:             (paths: string[], presetId: string | null) => filesStore.setFilePreset(paths, presetId),
@@ -678,6 +684,7 @@ function createEncoder() {
     get sourceCase()           { return prefs.sourceCase; },
     get yearFormat()           { return prefs.yearFormat; },
     get webSourceFormat()      { return prefs.webSourceFormat; },
+    get dcpSourceFormat()      { return prefs.dcpSourceFormat; },
     get tagSeparator()         { return prefs.tagSeparator; },
     get providerCase()         { return prefs.providerCase; },
     get team()                 { return prefs.team; },
@@ -820,6 +827,7 @@ function createEncoder() {
     setSourceCase,
     setYearFormat,
     setWebSourceFormat,
+    setDcpSourceFormat,
     setTagSeparator,
     setProviderCase,
     setTeam,

@@ -7,7 +7,7 @@ import type {
   VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, LibrarySortConfig, LibraryProfile, LibraryRule, QualityMetric,
   QualityThresholdMode, VerifyCheckId, VerifyCheckOverride,
   YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode, TitleSource,
-  CodecFormat, SourceCase, WebSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
+  CodecFormat, SourceCase, WebSourceFormat, DcpSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
   MultipassMode, ContainerFormat, TitleMode, EncoderTagMode, TrackTitleMode, ChaptersMode,
   MetadataMode, AttachmentsMode, SubExtractFormat, SubExtractNaming, SubExtractPathMode,
   SubtitleCodecRules, MediaKind, LangTagMapping,
@@ -277,6 +277,7 @@ export function createSetters(
   function setSourceCase(v: SourceCase)            { s.sourceCase = v;       namingChanged(); }
   function setYearFormat(v: YearFormat)            { s.yearFormat = v;       namingChanged(); }
   function setWebSourceFormat(v: WebSourceFormat)  { s.webSourceFormat = v;  namingChanged(); }
+  function setDcpSourceFormat(v: DcpSourceFormat)  { s.dcpSourceFormat = v;  namingChanged(); }
   function setTagSeparator(v: TagSeparator)        { s.tagSeparator = v;     namingChanged(); }
   function setProviderCase(v: ProviderCase)        { s.providerCase = v;     namingChanged(); }
   function setTeam(v: string)                      { s.team = v;             namingChanged(); }
@@ -336,7 +337,7 @@ export function createSetters(
     setAutoPresetEnabled, setAutoPresetRules, setAutoFallbackPreset, resetAutoPresetRules,
     setAutoTracksEnabled, setAutoTrackRules, resetAutoTrackRules, setDefaultSubRules,
     setSeasonEpisodeFormat, setEpisodeFormat, setTagOrder, setDisabledTags, setResolutionCase,
-    setTitleCase, setTitleSource, setTmdbIdInName, setTmdbYearFallback, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
+    setTitleCase, setTitleSource, setTmdbIdInName, setTmdbYearFallback, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat, setDcpSourceFormat,
     setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer, setStripAccents, setBitDepthFormat, setAudioCodecStyle,
     setNamingTemplate, resetNamingTemplate, setUseTemplate,
     setDefaultAudioLangs, setDefaultSubLangs, setKeepUnmatchedSubs, setDefaultSubLang, setDefaultAudioRules,

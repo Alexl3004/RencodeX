@@ -38,7 +38,7 @@ import { resolveTrackSelection, trackRuleSelection, type TrackKind, type TrackOr
 import { detectMediaKind, formatDuration, formatMb, isAnimeFile, langName, originalNameOf, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { analysisConcurrency, runWithConcurrency } from "./concurrency";
-import { applyTrackInclusion, computeFileOutputName, isNameLocked, outputExtOf } from "./outputName";
+import { applyTrackInclusion, computeFileOutputName, isNameLocked, langInputOf, outputExtOf } from "./outputName";
 import {
   assignFilePreset,
   assignFileSettings,
@@ -233,6 +233,11 @@ function createFilesStore() {
   function nameWithTemplates(f: AppFile, templates: NamingTemplate): string {
     if (isPersonal(f)) return _nameFor(f);
     return f.cleaned ? computeFileOutputName(prefs, _nameInput(f), templates) : f.output_name;
+  }
+
+  /** Pistes de `f` comptées par les règles de langue (Nommage › Langues). */
+  function langInputFor(f: AppFile) {
+    return langInputOf(prefs, _nameInput(f));
   }
 
   /** Nom d'un fichier qui n'est pas dans la file (Banc d'essai) : toutes les langues de `f` sont supposées gardées. */
@@ -1417,6 +1422,7 @@ function createFilesStore() {
     copyNameFor,
     trialNameFor,
     nameWithTemplates,
+    langInputFor,
     recomputeNames,
     toggleAudioLang,
     toggleSubLang,
