@@ -275,11 +275,15 @@ fn no_encoding() -> Embed {
     reply::feedback(Tone::Neutral, "ℹ️ Aucun encodage en cours", None)
 }
 
+/// Où activer la liste blanche, avec les noms affichés par l'app (voir `BotAccess.svelte`).
+const WHITELIST_HINT: &str = "Pour programmer la veille ou l'arrêt depuis Discord, limitez d'abord le bot à des personnes \
+    choisies : Paramètres › Bot Discord › Réglages › Qui peut piloter.";
+
 /// Réponse à `/fin` et sa visibilité (publique quand le choix est enregistré : on voit qui l'a programmé).
 fn end_command(app: &AppHandle, choice: Option<&str>, by: &str) -> (Embed, bool) {
     if !whitelist_active() {
         return (reply::feedback(Tone::Warning, "🔒 Liste blanche requise", Some(
-            "Activez la liste blanche (Réglages › Discord › Bot) pour programmer la veille ou l'arrêt depuis Discord.",
+            WHITELIST_HINT,
         )), false);
     }
     let Some(action) = choice.and_then(EndAction::parse) else {
@@ -589,9 +593,8 @@ impl DiskWatch {
     }
 }
 
-/// Publie le message du compte à rebours de fin de file avec son bouton « Annuler », puis le remplace par l'issue
-/// (annulé, en cours, échec) une fois terminé.
-async fn sync_end_message(
+/// Remplace le message du compte à rebours par son issue (annulé, en cours, échec) une fois celui-ci terminé.
+async fn close_end_message(
     http: &HttpClient,
     channel: Id<ChannelMarker>,
     end_msg: &mut Option<(u64, Id<MessageMarker>, EndAction)>,
@@ -603,6 +606,14 @@ async fn sync_end_message(
             *end_msg = None;
         }
     }
+}
+
+/// Publie le message du compte à rebours de fin de file, avec son bouton « Annuler ».
+async fn open_end_message(
+    http: &HttpClient,
+    channel: Id<ChannelMarker>,
+    end_msg: &mut Option<(u64, Id<MessageMarker>, EndAction)>,
+) {
     let Some(cd) = end_action::countdown() else { return };
     if end_msg.is_some_and(|(id, _, _)| id == cd.id) {
         return;
@@ -643,6 +654,8 @@ async fn run_live_panel(
             _ = live.wake.notified() => {}
             _ = tokio::time::sleep(PANEL_POLL) => {}
         }
+        // Même « Encodage » coupé : un compte à rebours déjà annoncé doit montrer son issue.
+        close_end_message(&http, channel, &mut end_msg).await;
         // Fonction « Encodage » coupée : le panneau garde son dernier état, aucun message ne part.
         if encoding_off() {
             continue;
@@ -656,7 +669,7 @@ async fn run_live_panel(
                 }
             }
         }
-        sync_end_message(&http, channel, &mut end_msg).await;
+        open_end_message(&http, channel, &mut end_msg).await;
         let Some(message) = live.get() else {
             shown = None;
             continue;
@@ -747,6 +760,14 @@ enum Trigger {
     Button(String),
 }
 
+impl Trigger {
+    /// Accepté même quand la fonction « Encodage » est coupée : annuler la veille ou l'arrêt du PC, sinon il
+    /// s'éteindrait malgré le clic.
+    fn works_when_off(&self) -> bool {
+        matches!(self, Trigger::Button(id) if id == END_CANCEL_ID)
+    }
+}
+
 /// Ce qu'il faut pour répondre à une interaction, qu'elle arrive par la gateway ou par le relais du Worker.
 struct Session {
     http: std::sync::Arc<HttpClient>,
@@ -802,7 +823,7 @@ impl Session {
             return;
         }
 
-        if encoding_off() {
+        if !trigger.works_when_off() && encoding_off() {
             respond(http, app_id, interaction, InteractionResponseType::ChannelMessageWithSource,
                 ephemeral(reply::feedback(Tone::Neutral, "Encodage désactivé",
                     Some("Réactivez-le dans RenCodeX : Paramètres › Bot Discord.")))).await;
@@ -1061,6 +1082,25 @@ mod tests {
         names.dedup();
         assert_eq!(names.len(), SLASH_COMMANDS.len(), "noms de commandes en double");
         assert_eq!(slash_commands().len(), SLASH_COMMANDS.len());
+    }
+
+    #[test]
+    fn only_the_shutdown_cancel_button_works_when_encoding_is_off() {
+        assert!(Trigger::Button(END_CANCEL_ID.into()).works_when_off());
+        for id in [CANCEL_ABORT_ID, CANCEL_CONFIRM_PREFIX, "pause", "skip"] {
+            assert!(!Trigger::Button(id.into()).works_when_off(), "{id}");
+        }
+        for name in [END_COMMAND, PANEL_COMMAND, END_CANCEL_ID] {
+            assert!(!Trigger::Command(name.into(), CommandArgs::default()).works_when_off(), "/{name}");
+        }
+    }
+
+    /// Le chemin donné par le bot doit exister à l'écran.
+    #[test]
+    fn whitelist_hint_names_the_real_panel() {
+        let page = include_str!("../../../src/ui/setting/bot/BotAccess.svelte");
+        assert!(page.contains("title=\"Qui peut piloter\""));
+        assert!(WHITELIST_HINT.contains("Paramètres › Bot Discord › Réglages › Qui peut piloter"));
     }
 
     #[test]

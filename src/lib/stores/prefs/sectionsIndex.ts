@@ -31,8 +31,8 @@ const PD = `${P} › Pistes par défaut`;
 
 const ENCODING_RAW: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
-  { window: "encoding-presets", label: "Bibliothèque des préréglages", section: P, keywords: "presets préréglages personnels intégrés modifiés liste bibliothèque défaut utiliser" },
-  { window: "encoding-presets", label: "Préréglage « Compatible partout » (télé, téléphone)", section: P, keywords: "télé télévision tv téléphone mobile tablette iphone android envoyer envoi partager proche clé usb compatible compatibilité lisible mp4 h264" },
+  { window: "encoding-presets", label: "Bibliothèque des préréglages", section: P, anchor: "Intégrés", keywords: "presets préréglages personnels intégrés modifiés liste bibliothèque défaut utiliser" },
+  { window: "encoding-presets", label: "Préréglage « Compatible partout » (télé, téléphone)", section: P, anchor: "Compatible partout", keywords: "télé télévision tv téléphone mobile tablette iphone android envoyer envoi partager proche clé usb compatible compatibilité lisible mp4 h264" },
   { window: "encoding-presets", label: "Récap du préréglage",        section: P, anchor: "Récap", keywords: "presets préréglages récapitulatif résumé tous les réglages fiche vue d'ensemble" },
   { window: "encoding-presets", label: "Comparer deux préréglages",  section: P, anchor: "Comparer avec", keywords: "presets préréglages comparer comparaison différences côte à côte" },
   { window: "encoding-preset-editor", editor: true, label: "Créer un préréglage",    section: P, anchor: "Nouveau préréglage", keywords: "nouveau dupliquer supprimer éditeur nom" },

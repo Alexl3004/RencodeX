@@ -9,6 +9,14 @@
 
 const TITLE: &str = "RenCodeX — Erreur au démarrage";
 
+/// L'app ne démarre pas : elle ne peut pas se mettre à jour seule, il faut dire où trouver une version qui marche.
+const REPAIR: &str = "Si le problème continue, installez la dernière version par-dessus celle-ci :\n\
+    https://github.com/Alexl3004/RencodeX/releases/latest";
+
+fn dialog_text(message: &str, log: &std::path::Path) -> String {
+    format!("{message}\n\n{REPAIR}\n\nDétails : {}", log.display())
+}
+
 fn log_path() -> std::path::PathBuf {
     crate::utils::config_dir().join("startup-error.log")
 }
@@ -50,6 +58,17 @@ fn show_dialog(text: &str) {
 pub fn fatal(message: &str) -> ! {
     eprintln!("[startup] {message}");
     write_log(message);
-    show_dialog(&format!("{message}\n\nDétails : {}", log_path().display()));
+    show_dialog(&dialog_text(message, &log_path()));
     std::process::exit(1);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn dialog_says_where_to_get_a_working_version() {
+        let text = super::dialog_text("Panne", std::path::Path::new("startup-error.log"));
+        assert!(text.starts_with("Panne\n\n"));
+        assert!(text.contains("https://github.com/Alexl3004/RencodeX/releases/latest"));
+        assert!(text.ends_with("Détails : startup-error.log"));
+    }
 }

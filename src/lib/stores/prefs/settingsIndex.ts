@@ -134,7 +134,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-opensubtitles", label: "Attribution OpenSubtitles", section: "OpenSubtitles", anchor: "Subtitles provided", keywords: "crédits mention licence logo" },
 
   // ── Raccourcis ─────────────────────────────────────────────────────────
-  { window: "settings-shortcuts", label: "Raccourcis clavier", section: "Raccourcis", keywords: "touches bindings personnaliser modifier réinitialiser ctrl" },
+  { window: "settings-shortcuts", label: "Raccourcis clavier", section: "Raccourcis", anchor: "Catégories", keywords: "touches bindings personnaliser modifier réinitialiser ctrl" },
 
   // ── Bot Discord ────────────────────────────────────────────────────────
   { window: "settings-discord", sub: "overview", label: "Bot Discord",              section: D_VUE, anchor: "Encodage", keywords: "statut connexion arrêté démarrer contrôle" },

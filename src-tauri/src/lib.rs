@@ -8,6 +8,7 @@ pub mod crypto;
 pub mod commands;
 pub mod entities;
 pub mod db;
+pub mod startup_error;
 pub mod state;
 pub mod services;
 // Ajoutez d'autres modules si nécessaire (ex: pub mod media;)

@@ -18,6 +18,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # La release passe par un brouillon : sur une version déjà publique, il en créerait une deuxième au même tag.
+      - name: Refuser une version déjà publiée
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v$(jq -r '.version' src-tauri/tauri.conf.json)"
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
+            echo "::error::$TAG est déjà publiée : augmentez la version (workflow « Bump version & tag »)."
+            exit 1
+          fi
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -80,7 +92,9 @@ jobs:
             echo "RENCODEX_NOTES_EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: tauri-apps/tauri-action@v0
+      # Brouillon : invisible pour les utilisateurs et pour la mise à jour de l'app, jusqu'au contrôle de démarrage.
+      - name: Compiler et déposer le brouillon
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -89,5 +103,16 @@ jobs:
           tagName: ${{ steps.version.outputs.tag }}
           releaseName: "RenCodeX ${{ steps.version.outputs.tag }}"
           releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: false
+          releaseDraft: true
           prerelease: false
+
+      # Lance l'app qui vient d'être compilée. Échec : le brouillon reste caché, personne ne reçoit la version.
+      - name: Contrôle de démarrage
+        timeout-minutes: 3
+        run: node scripts/check-startup.mjs
+
+      - name: Rendre la version publique
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "${{ steps.version.outputs.tag }}" --draft=false --latest
