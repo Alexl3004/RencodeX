@@ -45,6 +45,13 @@ fn stats_json_path() -> PathBuf {
     crate::utils::stats_path()
 }
 
+/// Adresse SQLite d'un fichier (créé s'il n'existe pas).
+/// Pas de `//` après `sqlite:` : `url` ≥ 2.5.9 prend alors `C:` pour un nom de serveur et refuse l'adresse.
+/// `%` est échappé car sqlx décode le chemin (`%20` deviendrait une espace).
+pub fn sqlite_url(path: &std::path::Path) -> String {
+    format!("sqlite:{}?mode=rwc", path.display().to_string().replace('%', "%25"))
+}
+
 // ── Initialisation ────────────────────────────────────────────────────────────
 
 /// Point d'entrée appelé depuis `main.rs`.
@@ -58,7 +65,7 @@ pub async fn init() -> Result<(), String> {
         })?;
     }
 
-    let url = format!("sqlite://{}?mode=rwc", path.display());
+    let url = sqlite_url(&path);
 
     // Pool minimal : SQLite supporte le WAL donc plusieurs lecteurs simultanés
     // sont possibles, mais les écritures restent sérialisées par le moteur.

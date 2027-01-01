@@ -108,3 +108,7 @@ mod tests_discord_mention;
 // Codec enregistré par session : base SQLite en mémoire, aucun global.
 #[path = "tests_session_codec.rs"]
 mod tests_session_codec;
+
+// Ouverture de la base sur un vrai chemin Windows : fichier temporaire, aucun global.
+#[path = "tests_db_open.rs"]
+mod tests_db_open;
