@@ -1,7 +1,6 @@
 <!--
-  ShowInspectorButton — rouvre l'inspecteur replié. Un seul bouton pour la file, la revue avant encodage, le lot en
-  cours et la synthèse de fin : même icône, même place (dernier de la barre, après un filet). Inspecteur affiché, ou fenêtre trop étroite pour
-  lui : rien.
+  ShowInspectorButton — rouvre l'inspecteur replié, depuis la barre de la file (dernier de la barre, après un filet).
+  Inspecteur affiché, ou fenêtre trop étroite pour lui : rien. Les écrans d'un lot ont le leur : LotHead.
 -->
 <script lang="ts">
   import { PanelRightOpen } from "@lucide/svelte";

@@ -1,15 +1,13 @@
 <!--
-  RunReview — « Lot en cours », affiché À LA PLACE de la file (colonne centrale) pendant un encodage, comme la revue avant
-  encodage et la synthèse de fin dont il reprend la grammaire (bandeau à chiffres, groupes en carte, tableau du lot) ;
-  l'inspecteur reste à droite. Remplace le panneau Lot posé par-dessus le bas de la file.
-  Disposition de la page « Téléchargements » d'Epic Games (ALE-116), avec les couleurs et composants de l'app :
-    · bandeau : « Lot en cours » (ou « Lot en pause »), chiffres du lot, « Retour à la file » (Échap) ;
-    · carte du fichier en cours : vignette de la source (rafraîchie ~10 s), nom, avancement, temps restant, tailles ;
-      Pause, Annuler et menu « … » (fichier suivant, inspecteur, anti-spoil de la vignette) ;
+  RunReview — « Lot en cours », affiché À LA PLACE de la file pendant un encodage. Même cadre que la revue avant encodage et
+  la synthèse de fin (LotHead, LotSide, lot.css) :
+    · tête : « Encodage en cours » (ou « en pause »), avancement du lot, heure de fin et espace économisé ; « Retour à la
+      file » (Échap), Pause, Annuler ; un onglet par état ;
+    · grande carte du fichier en cours : image de la source (rafraîchie ~10 s), nom, avancement, temps restant, tailles,
+      vitesse ; menu « … » (fichier suivant, inspecteur, anti-spoil de l'image) ;
     · les autres fichiers du lot (RenderView) ;
-    · panneau latéral : Activité (courbes des 2 dernières minutes et mémoires, relevé toutes les 2 s tant que la vue est
-      affichée), Stockage (une barre par disque écrit), Lot (économisé, échecs, action à la fin). Sous la liste si la
-      place manque ;
+    · à droite, « Activité » : Machine (courbes des 2 dernières minutes et mémoires, relevé toutes les 2 s tant que la vue
+      est affichée), Stockage (une barre par disque écrit), Lot (économisé, échecs, action à la fin) ;
     · alerte en haut si l'espace restant devient juste ou insuffisant pour finir le lot (rien ne bloque).
   S'ouvre au lancement si « Lot en cours au lancement » est actif (`encoder.batchRunAuto`), ou par l'état du lot dans la
   barre du bas (`renderView`). Ne calcule rien de métier : mêmes modèles que l'ancien panneau (renderModel, batchRun).
@@ -17,11 +15,15 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { CircleAlert, Ellipsis, ImageOff, Pause, Play, TriangleAlert, X } from "@lucide/svelte";
+  import { ArrowLeft, CircleAlert, Ellipsis, ImageOff, Pause, Play, TriangleAlert, X } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator, Select } from "#components/base";
   import LiveChart from "#components/encoding/LiveChart.svelte";
   import RenderView from "#components/encoding/RenderView.svelte";
-  import ShowInspectorButton from "#components/inspector/ShowInspectorButton.svelte";
+  import LotHead from "./LotHead.svelte";
+  import LotSide from "./LotSide.svelte";
+  import "./lot.css";
+  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { episodeTitleOf } from "#lib/fileTable/rowModel";
   import { fadeIn } from "#lib/actions/fadeIn";
   import { confirmCancelEncoding } from "#lib/actions/cancelEncoding";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -40,8 +42,8 @@
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { endAction } from "#lib/stores/encoding/endAction.svelte";
   import { endActionOptions, type EndActionId } from "#lib/stores/encoding/endActionModel";
-  import { computeTotalPercent, isSpeedKnown } from "#lib/stores/encoding/progressView";
-  import { bilan, doneRatio, durText, encodedSoFar, fileLabel } from "#lib/encoding/renderModel";
+  import { computeTotalPercent, isSpeedKnown, presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
+  import { bilan, doneRatio, durText, encodedSoFar, fileLabel, runTab, type RunTab } from "#lib/encoding/renderModel";
   import { MACHINE_POLL_MS, machineRows, type MachineSample } from "#lib/encoding/machineView";
   import type { HardwareInfo } from "#lib/stores/app/hardwareModel";
   import { pushSample, type Series } from "#lib/encoding/liveSeries";
@@ -50,7 +52,7 @@
   import type { AppFile } from "#lib/stores/types";
 
   const p = $derived(encoder.progress);
-  const title = $derived(encoder.paused ? "Lot en pause" : "Lot en cours");
+  const title = $derived(encoder.paused ? "Encodage en pause" : "Encodage en cours");
 
   const files = $derived.by(() => {
     const paths = batchRun.paths;
@@ -69,6 +71,25 @@
   });
   const endMs = $derived(batchRun.timeline?.timed ? batchRun.timeline.endMs : null);
   const totalPct = $derived(p ? Math.floor(Math.min(100, computeTotalPercent(p))) : 0);
+
+  const headDetail = $derived([
+    p ? `Fichier ${p.file_index + 1} sur ${p.file_total}` : `${files.length} fichier${files.length > 1 ? "s" : ""}`,
+    p && p.file_total > 1 ? `${totalPct} % du lot` : "",
+    encoder.paused ? "fin recalculée à la reprise" : endMs ? `fin vers ${clock(endMs)}` : "",
+    b.savedPct !== null ? `${formatSize(Math.abs(b.savedMb))} ${b.savedMb < 0 ? "perdus" : "économisés"}` : "",
+  ].filter(Boolean).join(" · "));
+
+  // ── Onglets : un par état présent dans le lot ──
+  let view = $state("all");
+  const TABS: readonly [RunTab, string][] = [["next", "En attente"], ["done", "Terminés"], ["check", "À vérifier"], ["error", "Échecs"], ["skipped", "Ignorés"]];
+  const tabs = $derived.by(() => {
+    const byPath = new Map(files.map((f) => [f.path, f] as const));
+    const states = (batchRun.timeline?.blocks ?? []).flatMap((x) => { const f = byPath.get(x.path); return f ? [runTab(x, f)] : []; });
+    return [
+      { id: "all", label: "Tous", count: files.length },
+      ...TABS.map(([id, label]) => ({ id, label, count: states.filter((t) => t === id).length })).filter((t) => t.count > 0),
+    ];
+  });
 
   // ── Espace libre des disques écrits : au lancement, toutes les 30 s et à chaque fin de fichier (jamais deux contrôles à
   // la fois). Mêmes règles que le contrôle avant le lot (écriture directe comprise), sans la part déjà écrite du fichier
@@ -110,6 +131,7 @@
   }
   /** Vitesse du moment : nulle en pause, inconnue (`null`) tant que l'encodeur n'a rien mesuré. */
   const liveSpeed = $derived(encoder.paused ? 0 : isSpeedKnown(p) ? p!.speed : null);
+  const speedTip = $derived(`Vitesse d'encodage par rapport à la lecture${avgSpeed !== null ? ` ; moyenne du lot : ${frNum(avgSpeed, 1)}×` : ""}`);
   // Modèles du processeur et de la carte mesurée ; illisibles : titres génériques.
   let hardware = $state.raw<HardwareInfo | null>(null);
   onMount(() => { void invoke<HardwareInfo>("read_hardware_info").then((h) => { hardware = h; }).catch(() => { /* titres génériques */ }); });
@@ -170,6 +192,8 @@
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   const curName = $derived(cur ? `${cur.output_name}${cur.output_ext}` : "");
   const curLabel = $derived(cur ? fileLabel(cur) : null);
+  const globalLabel = $derived(globalPresetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
+  const curSub = $derived(cur ? [episodeTitleOf(cur.filename, cur.cleaned), filePresetCell(encoder.filePresetState(cur), globalLabel).text].filter(Boolean).join(" · ") : "");
   const curPct = $derived(p ? Math.min(100, Math.max(0, p.percent)) : 0);
   const curSize = $derived(cur ? encodedSoFar(p, cur.size_mb, doneRatio(files)) : null);
   /** Temps restant du fichier ; `null` tant que la vitesse est inconnue. */
@@ -210,127 +234,115 @@
   });
 </script>
 
-<section class="rv" aria-label={title}>
-  <header class="rv-head">
-    <h2 class="rv-title">{title}</h2>
-    <dl class="rv-stats">
-      <div><dt>Fichiers</dt><dd>{p ? `${p.file_index + 1} sur ${p.file_total}` : `${files.length}`}</dd></div>
-      {#if p && p.file_total > 1}<div><dt>Lot</dt><dd>{totalPct} %</dd></div>{/if}
-      <div title={batchRun.startedAt !== null ? `Démarré à ${clock(batchRun.startedAt)}` : undefined}><dt>Fin estimée</dt><dd>{endMs ? clock(endMs) : "—"}</dd></div>
-    </dl>
-    <span class="rv-gap"></span>
-    <Button size="md" onclick={close} title="Revenir à la file (Échap) ; l'encodage continue">Retour à la file</Button>
-    <ShowInspectorButton />
-  </header>
+{#snippet headActions()}
+  <Button size="md" onclick={close} title="Revenir à la file (Échap) ; l'encodage continue"><ArrowLeft class="ico" aria-hidden="true" />Retour à la file</Button>
+  <Button size="md" variant={encoder.paused ? "primary" : "default"} title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
+    onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
+    {#if encoder.paused}<Play class="ico" aria-hidden="true" />Reprendre{:else}<Pause class="ico" aria-hidden="true" />Pause{/if}
+  </Button>
+  <Button size="md" title="Annuler l'encodage du lot" onclick={() => void confirmCancelEncoding()}><X class="ico" aria-hidden="true" />Annuler</Button>
+{/snippet}
 
-  <div class="rv-scroll">
+<section class="lot rr" aria-label={title}>
+  <LotHead {title} detail={headDetail} {tabs} bind:active={view} actions={headActions} />
+
+  <div class="lot-body">
     {#if disk?.alert}
       <!-- Même forme que les points d'attention de la revue avant encodage. -->
-      <ul class="rv-alerts" aria-label="Points d'attention du lot">
-        <li class="rv-alert rv-alert--{disk.tone === 'err' ? 'error' : 'warn'}" title={disk.title}>
-          {#if disk.tone === "err"}<CircleAlert class="ico-sm" aria-hidden="true" />{:else}<TriangleAlert class="ico-sm" aria-hidden="true" />{/if}
-          <b>{disk.alert.title}</b><span class="rv-alert-detail">{disk.alert.detail}</span>
-        </li>
-      </ul>
+      <section class="lot-points lot-panel lot-panel--first lot-panel--last" aria-label="Points d'attention du lot">
+        <ul>
+          <li class="lot-point lot-point--{disk.tone === 'err' ? 'error' : 'warn'}" title={disk.title}>
+            {#if disk.tone === "err"}<CircleAlert class="ico" aria-hidden="true" />{:else}<TriangleAlert class="ico" aria-hidden="true" />{/if}
+            <span class="lot-point-text"><b>{disk.alert.title}</b><span>{disk.alert.detail}</span></span>
+          </li>
+        </ul>
+      </section>
     {/if}
 
-    <div class="rr-main">
-      <div class="rr-files">
-        <div class="rr-card" role="group" aria-label="Fichier en cours">
-          <div class="rr-frame">
-            {#if showFrame && spoilerGuard.renderHidden && coverUrl}
-              <img use:fadeIn class="rr-cover" src={coverUrl} alt="Affiche de l'œuvre" draggable="false" onerror={() => (coverFailed = coverUrl)} />
-            {:else if cur && showFrame && frame}
-              <img class:rr-veiled={spoilerGuard.renderBlur} src={frame} alt="Image de la source à {mmss(frameSec)}{spoilerGuard.renderBlur ? ' (floutée)' : ''}" draggable="false" />
-              <span class="rr-chip">{mmss(frameSec)} / {mmss(cur.duration_secs)}</span>
-            {:else if spoilerGuard.renderHidden}
-              <ImageOff class="ico" aria-hidden="true" />
-            {/if}
-          </div>
-          <div class="rr-body">
-            <div class="rr-top">
-              <span class="rr-name" title={curName || undefined}>
-                {#if curLabel}<span class="rr-work">{curLabel.work}</span>{#if curLabel.episode}<span class="rr-ep">&nbsp;· {curLabel.episode}</span>{/if}
-                {:else}<span class="rr-work rr-dim">{batchRun.timeline && p ? "Passage au fichier suivant…" : "Démarrage du lot…"}</span>{/if}
-              </span>
-              <span class="rr-actions">
-                <Button size="md" class="rr-act" aria-label={encoder.paused ? "Reprendre" : "Pause"} title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
-                  onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
-                  {#if encoder.paused}<Play class="ico" aria-hidden="true" />{:else}<Pause class="ico" aria-hidden="true" />{/if}
-                </Button>
-                <Button size="md" class="rr-act" aria-label="Annuler" title="Annuler l'encodage du lot" onclick={() => void confirmCancelEncoding()}><X class="ico" aria-hidden="true" /></Button>
-                <Button size="md" variant="ghost" class="rr-act" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}><Ellipsis class="ico" aria-hidden="true" /></Button>
-              </span>
-            </div>
-            <div class="rr-bar" role="progressbar" aria-label="Avancement du fichier en cours" aria-valuemin="0" aria-valuemax="100" aria-valuenow={cur ? Math.floor(curPct) : 0}>
-              <span class="rr-fill" class:rr-fill--paused={encoder.paused} style:width="{cur ? curPct : 0}%"></span>
-            </div>
-            <div class="rr-line">
-              <b>{encoder.paused ? "En pause" : "Encodage"}</b>
-              {#if cur}<span class="rr-dim">{Math.floor(curPct)} %{curLeft ? ` · ${curLeft} restantes` : " · temps restant en cours de calcul"}</span>{/if}
-            </div>
-            <div class="rr-details">
-              <span><span class="rr-dim">Source</span> <b>{cur && cur.size_mb > 0 ? formatSize(cur.size_mb) : "—"}</b></span>
-              <span title="Taille déjà écrite, sur la taille finale estimée"><span class="rr-dim">Encodé</span>
-                <b>{curSize?.doneMb != null ? formatSize(curSize.doneMb) : "—"}{curSize?.totalMb != null ? ` / ≈ ${formatSize(curSize.totalMb)}` : ""}</b></span>
-            </div>
-          </div>
-        </div>
-        <RenderView />
+    <div class="rr-card lot-panel lot-panel--first lot-panel--last" role="group" aria-label="Fichier en cours">
+      <div class="rr-frame">
+        {#if showFrame && spoilerGuard.renderHidden && coverUrl}
+          <img use:fadeIn class="rr-cover" src={coverUrl} alt="Affiche de l'œuvre" draggable="false" onerror={() => (coverFailed = coverUrl)} />
+        {:else if cur && showFrame && frame}
+          <img class:rr-veiled={spoilerGuard.renderBlur} src={frame} alt="Image de la source à {mmss(frameSec)}{spoilerGuard.renderBlur ? ' (floutée)' : ''}" draggable="false" />
+          <span class="rr-chip">{mmss(frameSec)} / {mmss(cur.duration_secs)}</span>
+        {:else if spoilerGuard.renderHidden}
+          <ImageOff class="ico" aria-hidden="true" />
+        {/if}
       </div>
-
-      <aside class="rr-panel" aria-label="Activité et stockage">
-        <section class="rr-sec">
-          <h3>Activité</h3>
-          <div class="rr-sec-body">
-            <div class="rr-chart" title="Vitesse d'encodage par rapport à la lecture{avgSpeed !== null ? ` ; moyenne du lot : ${frNum(avgSpeed, 1)}×` : ''}">
-              <div><b>Vitesse</b><span class="rr-dim">{encoder.paused ? "en pause" : liveSpeed === null ? "—" : `${frNum(liveSpeed, 1)}×`}</span></div>
-              <LiveChart series={charts.speed} />
-            </div>
-            {#each machineLines as r (r.id)}
-              {#if r.id === "cpu" || r.id === "gpu" || r.id === "encoder"}
-                <div class="rr-chart" title="{r.title} (courbe : utilisation)">
-                  <div><b>{r.label}</b><span class="rr-dim">{r.value}</span></div>
-                  <LiveChart series={charts[r.id]} max={100} />
-                </div>
-              {:else}
-                <div class="rr-row" title={r.title}><span class="rr-dim">{r.label}</span><span class:rr-dim={r.unavailable}>{r.value}</span></div>
-              {/if}
-            {/each}
+      <div class="rr-body">
+        <div class="rr-top">
+          <div class="rr-names">
+            <h2 class="rr-name" title={curName || undefined}>
+              {#if curLabel}<span class="cut">{curLabel.work}</span>{#if curLabel.episode}<span class="rr-ep">&nbsp;· {curLabel.episode}</span>{/if}
+              {:else}<span class="cut dim">{batchRun.timeline && p ? "Passage au fichier suivant…" : "Démarrage du lot…"}</span>{/if}
+            </h2>
+            {#if curSub}<p class="dim cut">{curSub}</p>{/if}
           </div>
-        </section>
-        <section class="rr-sec">
-          <h3>Stockage</h3>
-          <div class="rr-sec-body" title={disk?.title}>
-            {#each disk?.volumes ?? [] as v (v.name)}
-              <div class="rr-disk">
-                <div class="rr-row"><b>{v.name}</b><span class="rr-dim">{v.text}</span></div>
-                {#if v.usedPct !== null}
-                  <div class="rr-bar" role="meter" aria-label="Espace occupé sur {v.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(v.usedPct)}>
-                    <span class="rr-fill rr-fill--{v.tone}" style:width="{v.usedPct}%"></span>
-                  </div>
-                {/if}
-              </div>
-            {:else}
-              <div class="rr-row rr-dim">Espace libre indisponible</div>
-            {/each}
-          </div>
-        </section>
-        <section class="rr-sec">
-          <h3>Lot</h3>
-          <div class="rr-sec-body">
-            <div class="rr-row" title="Espace gagné sur les fichiers terminés{savedTotal !== null && savedTotal > 0 && b.savedMb >= 0 ? `, sur ≈ ${formatSize(savedTotal)} pour le lot entier` : ''}">
-              <span class="rr-dim">{b.savedMb < 0 ? "Espace perdu" : "Économisé"}</span>
-              <b class:rv-ok={b.savedMb > 0} class:rv-warn={b.savedMb < 0}>{b.savedPct === null ? "—" : formatSize(Math.abs(b.savedMb))}</b></div>
-            {#if b.failed > 0}<div class="rr-row"><span class="rr-dim">Échecs</span><b class="rv-err">{b.failed}</b></div>{/if}
-            <!-- Même libellé que la revue avant encodage. -->
-            <div class="rr-row"><span class="rr-dim">À la fin du lot</span>
-              <Select class="rr-end" options={endOptions} value={endAction.action} onchange={setEnd} aria-label="Action à la fin du lot" /></div>
-          </div>
-        </section>
-      </aside>
+          <Button size="md" variant="ghost" class="rr-act" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}><Ellipsis class="ico" aria-hidden="true" /></Button>
+        </div>
+        <div class="rr-line">
+          <b class="rr-pct">{cur ? Math.floor(curPct) : 0} %</b>
+          <span class:warn={encoder.paused}>{encoder.paused ? "En pause" : !cur ? "" : curLeft ? `${curLeft} restantes` : "Temps restant en cours de calcul"}</span>
+        </div>
+        <div class="rr-bar" role="progressbar" aria-label="Avancement du fichier en cours" aria-valuemin="0" aria-valuemax="100" aria-valuenow={cur ? Math.floor(curPct) : 0}>
+          <span class="rr-fill" class:rr-fill--paused={encoder.paused} style:width="{cur ? curPct : 0}%"></span>
+        </div>
+        <dl class="rr-details">
+          <div><dt>Source</dt><dd>{cur && cur.size_mb > 0 ? formatSize(cur.size_mb) : "—"}</dd></div>
+          <div><dt>Déjà écrit</dt><dd>{curSize?.doneMb != null ? formatSize(curSize.doneMb) : "—"}</dd></div>
+          <div title="Taille finale estimée"><dt>Prévu</dt><dd>{curSize?.totalMb != null ? `≈ ${formatSize(curSize.totalMb)}` : "—"}</dd></div>
+          <div title={speedTip}><dt>Vitesse</dt><dd>{encoder.paused || liveSpeed === null ? "—" : `${frNum(liveSpeed, 1)}×`}</dd></div>
+        </dl>
+      </div>
     </div>
+    <RenderView filter={view} />
   </div>
+
+  <LotSide label="Activité">
+    <section class="ls-sec">
+      <h3>Machine</h3>
+      <div class="rr-chart" title={speedTip}>
+        <div><b>Vitesse</b><span class="dim">{encoder.paused ? "en pause" : liveSpeed === null ? "—" : `${frNum(liveSpeed, 1)}×`}</span></div>
+        <LiveChart series={charts.speed} />
+      </div>
+      {#each machineLines as r (r.id)}
+        {#if r.id === "cpu" || r.id === "gpu" || r.id === "encoder"}
+          <div class="rr-chart" title="{r.title} (courbe : utilisation)">
+            <div><b>{r.label}</b><span class="dim">{r.value}</span></div>
+            <LiveChart series={charts[r.id]} max={100} />
+          </div>
+        {:else}
+          <div class="ls-row" title={r.title}><span class="dim">{r.label}</span><span class:dim={r.unavailable}>{r.value}</span></div>
+        {/if}
+      {/each}
+    </section>
+    <section class="ls-sec" title={disk?.title}>
+      <h3>Stockage</h3>
+      {#each disk?.volumes ?? [] as v (v.name)}
+        <div class="rr-disk">
+          <div class="ls-row"><b>{v.name}</b><span class="dim">{v.text}</span></div>
+          {#if v.usedPct !== null}
+            <div class="rr-bar" role="meter" aria-label="Espace occupé sur {v.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(v.usedPct)}>
+              <span class="rr-fill rr-fill--{v.tone}" style:width="{v.usedPct}%"></span>
+            </div>
+          {/if}
+        </div>
+      {:else}
+        <div class="ls-row dim">Espace libre indisponible</div>
+      {/each}
+    </section>
+    <section class="ls-sec">
+      <h3>Lot</h3>
+      <div class="ls-row" title="Espace gagné sur les fichiers terminés{savedTotal !== null && savedTotal > 0 && b.savedMb >= 0 ? `, sur ≈ ${formatSize(savedTotal)} pour le lot entier` : ''}">
+        <span class="dim">{b.savedMb < 0 ? "Espace perdu" : "Économisé"}</span>
+        <b class:ok={b.savedMb > 0} class:warn={b.savedMb < 0}>{b.savedPct === null ? "—" : formatSize(Math.abs(b.savedMb))}</b></div>
+      {#if b.failed > 0}<div class="ls-row"><span class="dim">Échecs</span><b class="err">{b.failed}</b></div>{/if}
+      <!-- Même libellé que la revue avant encodage. -->
+      <div class="ls-set"><span>À la fin du lot</span>
+        <Select options={endOptions} value={endAction.action} onchange={setEnd} aria-label="Action à la fin du lot" /></div>
+    </section>
+  </LotSide>
 </section>
 
 {#if menu}
@@ -347,86 +359,36 @@
 {/if}
 
 <style>
-  /* Même grammaire que la revue avant encodage et la synthèse de fin : bandeau, groupes en carte, tableau. */
-  .rv { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-0); }
-  .rv-head {
-    flex: none; display: flex; align-items: center; gap: var(--sp-6); min-height: 64px; padding: var(--sp-4) var(--sp-7);
-    background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
-  }
-  .rv-head :global(.btn) { flex: none; }
-  .rv-title { margin: 0 var(--sp-6) 0 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); white-space: nowrap; }
-  .rv-stats { display: flex; gap: var(--sp-7); margin: 0; min-width: 0; overflow: hidden; }
-  .rv-stats div { display: flex; flex-direction: column; gap: 1px; white-space: nowrap; }
-  .rv-stats dt { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .rv-stats dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text); }
-  .rv-gap { flex: 1 1 auto; }
-  .rv-ok { color: var(--color-success) !important; }
-  .rv-warn { color: var(--color-warning) !important; }
-  .rv-err { color: var(--color-danger) !important; }
-  /* Alerte d'espace disque : mêmes règles que les points d'attention de la revue avant encodage (StartReview). */
-  .rv-alerts { list-style: none; margin: 0; padding: var(--sp-5) var(--sp-7) 0; display: flex; flex-direction: column; gap: var(--sp-3); }
-  .rv-alert {
-    display: flex; align-items: center; gap: var(--sp-4); min-height: 36px; padding: 0 var(--sp-3) 0 var(--sp-5);
-    border-radius: var(--r-ctl); background: var(--tint-neutral); font-size: var(--fs-xs); color: var(--color-subtext);
-  }
-  .rv-alert--error { background: var(--tint-danger); }
-  .rv-alert--warn { background: var(--tint-warning); }
-  .rv-alert b { flex: none; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .rv-alert-detail { flex: 1 1 auto; min-width: 0; margin-left: var(--sp-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rv-alert > :global(svg) { flex: none; width: 18px; height: 18px; color: var(--color-subtext); }
-  .rv-alert--error > :global(svg) { color: var(--color-danger); }
-  .rv-alert--warn > :global(svg) { color: var(--color-warning); }
-
-  .rv { --rr-thumb-w: 208px; container: rv / inline-size; }
-  .rv-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
-  .rr-main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 28cqi, 340px); align-items: start; gap: var(--sp-7); padding: var(--sp-6) var(--sp-7) var(--sp-7); }
-  .rr-files { min-width: 0; }
-  .rr-dim { color: var(--color-subtext); font-weight: 400; }
-  .rr-main b { font-weight: 600; }
-
-  /* Carte du fichier en cours : vignette sur toute la hauteur, puis nom et actions, barre, état, tailles. */
-  .rr-card {
-    display: grid; grid-template-columns: var(--rr-thumb-w) minmax(0, 1fr); overflow: hidden;
-    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
-  }
-  .rr-frame { position: relative; display: flex; align-items: center; justify-content: center; min-height: 132px; overflow: hidden; background: var(--color-track); color: var(--color-subtext); }
+  /* Cadre, panneaux et panneau de droite : lot.css. */
+  .rr-card { display: grid; grid-template-columns: minmax(260px, min(38%, 440px)) minmax(0, 1fr); margin-bottom: var(--sp-5); overflow: hidden; }
+  .rr-frame { position: relative; display: grid; place-items: center; overflow: hidden; background: var(--color-track); color: var(--color-subtext); }
+  /* Au moins 16:9 ; plus haute si le texte à côté l'est : l'image la remplit, sans déborder sur lui. */
+  .rr-frame::before { content: ""; width: 100%; aspect-ratio: 16 / 9; }
+  .rr-frame > :global(*), .rr-frame::before { grid-area: 1 / 1; }
   .rr-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .rr-frame img.rr-veiled { filter: blur(var(--spoiler-blur)); transform: scale(var(--spoiler-scale)); }
   .rr-frame img.rr-cover { object-fit: contain; }
-  .rr-chip { position: absolute; left: var(--sp-3); bottom: var(--sp-3); padding: var(--sp-1) var(--sp-3); border-radius: var(--r-ctl); background: var(--player-chip); color: var(--player-fg); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
-  .rr-body { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; padding: var(--sp-5) var(--sp-6); font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--color-text); }
-  .rr-top { display: flex; align-items: center; gap: var(--sp-5); min-width: 0; }
-  .rr-name { flex: 1 1 0; display: flex; min-width: 0; font-size: var(--fs-subtitle); font-weight: 600; white-space: nowrap; }
-  .rr-work { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .rr-chip { position: absolute; left: var(--sp-4); bottom: var(--sp-4); padding: var(--sp-1) var(--sp-3); border-radius: var(--r-ctl); background: var(--player-chip); color: var(--player-fg); font-size: var(--fs-2xs); }
+  .rr-body { display: flex; flex-direction: column; min-width: 0; padding: var(--sp-5) var(--sp-5) var(--sp-5) var(--sp-6); }
+  .rr-top { display: flex; align-items: flex-start; gap: var(--sp-4); }
+  .rr-top :global(.rr-act) { flex: none; width: var(--ctl-h-md); min-width: 0; padding: 0; }
+  .rr-names { flex: 1 1 0; min-width: 0; }
+  .rr-names p { margin: 0; }
+  .rr-name { display: flex; min-width: 0; margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.3; white-space: nowrap; }
   .rr-ep { flex: none; }
-  .rr-actions { flex: none; display: flex; gap: var(--sp-3); }
-  .rr-actions :global(.rr-act) { width: var(--ctl-h-md); min-width: 0; padding: 0; }
-  .rr-bar { height: var(--sp-3); border-radius: var(--sp-2); background: var(--color-track); overflow: hidden; }
+  .rr-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-5); margin-top: auto; padding-top: var(--sp-4); }
+  .rr-pct { font-family: var(--font-display); font-size: 26px; line-height: 1.2; }
+  .rr-bar { height: var(--sp-4); margin: var(--sp-3) 0; border-radius: var(--radius-full); background: var(--color-track); overflow: hidden; }
   .rr-fill { display: block; height: 100%; border-radius: inherit; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
   .rr-fill--paused, .rr-fill--warn { background: var(--color-warning); }
   .rr-fill--err { background: var(--color-danger); }
-  .rr-line, .rr-details { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
-  .rr-details { gap: var(--sp-1) var(--sp-6); margin-top: auto; padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
+  .rr-details { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-3) var(--sp-6); margin: auto 0 0; padding-top: var(--sp-4); }
+  .rr-details dt { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .rr-details dd { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; white-space: nowrap; }
 
-  /* Panneau latéral : une seule surface, trois parties séparées par leur titre. */
-  .rr-panel { min-width: 0; overflow: hidden; background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--color-text); }
-  .rr-sec h3 { margin: 0; padding: var(--sp-4) var(--sp-6); font-size: var(--fs-body-lg); font-weight: 600; background: var(--color-layer-2); }
-  .rr-sec-body { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); }
-  .rr-chart { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: var(--sp-5); }
-  .rr-chart > div { display: flex; flex-direction: column; min-width: 0; }
-  .rr-chart > div > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rr-chart > div > span { font-size: var(--fs-xs); }
-  .rr-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-width: 0; white-space: nowrap; }
-  .rr-disk { display: flex; flex-direction: column; gap: var(--sp-3); }
-  .rr-panel :global(.rr-end) { flex: 0 1 160px; min-width: 0; }
-
-  /* Place comptée : le panneau passe sous la liste, ses trois parties côte à côte tant qu'elles tiennent. */
-  @container rv (max-width: 759px) {
-    .rr-main { grid-template-columns: minmax(0, 1fr); }
-    .rr-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; }
-    .rr-sec:first-child { grid-row: span 2; }
-    .rv-title { margin-right: 0; }
-    .rv-stats { gap: var(--sp-6); }
-    .rr-card { --rr-thumb-w: 160px; }
-  }
+  .rr-chart { margin-bottom: var(--sp-5); }
+  .rr-chart > div { display: flex; justify-content: space-between; gap: var(--sp-5); margin-bottom: var(--sp-2); white-space: nowrap; }
+  .rr-chart b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .rr-disk { margin-bottom: var(--sp-4); }
+  .rr-disk .rr-bar { height: var(--sp-2); margin: var(--sp-1) 0 0; }
 </style>

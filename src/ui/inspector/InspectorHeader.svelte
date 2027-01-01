@@ -111,7 +111,7 @@
       </Button>
     {/if}
     <!-- Replier l'inspecteur (comme la colonne de vues) : la file prend toute la largeur ; rouvert depuis la barre de la file. -->
-    <Button variant="ghost" size="sm" class="ih-btn" title={withShortcut("Replier l'inspecteur", "toggle-inspector")}
+    <Button variant="ghost" size="sm" class="ih-btn ih-collapse" title={withShortcut("Replier l'inspecteur", "toggle-inspector")}
       aria-label="Replier l'inspecteur" onclick={() => inspectorPanel.set(true)}>
       <PanelRightClose class="ico" aria-hidden="true" />
     </Button>

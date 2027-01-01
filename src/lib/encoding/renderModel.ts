@@ -173,21 +173,20 @@ export function rowDestination(
 
 // ── Largeur des colonnes du tableau « Lot en cours » ──
 
-export type RunColumn = "name" | "state" | "dur" | "src" | "out" | "gain" | "ctl" | "dest";
+export type RunColumn = "name" | "state" | "dur" | "size" | "gain" | "ctl" | "dest";
 
 /** Colonnes dans l'ordre d'affichage : largeur minimale (contenu usuel lisible) et confortable, en px. */
 const RUN_COLUMNS: readonly { id: RunColumn; min: number; max: number }[] = [
   { id: "name", min: 160, max: Infinity },
   { id: "state", min: 88, max: 120 },
   { id: "dur", min: 84, max: 96 },
-  { id: "src", min: 64, max: 80 },
-  { id: "out", min: 76, max: 80 },
+  { id: "size", min: 128, max: 148 },
   { id: "gain", min: 60, max: 64 },
   { id: "ctl", min: 92, max: 128 },
   { id: "dest", min: 100, max: Infinity },
 ];
 /** Colonnes masquées quand la place manque, la moins utile pendant l'encodage d'abord. */
-const RUN_DROP_ORDER: readonly RunColumn[] = ["dest", "src", "ctl", "dur"];
+const RUN_DROP_ORDER: readonly RunColumn[] = ["dest", "ctl", "dur"];
 
 /**
  * Colonnes affichées et gabarit de grille pour `width` px disponibles : elles se resserrent jusqu'à leur minimum, puis
@@ -207,6 +206,13 @@ export function runColumns(width: number, hasValue: ReadonlySet<RunColumn>): { s
     shown: new Set(cols.map((c) => c.id)),
     template: cols.map((c) => `minmax(${c.min}px, ${c.max === Infinity ? "1fr" : `${c.max}px`})`).join(" "),
   };
+}
+
+/** Onglet du « Lot en cours » où se range un fichier. Une vérification en échec ou en avertissement est « à vérifier ». */
+export type RunTab = "run" | "next" | "done" | "check" | "error" | "skipped";
+export function runTab(b: TimelineBlock, f: RFile): RunTab {
+  if (b.state === "done") return ["warn", "err"].includes(rowState(b, f, false).tone) ? "check" : "done";
+  return b.state === "cancelled" ? "skipped" : b.state;
 }
 
 // ── Bilan du lot terminé ──

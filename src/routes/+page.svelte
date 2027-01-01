@@ -75,8 +75,11 @@
   // Lot en cours : à la place de la file pendant un encodage, comme la revue avant encodage (qui passe devant) ;
   // jamais par-dessus le Studio ou la fiche.
   // Revue de fin de lot : à la place de la file, comme la revue avant encodage (qui passe devant).
-  let endShown = $derived(batchSummaryUi.opened && !!encoder.summary && !encoder.encoding && !startRecapUi.current);
+  let endShown = $derived(batchSummaryUi.opened && !!encoder.summary && !encoder.encoding && !startRecapUi.current && !syncView.current && !ficheShown);
   let runShown = $derived(renderView.shown && renderView.available && !startRecapUi.current && !syncView.current && !ficheShown);
+  /** Un des trois écrans du lot : tête sur toute la largeur, fichiers, puis un panneau à deux onglets (celui de l'écran et l'inspecteur). */
+  let lotShown = $derived(!!startRecapUi.current || runShown || endShown);
+  let lotInspector = $derived(inspectorPanel.lotTab === "file" && encoder.files.length > 0);
   /** Écran affiché, pour les conseils : un par écran, la première fois qu'il s'ouvre. */
   let tipView = $derived<TipView>(
     startRecapUi.current ? "review"
@@ -97,12 +100,13 @@
 
   // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
   const ZONE_SELECTOR: Record<ZoneId, string> = {
-    table: ".filetable-slot",
-    inspector: 'aside[aria-label="Inspecteur"]',
+    table: ".filetable-slot, .lot-body",
+    inspector: 'aside[aria-label="Inspecteur"], .lot-side',
     toolbar: ".sb-run",
   };
   const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
-  const zoneEl = (z: ZoneId) => document.querySelector<HTMLElement>(ZONE_SELECTOR[z]);
+  /** Zone visible : sur un écran du lot, sa liste et son panneau tiennent la place de la table et de l'inspecteur. */
+  const zoneEl = (z: ZoneId) => [...document.querySelectorAll<HTMLElement>(ZONE_SELECTOR[z])].find((el) => el.checkVisibility()) ?? null;
   function zoneOf(t: EventTarget | null): ZoneId | null {
     for (const z of ["table", "inspector", "toolbar"] as const) if (zoneEl(z)?.contains(t as Node)) return z;
     return null;
@@ -201,7 +205,7 @@
       {#if !startRecapUi.current}<SpaceView />{/if}
       <main class="main-content" class:main-content--hidden={!!spaceOf(windows.current?.id) && !startRecapUi.current} aria-label={mainLabel}>
         <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur repliable (inspectorPanel). -->
-        <div class="workspace" class:workspace--queue={!syncView.current && !startRecapUi.current && !runShown && !endShown && !ficheShown}>
+        <div class="workspace" class:workspace--queue={!syncView.current && !lotShown && !ficheShown} class:workspace--lot={lotShown} class:workspace--lot-file={lotShown && lotInspector}>
           <!-- Calage d'une piste (audio, sous-titre) : remplace la colonne centrale (vues + liste, restées montées) ;
                l'inspecteur reste visible à droite, sur le fichier calé. -->
           <!-- Revue en cours : le calage reste monté (réglages non perdus) mais passe derrière la revue. -->
@@ -221,7 +225,7 @@
           <!-- Studio (calage, ajout) : il prend toute la zone, l'inspecteur est masqué (resté monté) ; pas avec le lecteur agrandi. -->
           <!-- Inspecteur replié (bouton, Ctrl+I, fenêtre étroite) : masqué mais monté ; la file prend toute la largeur. -->
           <!-- File vide : inspecteur masqué, ses réglages sont dans l'état vide de la liste (EmptyState). -->
-          <div class="sync-slot" class:center--hidden={ficheShown || !inspectorPanel.shown || encoder.files.length === 0 || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
+          <div class="sync-slot" class:center--hidden={lotShown ? inspectorPanel.collapsed : ficheShown || !inspectorPanel.shown || encoder.files.length === 0 || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
           <Splitter
             bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
             min={inspectorBounds.min}
@@ -353,4 +357,16 @@
     grid-column: 4; grid-row: 2; height: auto; box-sizing: border-box; margin: var(--sp-5) var(--sp-5) var(--sp-5) 0;
     border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
+  /* Écrans du lot : tête sur toute la largeur, fichiers, séparateur, panneau. L'inspecteur se pose sous les onglets de LotSide. */
+  .workspace--lot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto minmax(0, 1fr); }
+  .workspace--lot > .sync-slot > :global(.splitter) { grid-column: 2; grid-row: 2 / -1; margin: var(--sp-5) 0 var(--sp-5) calc(-1 * var(--sp-4) - var(--sp-1)); }
+  .workspace--lot > .sync-slot > :global(.splitter:not(:hover, :focus-visible, .splitter--drag) .splitter-line) { background: transparent; }
+  .workspace--lot:not(.workspace--lot-file) > .sync-slot > :global(.inspector-aside) { display: none; }
+  .workspace--lot > .sync-slot > :global(.inspector-aside) {
+    --inspector-bg: var(--color-layer-2); --bar-bg: var(--color-layer-2);
+    grid-column: 3; grid-row: 3; height: auto; box-sizing: border-box; margin: 0 var(--sp-5) var(--sp-5) 0;
+    border: 1px solid var(--color-border); border-top: 0; border-radius: 0 0 var(--r-card) var(--r-card);
+  }
+  /* Le repli est déjà sur la ligne d'onglets. */
+  .workspace--lot :global(.ih-collapse) { display: none; }
 </style>
