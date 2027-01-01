@@ -176,7 +176,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 | --------------------------- | --------------------------------------- | ---------------------------------------------------------------- |
 | Fichiers                    | `Ctrl+O`                                | Ajouter des fichiers                                             |
 |                             | `Ctrl+Maj+O`                            | Scanner un dossier                                               |
-|                             | `Ctrl+E`                                | Extraire les sous-titres (ouvre le panneau d'extraction)         |
+|                             | `Ctrl+E`                                | Extraire les sous-titres (ouvre la fenêtre d'extraction)         |
 |                             | `Ctrl+F`                                | Rechercher / filtrer (fenêtre ouverte, sinon liste de fichiers)  |
 |                             | `Suppr` (alias fixe : `Retour arrière`) | Supprimer la sélection                                           |
 |                             | `Ctrl+Maj+Suppr`                        | Vider la session (confirmation ; refusé pendant un encodage/une extraction) |

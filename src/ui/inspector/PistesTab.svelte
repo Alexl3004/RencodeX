@@ -365,8 +365,8 @@
         </MenuItem>
       {/if}
       {#if t.kind === "subtitle"}
-        <!-- Extraire cette piste : panneau d'extraction ouvert sur ce fichier, seule cette piste cochée (rien ne part sans confirmation). -->
-        <MenuItem reserve="check" disabled={!f || subtitleRankOf(f.streams, t.index) === null} title="Ouvrir le panneau d'extraction avec cette seule piste cochée"
+        <!-- Extraire cette piste : fenêtre d'extraction ouverte sur ce fichier, seule cette piste cochée (rien ne part sans confirmation). -->
+        <MenuItem reserve="check" disabled={!f || subtitleRankOf(f.streams, t.index) === null} title="Ouvrir la fenêtre d'extraction avec cette seule piste cochée"
           onclick={() => extractTrack(f, t.index)}>
           <FileDown class="ico-sm shrink-0" /> Extraire…
         </MenuItem>

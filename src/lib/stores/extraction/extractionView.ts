@@ -1,4 +1,4 @@
-// extractionView.ts — textes et regroupements du panneau d'extraction, logique pure.
+// extractionView.ts — textes et regroupements de la fenêtre d'extraction, logique pure.
 //
 // Une saison se lit et se coche en une seule liste : les fichiers d'une même série forment un groupe, et leurs pistes de même
 // langue, même rôle et même titre une seule ligne. Ce qui diffère d'un épisode à l'autre est dit en toutes lettres
@@ -219,7 +219,7 @@ export function rowAside(row: TrackRow, g: FileGroup, picked: ReadonlySet<string
   if (phase === "running" || phase === "paused" || phase === "done") {
     const ran = ids(row.refs).flatMap((id) => statuses[id] ?? []);
     const n = (...s: TrackRunStatus[]) => ran.filter((x) => s.includes(x)).length;
-    if (ran.length === 0) return aside("");
+    if (ran.length === 0) return aside("Non demandé", "muted");
     if (n("error") > 0) return aside(`${n("error")} échec${n("error") > 1 ? "s" : ""}`, "error");
     if (phase !== "done") {
       if (ran.length > 1) return aside(`${ran.length - n("pending", "running")} sur ${ran.length}`);
@@ -240,17 +240,34 @@ export function rowAside(row: TrackRow, g: FileGroup, picked: ReadonlySet<string
   if (!t.extractable) return aside(source, "muted");
   const ext = /\.([^.\\/]+)$/.exec(t.out_path)?.[1]?.toUpperCase() ?? source;
   const same = row.refs.every((r) => r.track.codec === t.codec);
-  return aside(ext, off.length === can.length ? "muted" : "", same && t.action === "text" && source !== ext ? `depuis ${source}` : "");
+  return aside(ext, off.length === can.length ? "muted" : "", same && t.action === "text" && source !== ext ? `${source} →` : "");
 }
 
-// ── Cases du haut et pied du panneau ─────────────────────────────────────────
+// ── Colonne de droite et pied ─────────────────────────────────────────
 
 export interface OutputOptions { format: SubExtractFormat; naming: SubExtractNaming; pathMode: SubExtractPathMode; zip: boolean }
 
-export const settingsCell = (o: OutputOptions): { value: string; detail: string } => ({
-  value: { source: "À côté des vidéos", downloads: "Téléchargements", custom: "Autre dossier" }[o.pathMode],
-  detail: `${o.format.toUpperCase()}, ${o.naming === "source" ? "nom de la vidéo" : "titre et épisode"}${o.zip ? ", .zip" : ""}`,
-});
+/** Réglages d'une extraction lancée, en lecture seule. */
+export const usedSettings = (o: OutputOptions): { label: string; value: string }[] => [
+  { label: "Dossier", value: { source: "À côté de chaque vidéo", downloads: "Téléchargements", custom: "Autre dossier" }[o.pathMode] },
+  { label: "Format", value: `${o.format.toUpperCase()}${o.zip ? ", dans un .zip" : ""}` },
+  { label: "Nom", value: o.naming === "source" ? "Le même que la vidéo" : "Titre et épisode seulement" },
+];
+
+/** Échecs du dernier lot, un par raison : où (ou combien), et pourquoi. */
+export function failures(s: ExtractSummary, list: ExtractionList): { where: string; reason: string }[] {
+  const reasons = new Map<string, string[]>();
+  const at = s.results.filter((r) => r.status === "error").map((r) => {
+    const g = list.groups.find((x) => x.files.some((f) => f.file.path === r.path));
+    const f = g?.files.find((x) => x.file.path === r.path);
+    const t = f?.refs.find((x) => x.track.key === r.key)?.track;
+    const name = (f && g && g.files.length > 1 && g.name([f.file]) && `${g.title} ${g.name([f.file])}`) || (g?.files.length === 1 ? g.title : fileName(r.path));
+    const role = t ? trackRole(t) : "";
+    return { where: [name, t && [extractLang(t.language), role.toLowerCase()].filter(Boolean).join(" ")].filter(Boolean).join(" · "), reason: r.error ?? "Raison inconnue" };
+  });
+  for (const f of at) reasons.set(f.reason, [...(reasons.get(f.reason) ?? []), f.where]);
+  return [...reasons].map(([reason, w]) => ({ reason, where: w.length > 1 ? plural(w.length, "sous-titre") : w[0] }));
+}
 
 /** Phrase du pied une fois le lot terminé. */
 export function doneLine(s: ExtractSummary): { text: string; tone: "ok" | "warn" } {

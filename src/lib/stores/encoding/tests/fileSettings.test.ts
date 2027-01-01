@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { AppFile, EncodeJob, StreamInfo } from "../../types";
 import { filePresetCell, overlayFileSettings, presetMenuValue, resolveFilePreset, CUSTOM_PRESET, type EncodeSettings } from "../filePreset";
-import { applyDraft, encodesAudio, encodesVideo, sameShown, settingsScope } from "../fileSettingsModel";
+import { applyDraft, changeCount, encodesAudio, encodesVideo, resultRows, sameShown, settingsScope } from "../fileSettingsModel";
 import { assignFilePreset, assignFileSettings, clearFileSettings, reapplyAuto, releaseToAuto } from "../../files/presetAssign";
 import { describePreset, encodeKey, refreshEncodeFields } from "../startRecap";
 import { computeFacets, filterAndSortFiles } from "#lib/fileTable/sortFilter";
@@ -56,6 +56,22 @@ describe("report du brouillon", () => {
     const copy = (targetCodec: "aac" | "ac3") => settings({ audioCodecRules: { dts: { action: "copy", targetCodec } } });
     expect(sameShown(copy("aac"), copy("ac3"), scope)).toBe(true);
     expect(sameShown(settings(), settings({ crf: 25 }), scope)).toBe(false);
+  });
+});
+
+describe("résultat affiché à droite", () => {
+  const scope = settingsScope([file("a")]);
+  const rows = (to: Partial<EncodeSettings>) => resultRows(settings(), settings(to), scope);
+  it("barre l'ancienne valeur seulement quand elle change", () => {
+    const r = rows({ crf: 20, chaptersMode: "remove" as EncodeSettings["chaptersMode"] });
+    expect(r.find((x) => x.label === "Qualité")).toEqual({ label: "Qualité", value: "CQ 20", was: "CQ 24" });
+    expect(r.find((x) => x.label === "Codec")?.was).toBeNull();
+    expect(r.find((x) => x.label === "Audio")?.value).toBe("AC3, 192 kbps");
+    expect(r.at(-1)).toEqual({ label: "Autres", value: "1 réglage modifié", was: null });
+    expect(changeCount(settings(), settings({ crf: 20, container: "mp4" }), scope)).toBe(2);
+  });
+  it("une vidéo copiée n'a ni codec, ni qualité, ni vitesse", () => {
+    expect(rows({ videoMode: "copy" }).map((x) => x.label)).toEqual(["Vidéo", "Audio", "Conteneur"]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildList, doneLine, langPicks, pickState, refsOf, rowAside, rowNotes, settingsCell, trackRole } from "#lib/stores/extraction/extractionView";
+import { buildList, doneLine, failures, langPicks, pickState, refsOf, rowAside, rowNotes, trackRole, usedSettings } from "#lib/stores/extraction/extractionView";
 import { trackId, type ExtractSummary, type PlanFile, type PlanTrack } from "#lib/stores/extraction/extraction.types";
 
 const track = (key: string, language: string, over: Partial<PlanTrack> = {}): PlanTrack => ({
@@ -65,7 +65,7 @@ describe("textes d'une ligne", () => {
     const g = season();
     const row = g.rows[0];
     const picked = all(row.refs);
-    expect(rowAside(row, g, picked, {}, "ready")).toEqual({ from: "depuis ASS", text: "SRT", tone: "" });
+    expect(rowAside(row, g, picked, {}, "ready")).toEqual({ from: "ASS →", text: "SRT", tone: "" });
     expect(rowAside(row, g, new Set(), {}, "ready").tone).toBe("muted");
     picked.delete(trackId("m2.mkv", "2"));
     expect(rowAside(row, g, picked, {}, "ready").text).toBe("Sauf E02");
@@ -96,7 +96,11 @@ describe("cases", () => {
 describe("résumés", () => {
   const sum = (over: Partial<ExtractSummary>): ExtractSummary => ({ results: [], ok: 0, skipped: 0, errors: 0, cancelled: false, elapsed_ms: 0, zip_path: null, zip_error: null, ...over });
   it("décrit les réglages et la fin du lot", () => {
-    expect(settingsCell({ format: "ass", naming: "cleaned", pathMode: "downloads", zip: true })).toEqual({ value: "Téléchargements", detail: "ASS, titre et épisode, .zip" });
+    expect(usedSettings({ format: "ass", naming: "cleaned", pathMode: "downloads", zip: true }).map((r) => r.value)).toEqual(["Téléchargements", "ASS, dans un .zip", "Titre et épisode seulement"]);
+    const l = list(plan("m1.mkv", subs()), plan("m2.mkv", subs()));
+    const ko = { path: "m2.mkv", key: "2", status: "error" as const, out_path: "", error: "Piste vide" };
+    expect(failures(sum({ errors: 1, results: [ko] }), l)).toEqual([{ where: "Monster E02 · Français", reason: "Piste vide" }]);
+    expect(failures(sum({ errors: 2, results: [ko, { ...ko, path: "m1.mkv" }] }), l)).toEqual([{ where: "2 sous-titres", reason: "Piste vide" }]);
     expect(doneLine(sum({ ok: 24 }))).toEqual({ text: "24 sous-titres extraits", tone: "ok" });
     expect(doneLine(sum({ ok: 23, errors: 1 }))).toEqual({ text: "23 extraits, 1 échec", tone: "warn" });
     expect(doneLine(sum({ cancelled: true })).text).toBe("Arrêté : rien n'a été extrait");

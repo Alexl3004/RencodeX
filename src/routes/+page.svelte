@@ -25,7 +25,7 @@
   import ProgressStrip from "#components/ProgressStrip.svelte";
   import NoticeBar from "#components/NoticeBar.svelte";
   import AppWindow from "#components/AppWindow.svelte";
-  import ExtractionDrawer from "#components/extraction/ExtractionDrawer.svelte";
+  import ExtractionModal from "#components/extraction/ExtractionModal.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { stats } from "#lib/stores/app/stats.svelte";
   import { saveNavMemory } from "#lib/stores/app/nav.svelte";
@@ -98,7 +98,7 @@
       : "File d'attente",
   );
 
-  // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
+  // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / fenêtre) ramène à la table ──
   const ZONE_SELECTOR: Record<ZoneId, string> = {
     table: ".filetable-slot, .lot-body",
     inspector: 'aside[aria-label="Inspecteur"], .lot-side',
@@ -194,8 +194,7 @@
 
     <!-- ── Contenu principal ──────────────────────────────────────────────── -->
     <div class="view-area">
-      <!-- Ligne : Accueil | drawer d'extraction (4e colonne, pousse le contenu). Le bandeau de
-           progression reste dessous, sur toute la largeur. -->
+      <!-- Accueil ; le bandeau de progression reste dessous, sur toute la largeur. -->
       <div class="view-row">
       <div class="view-main">
 
@@ -242,9 +241,6 @@
       <QuickLook />
       <TipCard view={tipView} />
       </div>
-
-      <!-- Drawer d'extraction de sous-titres (non modal, colonne du layout) -->
-      <ExtractionDrawer />
       </div>
 
       <!-- Barre d'état du bas (40 px) : toujours visible, texte cliquable + filet de progression de 2 px ;
@@ -266,6 +262,7 @@
 <PresetImportModal />
 <LibraryReviewModal />
 <FileSettingsModal />
+<ExtractionModal />
 <ClearConfirmModal />
 <RenameOnlyModal />
 <WorkChooserModal />

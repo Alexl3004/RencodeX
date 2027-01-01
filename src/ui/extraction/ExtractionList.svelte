@@ -5,6 +5,8 @@
   Clavier : Tab et ↑/↓ d'une case à l'autre, Espace cocher. Clic droit / Maj+F10 : menu d'un groupe ou d'un fichier.
 -->
 <script lang="ts">
+  import WorkPoster from "#components/WorkPoster.svelte";
+  import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
@@ -24,6 +26,7 @@
   let openFile = $state<string | null>(null);
   let root = $state<HTMLElement | null>(null);
 
+  const byPath = $derived(new Map(filesStore.files.map((f) => [f.path, f])));
   const langs = $derived(langPicks(list.groups));
   const everything = $derived(list.groups.flatMap(refsOf));
 
@@ -56,7 +59,7 @@
 {#if ctx}
   {@const { refs, path } = ctx}
   {@const s = pickState(refs, picked)}
-  <Menu x={ctx.x} y={ctx.y} label={ctx.title} class="ctx-menu" onclose={() => (ctx = null)}>
+  <Menu x={ctx.x} y={ctx.y} label={ctx.title} class="ctx-menu" overModal onclose={() => (ctx = null)}>
     <div class="ctx-filename"><span class="truncate" title={path ?? ctx.title}>{ctx.title}</span></div>
     <div class="ctx-detect-info">{s.on} sur {s.can} à extraire</div>
     <MenuSeparator />
@@ -86,6 +89,7 @@
     <section class="group" aria-label={g.title}>
       <div class="head" role="presentation" oncontextmenu={(e) => openCtx(e, g.title, refsOf(g), only)}>
         {@render box(refsOf(g), `Tous les sous-titres : ${g.title}`)}
+        <WorkPoster title={g.title} files={g.files.flatMap((f) => byPath.get(f.file.path) ?? [])} size="head" />
         <span class="head-t">
           <span class="cut head-n" title={only ?? g.title}>{g.title}</span>
           <span class="cut sub">{g.detail}</span>
@@ -141,18 +145,18 @@
 </div>
 
 <style>
-  .xl { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-sm); line-height: 20px; }
+  .xl { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; font-size: var(--fs-sm); line-height: 20px; }
   .chk { width: 16px; height: 16px; margin: 0; }
   .cut { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { font-size: var(--fs-xs); line-height: 17px; color: var(--color-subtext); }
   .role { margin-left: var(--sp-4); }
   .err { color: var(--color-danger); }
 
-  .langs { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-6); padding: var(--sp-4) var(--sp-6); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border); }
+  .langs { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-6); }
   .langs label { display: flex; align-items: center; gap: var(--sp-4); height: var(--ctl-h-sm); }
 
-  .group + .group { margin-top: var(--sp-5); border-top: 1px solid var(--color-border); }
-  .head { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: var(--sp-5); align-items: center; padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-6); background: var(--color-layer-2); border-bottom: 1px solid var(--color-border); }
+  .group { border: 1px solid var(--color-border); border-radius: var(--r-card); overflow: hidden; background: var(--color-layer-2); }
+  .head { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; column-gap: var(--sp-5); align-items: center; padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--color-border); }
   .head :global(.btn) { font-weight: 400; }
   .head-n { font-weight: 600; color: var(--color-text); }
 
@@ -167,6 +171,7 @@
 
   /* Colonne de droite fixe : le texte y change (format, « Sauf E05 », « 4 sur 12 ») sans déplacer la ligne. */
   .row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 112px; column-gap: var(--sp-5); align-items: start; padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--row-line); }
+  .row:last-child { border-bottom: 0; }
   .row:not(.row--locked):hover { background: var(--row-hover); }
   .row > .chk { margin-top: 2px; }
   .txt { min-width: 0; overflow-wrap: anywhere; }
@@ -179,6 +184,6 @@
   .aside--error { color: var(--color-danger); }
   .row--off .lang { font-weight: 400; color: var(--color-subtext); }
 
-  .none { margin: 0; padding: var(--sp-4) var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
+  .none { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
   .none.err { color: var(--color-danger); }
 </style>

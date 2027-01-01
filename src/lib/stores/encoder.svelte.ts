@@ -653,7 +653,7 @@ function createEncoder() {
     pauseEncoding:            () => encodingStore.pauseEncoding(),
     resumeEncoding:           () => encodingStore.resumeEncoding(),
     skipEncoding:             () => encodingStore.skipEncoding(),
-    // Ouvre le drawer d'extraction (plan + options) au lieu de lancer à l'aveugle.
+    // Ouvre la fenêtre d'extraction (plan + options) au lieu de lancer à l'aveugle.
     startSubtitleExtraction:  () => { clearHistory(); return extraction.openForSelection(); },
     cancelSubtitleExtraction: () => extraction.cancel(),
     showExtractionPanel:      () => extraction.show(),

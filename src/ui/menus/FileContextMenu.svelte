@@ -377,8 +377,8 @@
     const paths = extractTargets.map((f) => f.path);
     if (paths.length === 0) return;
     onclose();
-    // Ouvre le drawer d'extraction pour ces fichiers (plan + options) ;
-    // si une extraction tourne déjà, le drawer s'ouvre simplement sur sa progression.
+    // Ouvre la fenêtre d'extraction pour ces fichiers (plan + options) ;
+    // si une extraction tourne déjà, elle s'ouvre simplement sur sa progression.
     void extraction.openFor(paths);
   }
 

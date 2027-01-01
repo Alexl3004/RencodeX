@@ -1,7 +1,7 @@
 <!--
-  ExtractionOptions — réglages de sortie du panneau d'extraction : dossier, format, nom (avec un exemple réel), « si le fichier
+  ExtractionOptions — réglages de sortie de la fenêtre d'extraction (colonne de droite) : dossier, format, nom (avec un exemple réel), « si le fichier
   existe », puis quatre cases. Format / nom / dossier sont les mêmes réglages que Encodage › Préréglages d'encodage ›
-  Sous-titres. Tous les champs restent en place, grisés quand ils ne servent pas. Verrouillé pendant une extraction.
+  Sous-titres. Le chemin n'apparaît que pour « un autre dossier ».
 -->
 <script lang="ts">
   import { Button, Field, Segmented, Select } from "#components/base";
@@ -9,8 +9,7 @@
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import type { ExistsPolicy } from "#lib/stores/extraction/extraction.types";
 
-  let { disabled = false, example = "" }: {
-    disabled?: boolean;
+  let { example = "" }: {
     /** Nom du premier fichier qui sera écrit. */
     example?: string;
   } = $props();
@@ -43,38 +42,32 @@
   }
 </script>
 
-<fieldset class="xo" {disabled} aria-label="Réglages de sortie">
+<div class="xo" role="group" aria-labelledby="{uid}-t">
+  <h3 id="{uid}-t">Réglages de sortie</h3>
   <div class="f">
     <span class="lbl" id="{uid}-dir">Enregistrer</span>
-    <div class="ctl">
-      <Select {disabled} aria-labelledby="{uid}-dir" value={o.pathMode} onchange={(v) => extraction.setPathMode(v)} options={DIRS} />
-      <div class="path">
-        <Field mono disabled={!custom} aria-label="Chemin de l'autre dossier" value={o.customPath} placeholder="Chemin du dossier"
+    <Select aria-labelledby="{uid}-dir" value={o.pathMode} onchange={(v) => extraction.setPathMode(v)} options={DIRS} />
+    {#if custom}
+      <div class="under path">
+        <Field mono aria-label="Chemin de l'autre dossier" value={o.customPath} placeholder="Chemin du dossier"
           oninput={(e) => extraction.setCustomPath((e.target as HTMLInputElement).value)} />
-        <Button variant="secondary" disabled={!custom || disabled} onclick={browse}>Parcourir…</Button>
+        <Button variant="secondary" onclick={browse}>Parcourir…</Button>
       </div>
-    </div>
+    {/if}
   </div>
-
   <div class="f">
     <span class="lbl">Format</span>
-    <div class="ctl">
-      <Segmented fill {disabled} label="Format" value={o.format} onchange={(v) => extraction.setFormat(v)} options={[{ id: "srt", label: "SRT" }, { id: "ass", label: "ASS" }]} />
-      <span class="help help--two">{o.format === "srt" ? "Texte simple, lu partout. Les styles ASS sont perdus." : "Garde les styles et les positions."}</span>
-    </div>
+    <Segmented fill label="Format" value={o.format} onchange={(v) => extraction.setFormat(v)} options={[{ id: "srt", label: "SRT" }, { id: "ass", label: "ASS" }]} />
+    <span class="under help">{o.format === "srt" ? "Texte simple, lu partout. Styles ASS perdus." : "Garde les styles et les positions."}</span>
   </div>
-
   <div class="f">
     <span class="lbl" id="{uid}-name">Nom</span>
-    <div class="ctl">
-      <Select {disabled} aria-labelledby="{uid}-name" value={o.naming} onchange={(v) => extraction.setNaming(v)} options={NAMES} />
-      <div class="example"><span class="help">Exemple</span><span class="example-n" title={example}>{example || "Cochez un sous-titre pour voir son nom."}</span></div>
-    </div>
+    <Select aria-labelledby="{uid}-name" value={o.naming} onchange={(v) => extraction.setNaming(v)} options={NAMES} />
+    <span class="under help example" title={example}>{#if example}Exemple : <b>{example}</b>{:else}Cochez un sous-titre pour voir son nom.{/if}</span>
   </div>
-
   <div class="f">
-    <span class="lbl" id="{uid}-exists">Si le fichier existe</span>
-    <div class="ctl"><Select {disabled} aria-labelledby="{uid}-exists" value={local.existsPolicy} onchange={(v) => extraction.setLocal("existsPolicy", v)} options={EXISTS} /></div>
+    <span class="lbl" id="{uid}-exists">S'il existe</span>
+    <Select aria-labelledby="{uid}-exists" value={local.existsPolicy} onchange={(v) => extraction.setLocal("existsPolicy", v)} options={EXISTS} />
   </div>
 
   <div class="checks">
@@ -86,20 +79,20 @@
       </label>
     {/each}
   </div>
-</fieldset>
+</div>
 
 <style>
-  .xo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); min-width: 0; margin: 0; padding: var(--sp-6); border: 0; font-size: var(--fs-sm); line-height: 18px; }
-  .f { display: grid; grid-template-columns: 7rem minmax(0, 1fr); column-gap: var(--sp-6); align-items: start; }
-  .lbl { padding-top: calc((var(--ctl-h-md) - 18px) / 2); color: var(--color-text); }
-  .ctl { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+  .xo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); min-width: 0; font-size: var(--fs-sm); line-height: 18px; }
+  h3 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); }
+  .f { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); align-items: center; }
+  .lbl { color: var(--color-subtext); }
+  .under { grid-column: 2; }
   .path { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-4); }
   .help { font-size: var(--fs-xs); line-height: 17px; color: var(--color-subtext); }
-  /* Deux lignes réservées : le texte change avec le format, pas la hauteur. */
-  .help--two { min-height: 34px; }
-  .example { display: grid; min-height: 71px; align-content: start; padding: var(--sp-4) var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-ctl); }
-  .example-n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-  .checks { display: grid; gap: var(--sp-5); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  /* Deux lignes réservées : un nom long ne déplace pas les réglages du dessous. */
+  .example { height: 34px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .example b { font-weight: 400; color: var(--color-text); }
+  .checks { display: grid; gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
   .check { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--sp-4); }
   .check .help { grid-column: 2; }
   .check--off { color: var(--color-subtext); }

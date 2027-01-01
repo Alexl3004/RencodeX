@@ -95,7 +95,7 @@ const STORAGE_KEY = "rencodex.shortcuts.v1";
 export const DEFAULTS: ShortcutDef[] = [
   { id: "add-files",       group: "Fichiers",   description: "Ajouter des fichiers",                       binding: { ctrl: true, key: "o" } },
   { id: "scan-folder",     group: "Fichiers",   description: "Ajouter un dossier",                         binding: { ctrl: true, shift: true, key: "o" } },
-  { id: "extract-subs",    group: "Fichiers",   description: "Extraire les sous-titres (ouvre le panneau d'extraction)", binding: { ctrl: true, key: "e" } },
+  { id: "extract-subs",    group: "Fichiers",   description: "Extraire les sous-titres (ouvre la fenêtre d'extraction)", binding: { ctrl: true, key: "e" } },
   { id: "focus-search",    group: "Fichiers",   description: "Rechercher / filtrer (fenêtre ouverte, sinon liste de fichiers)", binding: { ctrl: true, key: "f" } },
   { id: "delete-selected", group: "Fichiers",   description: "Retirer la sélection de la liste", binding: { key: "Delete" } },
   { id: "clear-session",    group: "Fichiers",   description: "Vider la session (fichiers, résumé, logs)",   binding: { ctrl: true, shift: true, key: "Delete" } },

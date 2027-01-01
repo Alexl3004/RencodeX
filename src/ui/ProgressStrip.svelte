@@ -406,7 +406,7 @@
         <ListChecks class="ico" aria-hidden="true" /><span class="opt">{renderView.shown ? "Voir la file" : "Voir le lot"}</span>
       </Button>
     {:else if mode === "extracting"}
-      <Button variant="ghost" size="lg" onclick={() => encoder.showExtractionPanel()} title="Afficher le panneau d'extraction" aria-label="Détails de l'extraction">
+      <Button variant="ghost" size="lg" onclick={() => encoder.showExtractionPanel()} title="Afficher la fenêtre d'extraction" aria-label="Détails de l'extraction">
         <PanelRightOpen class="ico" aria-hidden="true" /><span class="opt">Détails</span>
       </Button>
     {:else if s && (mode === "idle" || (mode === "summary" && !summaryFirst))}
