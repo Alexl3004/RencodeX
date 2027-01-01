@@ -36,6 +36,13 @@ export const LIBRARY_TABS = [
 ] as const satisfies readonly TabDef[];
 export type LibraryTabId = (typeof LIBRARY_TABS)[number]["id"];
 
+/** Onglets d'Encodage › Vérification des encodages. */
+export const VERIFY_TABS = [
+  { id: "checks", label: "Contrôles" },
+  { id: "criteria", label: "Tous les critères" },
+] as const satisfies readonly TabDef[];
+export type VerifyTabId = (typeof VERIFY_TABS)[number]["id"];
+
 /** Onglets affichés dans Paramètres › Notifications : les vues « windows » et « codec » partagent le second. */
 export const NOTIFICATIONS_PAGES = [
   { id: "app", label: "Dans l'application" },

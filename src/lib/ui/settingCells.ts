@@ -1,14 +1,13 @@
 // settingCells.ts — pages à cases (StatStrip) ou à onglets : quelle case, quel onglet contient le réglage cherché (palette, recherche, menus).
 // Le texte cherché est l'`anchor` de l'index : le début d'un texte visible dans la case une fois ouverte.
 
-import type { AppearanceTabId, LibraryTabId, NotificationsPageId } from "./windowTabs";
-
-export type AudioCell = "rules" | "effect";
+import type { AppearanceTabId, LibraryTabId, NotificationsPageId, VerifyTabId } from "./windowTabs";
 
 const pick = <T extends string>(table: readonly (readonly [RegExp, T])[]) => (anchor: string | undefined): T | null =>
   table.find(([re]) => re.test(anchor ?? ""))?.[1] ?? null;
 
-export const audioCell = pick<AudioCell>([[/^format d'origine/i, "rules"], [/^effet/i, "effect"]]);
+/** Vérification : le tableau des critères a son onglet, tout le reste est dans « Contrôles ». */
+export const verifyTab = pick<VerifyTabId>([[/^si le critère/i, "criteria"], [/./, "checks"]]);
 
 export const appearanceTab = pick<AppearanceTabId>([
   [/^(mode$|thèmes|nouveau thème|fond$|couleur)/i, "theme"],

@@ -47,9 +47,9 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-preset-editor", editor: true, label: "Options avancées",       section: P, keywords: "renommage en masse nommage mémoriser" },
 
   // ── Profil › Attribution automatique (fenêtre dédiée) ──────────────────
-  { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Préréglage des nouveaux fichiers", keywords: "attribution automatique preset mode un seul préréglage selon des règles type de contenu source film série animé" },
+  { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Règles", keywords: "attribution automatique preset mode un seul préréglage selon des règles type de contenu source film série animé" },
   { window: "encoding-auto-assign", label: "Préréglage quand aucune règle ne correspond (Sinon)", section: "Attribution automatique", anchor: "Sinon", keywords: "attribution automatique sinon repli défaut aucune règle préréglage global rendre aux règles choisi à la main" },
-  { window: "encoding-auto-assign", label: "Règles d'attribution", section: "Attribution automatique", anchor: "Règles · par priorité", keywords: "attribution automatique règles preset type contenu film série animé animation profils résolution codec vidéo audio source sinon fichiers pris détecté" },
+  { window: "encoding-auto-assign", label: "Règles d'attribution", section: "Attribution automatique", anchor: "Règles", keywords: "attribution automatique règles preset type contenu film série animé animation profils résolution codec vidéo audio source sinon fichiers pris détecté" },
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
   { window: "encoding-audio", label: "Profils audio",           section: "Règles audio", anchor: "Profil", keywords: "profil préréglages audio intelligent tout copier tout réencoder enregistrer renommer supprimer" },
@@ -71,9 +71,9 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-preset-editor", editor: true, label: "Dossier de destination des sous-titres", section: PS, anchor: "Dossier des sous-titres extraits", keywords: "onglet sous-titres chemin parcourir dossier de destination" },
 
   // ── Contrôle › Vérification ────────────────────────────────────────────
-  { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: `${VS} › Niveau`, anchor: "Que vérifier après chaque encodage", keywords: "niveau aucune essentielle complète personnalisée vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
+  { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: `${VS} › Niveau`, anchor: "Après chaque encodage", keywords: "niveau aucune essentielle complète personnalisée vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
   { window: "encoding-verify", label: "Écart de durée accepté", section: `${VS} › Durée`, anchor: "Écart de durée accepté", keywords: "tolérance durée écart secondes pourcentage source sortie tronqué" },
-  { window: "encoding-verify", label: "Critères contrôlés et sévérités", section: `${VS} › Critères`, anchor: "Tous les critères", keywords: "critères sévérité échec avertissement ignoré codec hevc main10 résolution fps hdr dolby vision débit bitrate langues pistes défaut forcée synchro titres chapitres" },
+  { window: "encoding-verify", label: "Critères contrôlés et sévérités", section: `${VS} › Critères`, anchor: "Si le critère n'est pas respecté", keywords: "critères sévérité échec avertissement ignoré codec hevc main10 résolution fps hdr dolby vision débit bitrate langues pistes défaut forcée synchro titres chapitres" },
   { window: "encoding-verify", label: "Score de qualité (VMAF, SSIM)", section: `${VS} › Score de qualité`, anchor: "Score de qualité", keywords: "mesures qualité vmaf ssim seuil score minimal libvmaf" },
   { window: "encoding-verify", label: "Contrôler le volume du son", section: `${VS} › Contrôles plus longs`, anchor: "Contrôles plus longs", keywords: "mesures volume audio muet écrêté silence saturation" },
   { window: "encoding-verify", label: "Garde-fou taille de la sortie", section: `${VS} › Et ensuite ?`, anchor: "Si le nouveau fichier est plus lourd", keywords: "taille sortie source plus lourd gros supprimer avertir poids réencodage gain" },

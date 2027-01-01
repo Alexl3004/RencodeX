@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { appearanceTab, audioCell, libraryTab, notificationsPage, queueView } from "../../ui/settingCells";
+import { appearanceTab, libraryTab, notificationsPage, queueView, verifyTab } from "../../ui/settingCells";
 import detectionPage from "../../../ui/setting/detection/DetectionOverview.svelte?raw";
 import openSubtitlesPage from "../../../ui/setting/OpenSubtitlesTab.svelte?raw";
 import ffmpegPage from "../../../ui/setting/FfmpegTab.svelte?raw";
@@ -13,7 +13,13 @@ import queuePage from "../../../ui/setting/AppearanceQueueGroup.svelte?raw";
 import motionPage from "../../../ui/setting/MotionTab.svelte?raw";
 import pathsPage from "../../../ui/setting/PathsTab.svelte?raw";
 import existsPage from "../../../ui/setting/OutputExistsGroup.svelte?raw";
+import audioPage from "../../../ui/encoding/AudioTab.svelte?raw";
+import audioTable from "../../../ui/encoding/AudioCodecTable.svelte?raw";
+import rulesPage from "../../../ui/encoding/AutoPresetRules.svelte?raw";
+import verifyPage from "../../../ui/encoding/VerifyTab.svelte?raw";
+import batchPage from "../../../ui/setting/BatchFlowTab.svelte?raw";
 import { SETTINGS_INDEX, norm } from "../prefs/settingsIndex";
+import { ENCODING_INDEX } from "../prefs/sectionsIndex";
 import { DETECTION_KEY_ANCHOR } from "../app/detectionMenuModel";
 import { OS_CREDENTIALS_ANCHOR, OS_LANGUAGES_ANCHOR } from "../app/opensubtitlesMenuModel";
 
@@ -24,9 +30,15 @@ it("Détection et OpenSubtitles : la recherche et les menus visent un texte affi
   expect(wanted.length).toBeGreaterThan(9);
   for (const [win, anchor] of wanted) expect(pages[win as keyof typeof pages], `${win} › ${anchor}`).toMatch(new RegExp(`[">]${norm(anchor)}`));
 });
-it("Règles audio : le profil et le débit sont hors des cases", () => {
-  expect(["Profil", "Débit des pistes converties", "Format d'origine", "Effet sur vos fichiers"].map(audioCell)).toEqual([null, null, "rules", "effect"]);
-  expect(audioCell(undefined)).toBeNull();
+it("Pages d'Encodage : chaque réglage cherché existe, dans le bon onglet", () => {
+  const pages = { "encoding-audio": audioPage + audioTable, "encoding-auto-assign": rulesPage, "encoding-batch": batchPage, "encoding-verify": verifyPage };
+  const entries = [...SETTINGS_INDEX, ...ENCODING_INDEX].filter((e) => e.window in pages);
+  expect(entries.length).toBeGreaterThan(16);
+  for (const e of entries) {
+    const anchor = e.anchor ?? e.label;
+    expect(norm(pages[e.window as keyof typeof pages]), `${e.window} › ${anchor}`).toMatch(new RegExp(`[">]\\s*${norm(anchor)}`));
+    if (e.window === "encoding-verify") expect(verifyTab(anchor), anchor).toBe(/critère/.test(anchor) ? "criteria" : "checks");
+  }
 });
 it("FFmpeg, Sauvegardes, Rangement et Notifications : chaque réglage cherché existe, dans le bon onglet", () => {
   const of = (win: string) => SETTINGS_INDEX.filter((e) => e.window === win).map((e) => ({ sub: e.sub, anchor: e.anchor ?? e.label }));

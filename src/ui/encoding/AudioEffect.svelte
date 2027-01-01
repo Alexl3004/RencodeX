@@ -64,41 +64,32 @@
 {#if groups.length === 0}
   <EmptyState title="Aucun fichier prêt" description="Ajoutez des fichiers à la file : leurs pistes audio s'affichent ici avec ce que les règles en font." />
 {:else}
-  <table class="fx">
-    <thead><tr><th class="fx-title">Titre</th><th>Langue</th><th>Aujourd'hui</th><th>Après l'encodage</th></tr></thead>
+  <ul class="fx" aria-label="Pistes gardées, par titre">
     {#each groups as g (g.key)}
-      <tbody>
-        {#each g.tracks.length > 0 ? g.tracks : [null] as t, i (i)}
-          <tr>
-            {#if i === 0}
-              <td class="fx-title" rowspan={Math.max(1, g.tracks.length)} title={g.files.map((f) => f.filename).join("\n")}>
-                <span class="fx-name">{g.name}</span>
-                <span class="fx-note">{g.count}</span>
-                {#if g.ownPreset}<span class="fx-note">Suit son préréglage : {g.ownPreset}</span>{/if}
-                {#if g.dropped > 0}<span class="fx-note">{g.dropped} piste{g.dropped > 1 ? "s" : ""} retirée{g.dropped > 1 ? "s" : ""}{g.files.length > 1 ? " par épisode" : ""}</span>{/if}
-              </td>
-            {/if}
-            {#if t}
-              <td>{langOf(t.lang)}{#if t.title}<span class="fx-note">{t.title}</span>{/if}</td>
-              <td>{t.from}</td>
-              <td class={{ "fx-copy": t.copy }}>{t.copy ? "Copiée telle quelle" : t.to}</td>
-            {:else}
-              <td colspan="3" class="fx-copy">Aucune piste audio gardée</td>
-            {/if}
-          </tr>
-        {/each}
-      </tbody>
+      <li>
+        <div title={g.files.map((f) => f.filename).join("\n")}>
+          <span class="fx-name">{g.name}</span>
+          <span class="fx-note">{g.count}</span>
+          {#if g.ownPreset}<span class="fx-note">Suit son préréglage : {g.ownPreset}</span>{/if}
+          {#if g.dropped > 0}<span class="fx-note">{g.dropped} piste{g.dropped > 1 ? "s" : ""} retirée{g.dropped > 1 ? "s" : ""}{g.files.length > 1 ? " par épisode" : ""}</span>{/if}
+        </div>
+        <div>
+          {#each g.tracks as t, i (i)}
+            <div class="fx-track"><span class={{ "fx-copy": t.copy }}>{t.from}{t.copy ? ", copiée" : ` → ${t.to}`}</span><span class="fx-note">{langOf(t.lang)}{#if t.title}, {t.title}{/if}</span></div>
+          {:else}
+            <span class="fx-copy">Aucune piste audio gardée</span>
+          {/each}
+        </div>
+      </li>
     {/each}
-  </table>
+  </ul>
 {/if}
 
 <style>
-  .fx { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--fs-sm); color: var(--color-text); }
-  .fx th { padding: 0 var(--sp-5) var(--sp-3) 0; text-align: left; font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
-  .fx .fx-title { width: 40%; }
-  .fx td { height: var(--ctl-h-md); padding: var(--sp-3) var(--sp-5) var(--sp-3) 0; vertical-align: top; overflow-wrap: anywhere; }
-  .fx tbody { border-top: 1px solid var(--color-border); }
+  .fx { flex: 1 1 0; min-height: calc(var(--ctl-h-lg) * 4); overflow-y: auto; list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); line-height: 1.42; color: var(--color-text); }
+  .fx li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); padding: var(--sp-4) 0; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
+  .fx-track + .fx-track { margin-top: var(--sp-3); }
   .fx-name { font-weight: 600; }
   .fx-note { display: block; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .fx .fx-copy { color: var(--color-subtext); }
+  .fx-copy { color: var(--color-subtext); }
 </style>

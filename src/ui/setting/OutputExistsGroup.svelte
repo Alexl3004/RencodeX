@@ -3,9 +3,9 @@
 <script lang="ts">
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { OutputExistsPolicy } from "#lib/stores/types";
+  import ServiceChoices from "./service/ServiceChoices.svelte";
   import ServicePanel from "./service/ServicePanel.svelte";
 
-  const uid = $props.id();
   const EXISTS_OPTIONS: { id: OutputExistsPolicy; label: string; desc: string }[] = [
     { id: "skip", label: "Ignorer", desc: "Le fichier est marqué « Ignoré » et rien n'est écrasé. « Réessayer » le relance une fois la sortie supprimée." },
     { id: "number", label: "Numéroter", desc: "Écrit « nom (1).mkv », « nom (2).mkv »… à côté de l'existant, qui n'est jamais touché. Les doublons d'une même file sont aussi numérotés." },
@@ -14,19 +14,5 @@
 </script>
 
 <ServicePanel title="Si la sortie existe déjà" note="Pour tous les encodages, quel que soit le préréglage">
-  <div class="opts" role="radiogroup" aria-label="Si la sortie existe déjà">
-    {#each EXISTS_OPTIONS as o (o.id)}
-      <label>
-        <input type="radio" name="{uid}-exists" checked={encoder.onOutputExists === o.id} onchange={() => encoder.setOnOutputExists(o.id)} />
-        <span>{o.label}<small>{o.desc}</small></span>
-      </label>
-    {/each}
-  </div>
+  <ServiceChoices label="Si la sortie existe déjà" options={EXISTS_OPTIONS} value={encoder.onOutputExists} onchange={(id) => encoder.setOnOutputExists(id)} />
 </ServicePanel>
-
-<style>
-  .opts { display: flex; flex-direction: column; margin-top: var(--sp-5); }
-  label { display: flex; gap: var(--sp-5); padding: var(--sp-5) 0; border-top: 1px solid var(--color-border); font-size: var(--fs-body-lg); line-height: 1.42; color: var(--color-text); }
-  input { flex: none; width: 16px; height: 16px; margin: var(--sp-1) 0 0; accent-color: var(--color-accent-fill); }
-  small { display: block; margin-top: var(--sp-1); font-size: var(--fs-xs); color: var(--color-subtext); }
-</style>

@@ -2,7 +2,7 @@
 
 # Vérification post-encodage, garde de taille et action sur la source
 
-Menu **Encodage → Vérification des encodages** (`Ctrl+Maj+V`). La page est organisée en étapes, avec des pastilles de synthèse en tête : *Contrôle* et *Mesures optionnelles* d'un côté, *Garde-fou de taille* et *Source* de l'autre. Sur une **nouvelle installation**, la vérification est active au niveau *Essentielle* (environ 0,2 s par fichier) ; une configuration existante garde son choix. Le garde-fou de taille garde la vidéo d'origine par défaut. Le score de qualité et l'action sur la source sont **désactivés par défaut** : l'original n'est jamais touché sans votre choix.
+Menu **Encodage → Vérification des encodages** (`Ctrl+Maj+V`). L'en-tête dit ce qui se passera après chaque encodage. L'onglet **Contrôles** règle le niveau, le sort des fichiers et les contrôles plus longs ; l'onglet **Tous les critères** règle chaque critère. Sur une **nouvelle installation**, la vérification est active au niveau *Essentielle* (environ 0,2 s par fichier) ; une configuration existante garde son choix. Le garde-fou de taille garde la vidéo d'origine par défaut. Le score de qualité et l'action sur la source sont **désactivés par défaut** : l'original n'est jamais touché sans votre choix.
 
 ## Contrôle du fichier produit
 

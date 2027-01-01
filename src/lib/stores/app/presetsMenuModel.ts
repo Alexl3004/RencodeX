@@ -77,7 +77,7 @@ export const AUTO_ASSIGN_LABEL = "Attribution automatique";
 
 /** Titre de la liste de règles (AutoPresetRules) : ancre de « Configurer les règles… ». */
 export const AUTO_ASSIGN_ANCHORS = {
-  rules: "Règles · par priorité",
+  rules: "Règles",
 } as const;
 
 /** Libellés des deux modes, identiques dans toute l'app. */

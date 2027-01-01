@@ -41,6 +41,6 @@ describe("modes d'attribution", () => {
     expect(autoAssignEntries("none").find((x) => x.checked)?.mode).toBe("none");
   });
   it("« Configurer les règles… » est toujours proposé et vise la liste de règles", () => {
-    expect(buildAutoAssignMenu("none").configure).toEqual({ label: "Configurer les règles…", anchor: "Règles · par priorité" });
+    expect(buildAutoAssignMenu("none").configure).toEqual({ label: "Configurer les règles…", anchor: "Règles" });
   });
 });

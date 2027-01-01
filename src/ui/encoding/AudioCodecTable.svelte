@@ -58,6 +58,7 @@
 </div>
 
 <style>
+  .ct { margin-top: var(--sp-5); }
   .ct-row {
     display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 6fr) minmax(0, 4fr);
     align-items: center; gap: var(--sp-6); min-height: var(--ctl-h-lg); font-size: var(--fs-sm); color: var(--color-text);
@@ -70,7 +71,7 @@
   .ct-row--absent :is(.ct-name, .ct-use, .ct-res) { color: var(--color-subtext); }
   .ct-row .ct-res--warn { color: var(--color-warning); }
   .ct-sep { margin: 0; padding: var(--sp-5) 0 var(--sp-3); border-top: 1px solid var(--row-line); font-size: var(--fs-xs); color: var(--color-subtext); }
-  @container win (max-width: 760px) {
+  @container win (max-width: 1100px) {
     .ct-row { grid-template-columns: minmax(0, 3fr) minmax(0, 8fr) minmax(0, 5fr); gap: var(--sp-4); }
     .ct-use { display: none; }
   }
