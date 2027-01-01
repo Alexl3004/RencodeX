@@ -20,10 +20,15 @@ import verifyPage from "../../../ui/encoding/VerifyTab.svelte?raw";
 import batchPage from "../../../ui/setting/BatchFlowTab.svelte?raw";
 import templatePage from "../../../ui/renaming/TemplateEditor.svelte?raw";
 import langTagsPage from "../../../ui/renaming/LangTagsTab.svelte?raw";
+import shortcutsPage from "../../../ui/setting/ShortcutsTab.svelte?raw";
+import presetsPage from "../../../ui/encoding/PresetsLibrary.svelte?raw";
+import presetSheet from "../../../ui/encoding/PresetsTab.svelte?raw";
+import presetRecap from "../../../ui/encoding/PresetRecap.svelte?raw";
 import trialPage from "../../../ui/renaming/PreviewTab.svelte?raw";
 import { SETTINGS_INDEX, norm } from "../prefs/settingsIndex";
 import { BLOCKS, GLOBAL_OPTIONS } from "#lib/renaming/blockSettingsModel";
 import { ENCODING_INDEX, RENAMING_INDEX } from "../prefs/sectionsIndex";
+import { BUILTIN_PRESETS } from "../prefs/builtinPresets";
 import { DETECTION_KEY_ANCHOR } from "../app/detectionMenuModel";
 import { OS_CREDENTIALS_ANCHOR, OS_LANGUAGES_ANCHOR } from "../app/opensubtitlesMenuModel";
 
@@ -87,4 +92,14 @@ it("Pages de Nommage : chaque réglage cherché existe, dans le bon onglet", () 
   expect(["Comment nommer", "Blocs du nom", "Entre les blocs", "Modèle en texte", "Titre", "Tous les blocs et leurs écritures"].map(templateTab)).toEqual(["model", "model", "model", "text", "formats", "formats"]);
   expect(["Règles", "Tester les règles", "Alias de région"].map(langTagsTab)).toEqual(["rules", "rules", "aliases"]);
   expect(RENAMING_INDEX.filter((e) => e.window === "renaming-exclusions").map((e) => exclusionsTab(e.anchor ?? e.label))).toEqual(["groups", "tags", "providers", "sources"]);
+});
+it("Raccourcis et Préréglages : chaque réglage cherché existe", () => {
+  const entries = [...SETTINGS_INDEX, ...ENCODING_INDEX].filter((e) => e.window === "settings-shortcuts" || e.window === "encoding-presets");
+  expect(entries.length).toBeGreaterThan(4);
+  const names = BUILTIN_PRESETS.map((p) => `>${p.label}`).join("");
+  const pages = { "settings-shortcuts": shortcutsPage, "encoding-presets": presetsPage + presetSheet + presetRecap + names };
+  for (const e of entries) {
+    const anchor = e.anchor ?? e.label;
+    expect(norm(pages[e.window as keyof typeof pages]), `${e.window} › ${anchor}`).toMatch(new RegExp(`[">]\\s*${norm(anchor)}`));
+  }
 });
