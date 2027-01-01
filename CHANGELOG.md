@@ -2,6 +2,12 @@
 
 Les changements notables de RenCodeX, du plus récent au plus ancien. Le détail de chaque version majeure ou mineure est dans [docs/releases/](docs/releases/) ; les binaires et notes de chaque version sont sur la [page des releases](https://github.com/Alexl3004/RencodeX/releases).
 
+## [2.5.0](https://github.com/Alexl3004/RencodeX/releases/tag/v2.5.0) — 2027-01-01 · Une app redessinée, de la file d'attente au bilan
+
+La 2.5 redessine presque tous les écrans : chacun annonce son état en haut et utilise toute la fenêtre. Le bot Discord gagne une page plus claire, et la pause répond enfin à tout moment.
+
+Détail : [docs/releases/2.5.md](docs/releases/2.5.md).
+
 ## [2.4.0](https://github.com/Alexl3004/RencodeX/releases/tag/v2.4.0) — 2026-12-31 · Vos originaux mieux protégés, et le calendrier des sorties
 
 La 2.4 rend l'encodage plus sûr, ajoute un calendrier des films, séries et animes à venir, et simplifie le Studio et l'inspecteur.
