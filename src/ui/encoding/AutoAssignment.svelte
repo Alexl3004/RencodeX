@@ -7,6 +7,8 @@
 -->
 <script lang="ts">
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { encodingExample } from "#lib/encoding/encodingExample.svelte";
+  import { exampleFile } from "#lib/exampleFile.svelte";
   import { Shuffle } from "@lucide/svelte";
   import { Segmented } from "#components/base";
   import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
@@ -33,14 +35,17 @@
       editable: encoder.canSetFilePreset(f),
     }));
   });
+  const title = $derived.by(() => {
+    if (!on) return `Tous les fichiers reçoivent « ${globalLabel} »`;
+    const n = encoder.autoPresetRules.filter((r) => r.enabled).length;
+    return n === 0 ? "Aucune règle active" : n === 1 ? "Une règle choisit le préréglage" : `${n} règles choisissent le préréglage`;
+  });
   const detail = $derived.by(() => {
-    const active = encoder.autoPresetRules.filter((r) => r.enabled).length;
-    const rules = `${active} ${active > 1 ? "règles actives" : "règle active"}`;
-    const hand = "Un choix fait à la main n'est jamais remplacé.";
-    if (!on) return `${active ? `${rules}, prêtes mais pas appliquées` : "Aucune règle active"}. ${hand}`;
-    const fallback = presets.find((p) => p.id === encoder.autoFallbackPresetId)?.label ?? globalLabel;
-    const ruled = rows.filter((r) => r.outcome.kind === "rule").length;
-    return `${rules}${rows.length ? `, ${ruled} fichier${ruled > 1 ? "s" : ""} sur ${rows.length}` : ""}. Sans règle : ${fallback}. ${hand}`;
+    const o = encodingExample.outcome;
+    if (!o) return "Un choix fait à la main n'est jamais remplacé";
+    if (exampleFile.file?.encode_settings) return "Fichier choisi : il a ses propres réglages";
+    const why = o.kind === "manual" ? "choisi à la main, " : !on ? "" : o.kind === "rule" ? `la règle ${o.ruleIndex + 1} donne ` : "aucune règle, ";
+    return `Fichier choisi : ${why}« ${encodingExample.presetLabel()} »`;
   });
 
   const MODES = [
@@ -49,9 +54,9 @@
   ] as const;
 </script>
 
-<ServicePage label="Attribution automatique">
+<ServicePage label="Attribution automatique" example>
   {#snippet header()}
-    <ServiceHeader title={on ? "Le préréglage est choisi selon des règles" : `Tous les nouveaux fichiers prennent ${globalLabel}`} {detail} color="var(--color-success)">
+    <ServiceHeader {title} {detail} color="var(--color-success)">
       {#snippet mark()}<Shuffle class="ico" />{/snippet}
       {#snippet actions()}<Segmented options={MODES} value={on ? "rules" : "none"} onchange={(id) => encoder.setAssignMode(id)} label="Mode d'attribution" />{/snippet}
     </ServiceHeader>

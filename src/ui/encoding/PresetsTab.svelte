@@ -1,23 +1,25 @@
 <!--
-  PresetsTab — fiche d'un préréglage dans Préréglages › Bibliothèque (PresetsLibrary) : onglets « Récap » (tout le préréglage sur une
-  page, PresetRecap) puis les sections d'édition. Trois modes, sur le même écran :
+  PresetsTab — fiche d'un préréglage dans Préréglages › Bibliothèque (PresetsLibrary) : cinq onglets, « Récap » (tout le préréglage,
+  PresetRecap) puis Vidéo, Audio et pistes, Sous-titres, Fichier. Trois modes, sur le même écran :
     - lecture : le préréglage choisi dans la bibliothèque (`shown`), en-tête fourni par la bibliothèque (`viewHead`) ;
-    - modification : ouvrir un onglet d'édition (ou « Modifier ») charge le préréglage dans les réglages en cours, comme avant ;
-    - création : assistant par étapes (sections numérotées, cochées une fois vues).
-  Enregistrer, Annuler ou Créer ramènent à la lecture. Logique de preset inchangée (mêmes méthodes de l'encodeur).
+    - modification : ouvrir un onglet d'édition charge le préréglage dans les réglages en cours ;
+    - création : trois questions remplissent les réglages, chaque onglet reste facultatif.
+  Un tableau ouvert par « Régler… » remplace l'onglet, avec son retour. Enregistrer, Annuler ou Créer ramènent à la lecture.
 -->
 <script lang="ts">
   import { tick, onDestroy, onMount, type Snippet } from "svelte";
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch, Select } from "#components/base";
+  import { Badge, Button, Field, Note, Segmented, Switch, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
-  import PresetRecap, { type RecapSection } from "./PresetRecap.svelte";
+  import PresetRecap from "./PresetRecap.svelte";
+  import PresetCols from "./PresetCols.svelte";
+  import PresetLangTable from "./PresetLangTable.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import type { PresetGroup } from "#lib/stores/prefs/encodePresets";
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import { REVEAL_TAB_EVENT } from "#lib/ui/tabsModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { encoderTest } from "#lib/stores/app/encoderTest.svelte";
   import { temporalAqWarning } from "#lib/stores/app/hardwareModel";
-  import { revealElement } from "#lib/searchHighlight";
   import { presetsEditorRequest } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { ask, message } from "@tauri-apps/plugin-dialog";
@@ -35,21 +37,27 @@
   import PresetSubtitles from "./PresetSubtitles.svelte";
   import PresetDefaultAudioTable from "./PresetDefaultAudioTable.svelte";
   import PresetDefaultSubTable from "./PresetDefaultSubTable.svelte";
-  import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "#lib/stores/types";
-  import { Check, ChevronRight, Plus, X } from "@lucide/svelte";
-  import { PRESET_ICONS } from "#lib/stores/encoding/presetIcons";
+  import type { MultipassMode, EncodePreset } from "#lib/stores/types";
+  import { ChevronLeft } from "@lucide/svelte";
   import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "#lib/stores/encoding/crfScale";
+  import { SPEED_LABELS } from "#lib/stores/encoding/presetCompare";
   import { hasMetadataSettings } from "#lib/stores/encoding/outputMetadata";
 
-  let { shown = null, viewHead, guardId = "encoding-presets", onfocus }: {
+  let { shown = null, viewHead, recapFoot, compareId = $bindable(null), guardId = "encoding-presets", onfocus, onhold }: {
     /** Preset affiché en lecture (choisi dans la bibliothèque). */
     shown?: EncodePreset | null;
     /** En-tête de la lecture (nom, badges, actions), fourni par la bibliothèque. */
     viewHead?: Snippet;
+    /** Pied de l'onglet « Récap » en lecture. */
+    recapFoot?: Snippet;
+    /** Préréglage comparé dans « Récap ». */
+    compareId?: string | null;
     /** Fenêtre hôte : sa fermeture consulte la garde des modifications non enregistrées. */
     guardId?: WindowId;
     /** Le préréglage édité (id) ou la création (null) commence : la bibliothèque le sélectionne. */
     onfocus?: (id: string | null) => void;
+    /** Modification ou création en cours : préréglage utilisé avant elle, puis `undefined` quand elle se termine. */
+    onhold?: (activeId: string | null | undefined) => void;
   } = $props();
 
 
@@ -61,16 +69,6 @@
     "color-mix(in srgb, var(--color-warning) 55%, var(--color-danger))",
     "var(--color-danger)",
   ];
-
-  const speedMeta: Record<string, { label: string; speed: number }> = {
-    p1: { label: "Ultra rapide", speed: 7 },
-    p2: { label: "Très rapide", speed: 6 },
-    p3: { label: "Rapide", speed: 5 },
-    p4: { label: "Normal+", speed: 4 },
-    p5: { label: "Normal", speed: 3 },
-    p6: { label: "Lent", speed: 2 },
-    p7: { label: "Très lent", speed: 1 },
-  };
 
   const MULTIPASS_OPTIONS: {
     val: MultipassMode;
@@ -90,16 +88,8 @@
     { id: "hevc", label: "H.265", hint: "HEVC" },
     { id: "h264", label: "H.264", hint: "AVC" },
   ] as const;
-  const SPEEDS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"].map((p) => ({ id: p, label: p.toUpperCase() }));
-  const AUDIO_BITRATES = [128, 192, 256, 320];
-  const BITRATE_OPTIONS = AUDIO_BITRATES.map((b) => ({ id: b, label: `${b}k` }));
+  const SPEEDS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"].map((p) => ({ value: p, label: `${p.toUpperCase()} · ${SPEED_LABELS[p]}` }));
   const MULTIPASS_SEG = MULTIPASS_OPTIONS.map((o) => ({ id: o.val, label: o.label }));
-
-  const AUDIO_PRESET_HINTS: Record<string, string> = {
-    audio_copy_all: "aucune perte",
-    audio_reencode_all: "toutes les pistes en AAC",
-    audio_smart: "copie AAC/AC3, réencode le reste",
-  };
 
   // ── État dérivé du store ─────────────────────────────────────────────────
   // null = réglages personnalisés, sinon id du préréglage actif
@@ -119,7 +109,6 @@
   let editTargetId = $state<string | null>(null); // préréglage en cours de modification
   let nameInput = $state("");
   let iconInput = $state<string | null>(null); // icône choisie dans l'éditeur (null = aucune)
-  let confirmDelete = $state<string | null>(null);
 
   let editTarget = $derived(
     allPresetsFlat.find((p) => p.id === editTargetId) ?? null,
@@ -130,29 +119,35 @@
   // La carte peut refuser l'AQ temporelle pour ce codec : le dire à côté de l'interrupteur.
   $effect(() => { if (encoder.videoMode !== "copy" && !encoder.encoding) void encoderTest.checkTemporalAq(encoder.videoCodec); });
   let aqWarning = $derived(temporalAqWarning(encoderTest.temporalAq[encoder.videoCodec], encoder.videoCodec));
+  let aqOff = $derived(encoder.videoMode === "copy" || !(encoder.spatialAq || encoder.temporalAq));
   let isH264 = $derived(encoder.videoMode !== "copy" && encoder.videoCodec === "h264");
 
   let hasDvFiles = $derived(
     encoder.files.some((f) => f.hdr_format?.includes("DV") || f.hdr_format?.includes("Dolby")),
   );
 
-  // ── Sections de l'éditeur : création ET modification sur le même écran ───
-  // Une section à la fois (pas de défilement) ; `steps` = étapes de l'assistant qu'elle couvre (création : « Créer »
-  // attend que toutes aient été vues). Les sections sans étape sont facultatives (mémorisées si leur interrupteur
-  // « Mémoriser avec ce préréglage » est activé).
-  type SectionId = "general" | "video" | "quality" | "container" | "tracks" | "audiodef" | "subs";
+  // ── Onglets : création ET modification sur le même écran ─────────────────
+  // `steps` = étapes de l'assistant couvertes (sert à savoir s'il y a quelque chose à perdre). `parent` : tableau ouvert par
+  // « Régler… » depuis cet onglet.
+  type SectionId = "video" | "tracks" | "subs" | "file";
+  type DetailId = "langs" | "audiodef" | "subdef" | "subcodecs" | "substyle";
   const SECTIONS: readonly { id: SectionId; label: string; steps: readonly number[] }[] = [
-    { id: "general", label: "Général", steps: [0, 5] },
-    { id: "video", label: "Vidéo & audio", steps: [1, 2] },
-    { id: "quality", label: "Qualité", steps: [3, 4] },
-    { id: "container", label: "Conteneur", steps: [] },
-    { id: "tracks", label: "Pistes", steps: [] },
-    { id: "audiodef", label: "Pistes par défaut", steps: [] },
+    { id: "video", label: "Vidéo", steps: [1, 3, 4] },
+    { id: "tracks", label: "Audio et pistes", steps: [2] },
     { id: "subs", label: "Sous-titres", steps: [] },
+    { id: "file", label: "Fichier", steps: [5] },
   ];
-  /** Onglet affiché : « Récap » ou une section d'édition. */
-  type TabId = SectionId | "recap";
+  const DETAILS: readonly { id: DetailId; parent: SectionId; label: string }[] = [
+    { id: "langs", parent: "tracks", label: "Langues gardées" },
+    { id: "audiodef", parent: "tracks", label: "Audio lu d'office" },
+    { id: "subdef", parent: "tracks", label: "Sous-titres affichés d'office" },
+    { id: "subcodecs", parent: "subs", label: "Règles par codec" },
+    { id: "substyle", parent: "subs", label: "Style des SRT" },
+  ];
+  /** Ce qui est affiché : « Récap », un onglet d'édition ou un de ses tableaux. */
+  type TabId = SectionId | DetailId | "recap";
   let section = $state<TabId>("recap");
+  let activeTab = $derived(DETAILS.find((d) => d.id === section)?.parent ?? (section as SectionId | "recap"));
 
   // ── Options additionnelles embarquées dans le préréglage ─────────────────
   let includeContainer = $state(false);
@@ -177,19 +172,9 @@
   let wizardActive = $derived(editorOpen && editTargetId === null);
   let wizCtx = $derived<WizardContext>({ name: nameInput, nameTaken, icon: iconInput });
 
-  const sectionOf = (id: SectionId) => SECTIONS.find((x) => x.id === id) ?? SECTIONS[0];
-  /** Étapes de l'assistant couvertes par un onglet (« Récap » : aucune). */
-  const stepsOf = (id: TabId): readonly number[] => (id === "recap" ? [] : sectionOf(id).steps);
-  const sectionSeen = (id: SectionId) => sectionOf(id).steps.every((i) => wiz.visited[i]);
-  let sectionIndex = $derived(SECTIONS.findIndex((x) => x.id === section));
-  /** Ouvre un onglet ; en création, la section qu'on quitte et celle qu'on ouvre sont « vues ». */
+  /** Ouvre un onglet ou un tableau ; en création, il est « vu ». */
   function openSection(id: TabId) {
-    if (wizardActive) {
-      // « Avancé » (étape 5) est dans « Général » : vu quand on quitte « Général » (sinon un écran tout juste ouvert
-      // demanderait confirmation à la fermeture). Les autres étapes sont vues dès l'ouverture de leur section.
-      const leaving = section === "general" && id !== "general" ? [5] : [];
-      wiz = visitSteps(wiz, [...leaving, ...stepsOf(id).filter((i) => i !== 5)]);
-    }
+    if (wizardActive) wiz = visitSteps(wiz, SECTIONS.find((x) => x.id === id)?.steps ?? []);
     section = id;
   }
   /** Onglet choisi : en lecture, un onglet d'édition commence la modification du préréglage affiché. */
@@ -197,11 +182,7 @@
     if (editorOpen || id === "recap") openSection(id);
     else if (shown) void startEdit(shown, id);
   }
-  function nextSection() {
-    const next = SECTIONS[sectionIndex + 1];
-    if (next) openSection(next.id);
-  }
-  let canCreateNow = $derived(wizardActive && canSave && canCreate(visitSteps(wiz, stepsOf(section)), wizCtx));
+  let canCreateNow = $derived(wizardActive && canSave && canCreate(wiz, wizCtx));
   let createReason = $derived.by(() => {
     if (!trimmedName) return "Donnez un nom au préréglage (en haut).";
     if (nameTaken) return "Un préréglage porte déjà ce nom.";
@@ -252,13 +233,11 @@
   function sectionPrint(): SectionPrint {
     const c = encoder.settingsFor(null);
     return {
-      general:   stable([nameInput.trim(), iconInput, includeNaming]),
-      video:     stable([c.videoMode, c.videoCodec, c.preserveDv, c.audioCodecRules, c.audioBitrate]),
-      quality:   stable([c.crf, c.preset, c.spatialAq, c.temporalAq, c.aqStrength, c.multipass]),
-      container: stable([includeContainer, includeMetadata, c.container, c.titleMode, c.encoderTag, c.trackTitleMode, c.chaptersMode, c.metadataMode, c.attachmentsMode]),
-      tracks:    stable([includeLangs, encoder.defaultAudioLangs, encoder.defaultSubLangs, encoder.autoTracksEnabled, encoder.autoTrackRules]),
-      audiodef:  stable([c.defaultAudioRules, c.defaultSubLang, c.defaultSubRules]),
-      subs:      "",
+      video:  stable([c.videoMode, c.videoCodec, c.preserveDv, c.crf, c.preset, c.spatialAq, c.temporalAq, c.aqStrength, c.multipass]),
+      tracks: stable([c.audioCodecRules, c.audioBitrate, includeLangs, encoder.defaultAudioLangs, encoder.defaultSubLangs, encoder.autoTracksEnabled, encoder.autoTrackRules,
+        c.defaultAudioRules, c.defaultSubLang, c.defaultSubRules]),
+      subs:   "",
+      file:   stable([nameInput.trim(), iconInput, includeNaming, includeContainer, includeMetadata, c.container, c.titleMode, c.encoderTag, c.trackTitleMode, c.chaptersMode, c.metadataMode, c.attachmentsMode]),
     };
   }
   let baseline = $state<SectionPrint | null>(null);
@@ -321,28 +300,12 @@
   });
   let recapPreset = $derived(editorOpen ? draft : shown);
 
-  // ── Audio du préréglage (édité directement ici, synchronisé avec l'onglet Audio) ──
-  let audioPresets = $derived(encoder.allAudioPresets());
-  function rulesMatch(a: AudioCodecRules, b: AudioCodecRules): boolean {
-    const ka = Object.keys(a);
-    if (ka.length !== Object.keys(b).length) return false;
-    return ka.every((k) => b[k] && a[k].action === b[k].action && a[k].targetCodec === b[k].targetCodec);
-  }
-  let activeAudioPresetId = $derived(
-    audioPresets.find((p: AudioPreset) => rulesMatch(p.rules, encoder.audioCodecRules))?.id ?? null,
-  );
-  let audioReencodes = $derived(
-    Object.values(encoder.audioCodecRules).some((r) => r.action === "reencode"),
-  );
-
   let editorEl = $state<HTMLDivElement | null>(null);
 
-  /** Création : 1er groupe de « Général » surligné, focus sur « Nom » sauf saisie en cours ailleurs. */
+  /** Création : focus sur le nom. */
   async function revealEditor() {
     await tick();
-    const first = editorEl?.querySelector<HTMLElement>('[data-tab-panel="general"] section');
-    if (!first) return;
-    revealElement(first, { block: "start", focus: editorEl?.querySelector<HTMLElement>("#preset-name") });
+    editorEl?.querySelector<HTMLElement>("#preset-name")?.focus({ preventScroll: true });
   }
 
   /** Ouvre l'éditeur à la demande d'une recherche (groupes Audio / Conteneur) : sans changer le préréglage actif. */
@@ -387,10 +350,12 @@
   function rememberGlobal() {
     restoreGlobal();
     before = encoder.snapshotGlobals();
+    onhold?.(encoder.activePresetId);
     seen = null;
   }
   function restoreGlobal() {
     before?.restore(saved ? common : undefined);
+    if (before) onhold?.(undefined);
     before = null;
     common = new Set();
     saved = false;
@@ -432,12 +397,12 @@
     editTargetId = null;
     nameInput = "";
     iconInput = null;
-    confirmDelete = null;
     includeContainer = false;
     includeMetadata = false;
     includeLangs = false;
     includeNaming = false;
-    section = "general";
+    section = "recap";
+    compareId = null;
     wiz = initialWizard();
     intent = null;
     baseline = null;
@@ -446,19 +411,18 @@
   }
 
   /** Charge un préréglage dans l'éditeur pour le modifier (intégré ou créé). */
-  async function startEdit(p: EncodePreset, tab: TabId = "general") {
+  async function startEdit(p: EncodePreset, tab: TabId = "video") {
     if (editTargetId === p.id && editorOpen) { openSection(tab); return; }
     if (!(await mayLeave())) return;
     beginEdit(p, tab);
   }
 
-  function beginEdit(p: EncodePreset, tab: TabId = "general") {
+  function beginEdit(p: EncodePreset, tab: TabId = "video") {
     rememberGlobal();
     encoder.applyPreset(p.id);
     editTargetId = p.id;
     nameInput = p.label;
     iconInput = p.icon ?? null;
-    confirmDelete = null;
     includeContainer = p.container !== undefined;
     includeMetadata = hasMetadataSettings(p);
     includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined || p.trackRules !== undefined || p.defaultSubRules !== undefined;
@@ -489,8 +453,10 @@
     toView();
     return true;
   }
-  /** « Modifier » : modification du préréglage `p`, onglet Général. */
+  /** « Modifier » : modification du préréglage `p`, onglet Vidéo. */
   export function edit(p: EncodePreset): void { void startEdit(p); }
+  /** « Comparer… » : la comparaison s'affiche dans « Récap ». */
+  export function recap(): void { openSection("recap"); }
   /** « + Nouveau » : assistant de création. */
   export function create(): void { void startNew(); }
 
@@ -539,21 +505,6 @@
     onfocus?.(id);
   }
 
-  function removePreset(id: string) {
-    encoder.deleteEncodePreset(id);
-    confirmDelete = null;
-    if (editTargetId === id) {
-      editTargetId = null;
-      nameInput = "";
-    }
-  }
-
-  let audioSegOptions = $derived(audioPresets.map((ap: AudioPreset) => ({ id: ap.id, label: ap.label })));
-  let audioHint = $derived(
-    audioPresets.find((ap: AudioPreset) => ap.id === activeAudioPresetId)
-      ? (AUDIO_PRESET_HINTS[activeAudioPresetId as string] ?? "règles personnalisées")
-      : "règles personnalisées",
-  );
   // Changement de section : le focus passe au panneau (lecteurs d'écran), jamais au premier rendu.
   let shownSection: TabId | null = null;
   $effect(() => {
@@ -582,236 +533,80 @@
   });
 </script>
 
-<!-- ── Vue éditeur : une section par thème, toutes sur la même page (sommaire à gauche). ── -->
-{#snippet grpIdentity()}
-    <SettingGroup
-      title={editTarget ? `Modifier « ${editTarget.label} »` : "Nouveau préréglage"}
-      description="Rien ne change pour vos fichiers tant que ce préréglage n'est pas utilisé."
-    >
-      <!-- Icône (colonne « Préréglage » du tableau) -->
-      <SettingRow title="Icône" description="Affichée dans la colonne « Préréglage » du tableau." stacked>
-        <div class="icon-grid" role="radiogroup" aria-label="Icône du préréglage">
-          <Button
-            variant="bare"
-            class="icon-choice {iconInput === null ? 'icon-choice--on' : ''}"
-            role="radio"
-            aria-checked={iconInput === null}
-            title="Aucune icône"
-            onclick={() => (iconInput = null)}
-          ><X class="ico-sm" aria-hidden="true" /></Button>
-          {#each PRESET_ICONS as ic (ic.key)}
-            {@const Ico = ic.component}
-            <Button
-              variant="bare"
-              class="icon-choice {iconInput === ic.key ? 'icon-choice--on' : ''}"
-              role="radio"
-              aria-checked={iconInput === ic.key}
-              aria-label={ic.label}
-              title={ic.label}
-              onclick={() => (iconInput = ic.key)}
-            ><Ico class="ico-sm" aria-hidden="true" /></Button>
-          {/each}
-        </div>
-      </SettingRow>
-    </SettingGroup>
+{#snippet intentPanel()}
+  <section class="ped-intent" aria-label="Pour quel usage ?">
+    <h3>Pour quel usage ?</h3>
+    <ServiceRow label="Usage" detail="Archive : qualité maximale. Lecture TV : très bonne qualité. Partage : fichiers légers">
+      <Segmented label="Usage" options={USAGE_OPTIONS} value={intent?.usage ?? ""} onchange={(v) => pickIntent("usage", v as IntentUsage)} />
+    </ServiceRow>
+    <ServiceRow label="Priorité" detail="Taille : fichier plus petit. Qualité : image plus fine, fichier plus lourd">
+      <Segmented label="Priorité" options={PRIORITY_OPTIONS} value={intent?.priority ?? ""} onchange={(v) => pickIntent("priority", v as IntentPriority)} />
+    </ServiceRow>
+    <ServiceRow label="Audio" detail={intent ? `Réglages appliqués : ${intentSummary(intent)}` : "Garder : pistes copiées si possible. Alléger : tout en AAC"}>
+      <Segmented label="Audio" options={AUDIO_OPTIONS} value={intent?.audio ?? ""} onchange={(v) => pickIntent("audio", v as IntentAudio)} />
+    </ServiceRow>
+  </section>
 {/snippet}
-{#snippet grpIntent()}
-    <SettingGroup title="Pour quel usage ?" description="Trois choix remplissent tous les réglages. Le détail reste modifiable dans les sections suivantes, sans obligation de les parcourir.">
-      <SettingRow title="Usage" description="Archive : qualité maximale, audio copié. Lecture TV : très bonne qualité. Partage : fichiers légers.">
-        <Segmented label="Usage" options={USAGE_OPTIONS} value={intent?.usage ?? ""} onchange={(v) => pickIntent("usage", v as IntentUsage)} />
-      </SettingRow>
-      <SettingRow title="Priorité" description="Taille : fichier plus petit. Qualité : image plus fine, fichier plus lourd.">
-        <Segmented label="Priorité" options={PRIORITY_OPTIONS} value={intent?.priority ?? ""} onchange={(v) => pickIntent("priority", v as IntentPriority)} />
-      </SettingRow>
-      <SettingRow title="Audio" description="Garder : pistes copiées, réencodées seulement si besoin. Alléger : toutes les pistes en AAC.">
-        <Segmented label="Audio" options={AUDIO_OPTIONS} value={intent?.audio ?? ""} onchange={(v) => pickIntent("audio", v as IntentAudio)} />
-      </SettingRow>
-      {#if intent}<Note>Réglages appliqués : {intentSummary(intent)}.</Note>{/if}
-    </SettingGroup>
-{/snippet}
-{#snippet grpAdvanced()}
-    <SettingGroup
-      title="Options avancées"
-      description="Coché : appliquer ce réglage à chaque activation du préréglage (utile pour un préréglage « copie » qui doit aussi renommer en masse). Décoché : le préréglage n'y touche pas. Conteneur, métadonnées et pistes se mémorisent dans leurs groupes ci-dessus."
-    >
-      <SettingRow
-        title="Renommage en masse"
-        description="Modèles du nom de sortie (film, série, animé)."
-      >
-        <Switch checked={includeNaming} label="Mémoriser le renommage en masse" onchange={(v) => (includeNaming = v)} />
-      </SettingRow>
-    </SettingGroup>
-{/snippet}
-{#snippet grpVideoMode()}
-    <SettingGroup title="Mode vidéo">
-      <SettingRow
-        title="Mode vidéo"
-        help={PRESET_HELP.videoMode}
-        description={encoder.videoMode === "copy"
-          ? "Mode copie : CQ, vitesse, AQ et multipass sont ignorés — la vidéo est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou réencodé."
-          : "Recompresse la vidéo pour réduire sa taille. Le codec se choisit ci-dessous."}
-      >
+
+{#snippet videoBody()}
+  {@const copy = encoder.videoMode === "copy"}
+  <PresetCols leftTitle="Image" rightTitle="Réglages fins">
+    {#snippet left()}
+      <ServiceRow label="Mode vidéo" help={PRESET_HELP.videoMode} detail={copy ? "L'image est gardée telle quelle" : "Copier garde l'image telle quelle"}>
         <Segmented options={VIDEO_MODES} value={encoder.videoMode} onchange={(m) => encoder.setVideoMode(m)} label="Mode vidéo" />
-      </SettingRow>
-
-      <!-- Codec : sans objet en copie (la vidéo n'est pas réencodée) -->
-      {#if encoder.videoMode !== "copy"}
-        <SettingRow
-          title="Codec"
-          help={PRESET_HELP.codec}
-          description={isH264
-            ? "H.264 / AVC : compatibilité maximale, fichiers plus lourds qu'en H.265 à qualité égale."
-            : "H.265 / HEVC : meilleure compression, 10 bits, HDR et Dolby Vision possibles."}
-        >
-          <Segmented options={VIDEO_CODECS} value={encoder.videoCodec} onchange={(c) => encoder.setVideoCodec(c)} label="Codec vidéo" />
-        </SettingRow>
-        {#if isH264}
-          <Note tone="warn">
-            H.264 : sortie en 8 bits uniquement, sans HDR ni Dolby Vision. Aucun tone-mapping n'est appliqué :
-            réservez ce codec aux sources SDR. Une carte NVIDIA compatible h264_nvenc est requise
-            (test dans Paramètres › FFmpeg).
-          </Note>
-        {/if}
-      {/if}
-
-      <!-- Dolby Vision : mémorisé avec le préréglage -->
-      <SettingRow
-        title="Dolby Vision"
-        help={PRESET_HELP.dolbyVision}
-        description={encoder.videoMode === "copy"
-          ? "Préserver Dolby Vision : en mode copie, les métadonnées sont conservées nativement."
-          : isH264
-          ? "Sans objet en H.264 : la sortie est en 8 bits, sans HDR ni Dolby Vision."
-          : "Garde le Dolby Vision des vidéos qui en ont. Si un encodage échoue, désactivez ce réglage."}
-      >
+      </ServiceRow>
+      <ServiceRow label="Codec" help={PRESET_HELP.codec} disabled={copy} tone={isH264 ? "warn" : undefined} wrap
+        detail={isH264 ? "H.264 : 8 bits, sans HDR ni Dolby Vision. À réserver aux vidéos SDR" : "H.265 : plus petit. H.264 : lu partout"}>
+        <Segmented options={VIDEO_CODECS} value={encoder.videoCodec} disabled={copy} onchange={(c) => encoder.setVideoCodec(c)} label="Codec vidéo" />
+      </ServiceRow>
+      <ServiceRow label="Qualité vidéo (CQ)" help={PRESET_HELP.cq} disabled={copy} detail="{scale.min} : meilleure image. {scale.max} : plus petit">
+        <div class="slider-row">
+          <input type="range" value={encoder.crf} disabled={copy} min={Math.min(scale.min, encoder.crf)} max={Math.max(scale.max, encoder.crf)} step="1" aria-label="Valeur CQ"
+            oninput={(e: Event) => encoder.setCrf(parseInt((e.target as HTMLInputElement).value))} />
+          <span class="slider-val band" style:--c={currentBand.color}>{encoder.crf} · {currentBand.label}</span>
+        </div>
+      </ServiceRow>
+      <ServiceRow label="Vitesse d'encodage" help={PRESET_HELP.speed} disabled={copy} detail="P1 rapide, P7 plus fin">
+        <Select class="w-48" options={SPEEDS} value={encoder.preset} disabled={copy} onchange={(p) => p !== null && encoder.setPreset(p)} aria-label="Vitesse d'encodage" />
+      </ServiceRow>
+    {/snippet}
+    {#snippet right()}
+      <ServiceRow label="Dolby Vision" help={PRESET_HELP.dolbyVision} disabled={isH264} detail={isH264 ? "Sans objet en H.264" : "Gardé quand la vidéo en a"}>
         {#if hasDvFiles}<Badge tone="on">DV détecté</Badge>{/if}
         <Switch checked={encoder.preserveDv && !isH264} disabled={isH264} label="Préserver Dolby Vision" onchange={(v) => encoder.setPreserveDv(v)} />
-      </SettingRow>
-    </SettingGroup>
-{/snippet}
-{#snippet grpAudio()}
-    <SettingGroup title="Audio" description="Les règles fines par codec source restent réglables dans la section Règles audio.">
-      <SettingRow title="Traitement de l'audio" help={PRESET_HELP.audioProcessing} description={audioHint}>
-        <Select size="sm" class="w-48" placeholder="Personnalisé" options={fromSegments(audioSegOptions)} value={activeAudioPresetId ?? ""} onchange={(id) => encoder.applyAudioPreset(id)} aria-label="Traitement de l'audio" />
-      </SettingRow>
-      {#if audioReencodes}
-        <SettingRow title="Bitrate audio (réencodage)" help={PRESET_HELP.audioBitrate}>
-          <Select size="sm" class="w-48" options={fromSegments(BITRATE_OPTIONS)} value={encoder.audioBitrate} onchange={(b) => encoder.setAudioBitrate(b)} aria-label="Bitrate audio" />
-        </SettingRow>
-            {/if}
-    </SettingGroup>
-{/snippet}
-{#snippet grpQuality()}
-      <SettingGroup title="Qualité vidéo">
-        <SettingRow title="Qualité constante (CQ)" help={PRESET_HELP.cq} description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit.">
-          <div class="slider-row">
-            <input
-              type="range"
-              value={encoder.crf}
-              oninput={(e: Event) => encoder.setCrf(parseInt((e.target as HTMLInputElement).value))}
-              min={Math.min(scale.min, encoder.crf)}
-              max={Math.max(scale.max, encoder.crf)}
-              step="1"
-              aria-label="Valeur CQ"
-            />
-            <span class="slider-val band" style="--c: {currentBand.color}">{encoder.crf} · {currentBand.label}</span>
-          </div>
-        </SettingRow>
-        {#if isH264}
-          <Note>
-            Échelle H.264 : à qualité égale, il faut un CQ environ {H264_CRF_OFFSET} points plus bas qu'en H.265
-            (les tranches ci-dessus sont déjà décalées). Le fichier restera plus lourd.
-          </Note>
-        {/if}
-
-        <SettingRow title="Vitesse d'encodage" help={PRESET_HELP.speed} description="{speedMeta[encoder.preset]?.label ?? encoder.preset} — P1 le plus rapide, P7 le plus lent et le plus fin.">
-          <Select size="sm" class="w-48" options={fromSegments(SPEEDS)} value={encoder.preset} onchange={(p) => encoder.setPreset(p)} aria-label="Vitesse d'encodage" />
-        </SettingRow>
-      </SettingGroup>
-{/snippet}
-{#snippet grpAq()}
-      <!-- Quantification adaptative -->
-      <SettingGroup title="Quantification adaptative (AQ)">
-        <SettingRow title="AQ spatiale" help={PRESET_HELP.spatialAq} description="Zones unies et sombres.">
-          <Switch checked={encoder.spatialAq} label="AQ spatiale" onchange={(v) => encoder.setSpatialAq(v)} />
-        </SettingRow>
-        <SettingRow title="AQ temporelle" help={PRESET_HELP.temporalAq}
-          description={aqWarning ?? "Cohérence entre frames."} descriptionTone={aqWarning ? "warn" : "default"}>
-          <Switch checked={encoder.temporalAq} label="AQ temporelle" onchange={(v) => encoder.setTemporalAq(v)} />
-        </SettingRow>
-        {#if encoder.spatialAq || encoder.temporalAq}
-          <SettingRow title="Force AQ" help={PRESET_HELP.aqStrength} description="Doux (1) — agressif (15)">
-            <div class="slider-row">
-              <input
-                type="range"
-                value={encoder.aqStrength}
-                oninput={(e: Event) => encoder.setAqStrength(parseInt((e.target as HTMLInputElement).value))}
-                min="1"
-                max="15"
-                step="1"
-                aria-label="Force AQ"
-              />
-              <span class="slider-val">{encoder.aqStrength}</span>
-            </div>
-          </SettingRow>
-        {/if}
-      </SettingGroup>
-{/snippet}
-{#snippet grpMultipass()}
-      <!-- Multipass -->
-      <SettingGroup title="Multipass">
-        <SettingRow title="Multipass" help={PRESET_HELP.multipass} description={MULTIPASS_OPTIONS.find((o) => o.val === encoder.multipass)?.hint}>
-          <Select size="sm" class="w-48" options={fromSegments(MULTIPASS_SEG)} value={encoder.multipass} onchange={(m) => encoder.setMultipass(m)} aria-label="Multipass" />
-        </SettingRow>
-      </SettingGroup>
-{/snippet}
-<!-- ── Contenu de chaque section (deux colonnes quand deux groupes vont ensemble). ── -->
-{#snippet sectionBody(id: SectionId)}
-  {#if id === "general"}
-    {#if wizardActive}{@render grpIntent()}{/if}
-    <div class="ped-cols">
-      <div class="ped-col">{@render grpIdentity()}</div>
-      <div class="ped-col">
-        {@render grpAdvanced()}
-        <Note>
-          Conteneur, métadonnées et pistes : ce que vous modifiez est mémorisé avec ce préréglage. Coupez « Mémoriser avec ce
-          préréglage » pour régler plutôt la valeur commune aux préréglages qui n'ont pas la leur. L'extraction des
-          sous-titres est toujours commune à tous.
-        </Note>
-      </div>
-    </div>
-  {:else if id === "video"}
-    <div class="ped-cols">
-      <div class="ped-col">{@render grpVideoMode()}</div>
-      <div class="ped-col">{@render grpAudio()}</div>
-    </div>
-  {:else if id === "quality"}
-    {#if encoder.videoMode === "copy"}
-      <Note>Mode copie : la vidéo est copiée telle quelle ; qualité (CQ), vitesse, AQ et multipass ne s'appliquent pas.</Note>
-    {:else}
-      <div class="ped-cols">
-        <div class="ped-col">{@render grpQuality()}</div>
-        <div class="ped-col">{@render grpAq()}{@render grpMultipass()}</div>
-      </div>
-    {/if}
-  {:else if id === "container"}
-    <div class="ped-cols">
-      <div class="ped-col"><PresetContainer {includeContainer} {includeMetadata} oninclude={setIncluded} part="format" /></div>
-      <div class="ped-col"><PresetContainer {includeContainer} {includeMetadata} oninclude={setIncluded} part="metadata" /></div>
-    </div>
-  {:else if id === "tracks"}
-    <PresetTracks {includeLangs} oninclude={(on) => setIncluded("tracks", on)} />
-  {:else if id === "audiodef"}
-    <!-- Pistes par défaut : piste audio, puis piste de sous-titres (deux tableaux de même grammaire, pleine largeur). -->
-    <PresetDefaultAudioTable />
-    <PresetDefaultSubTable memorized={includeLangs} />
-  {:else}
-    <PresetSubtitles />
-  {/if}
+      </ServiceRow>
+      <ServiceRow label="AQ spatiale" help={PRESET_HELP.spatialAq} disabled={copy} detail="Zones unies et sombres">
+        <Switch checked={encoder.spatialAq} disabled={copy} label="AQ spatiale" onchange={(v) => encoder.setSpatialAq(v)} />
+      </ServiceRow>
+      <ServiceRow label="AQ temporelle" help={PRESET_HELP.temporalAq} disabled={copy} detail={aqWarning ?? "Cohérence entre les images"} tone={aqWarning && !copy ? "warn" : undefined} wrap>
+        <Switch checked={encoder.temporalAq} disabled={copy} label="AQ temporelle" onchange={(v) => encoder.setTemporalAq(v)} />
+      </ServiceRow>
+      <ServiceRow label="Force de l'AQ" help={PRESET_HELP.aqStrength} disabled={aqOff} detail={aqOff && !copy ? "Sans effet, l'AQ est coupée" : "1 : doux. 15 : marqué"}>
+        <div class="slider-row">
+          <input type="range" value={encoder.aqStrength} disabled={aqOff} min="1" max="15" step="1" aria-label="Force de l'AQ"
+            oninput={(e: Event) => encoder.setAqStrength(parseInt((e.target as HTMLInputElement).value))} />
+          <span class="slider-val">{encoder.aqStrength}</span>
+        </div>
+      </ServiceRow>
+      <ServiceRow label="Multipass" help={PRESET_HELP.multipass} disabled={copy} detail="Analyse l'image avant de l'encoder">
+        <Select class="w-48" options={fromSegments(MULTIPASS_SEG)} value={encoder.multipass} disabled={copy} onchange={(m) => m !== null && encoder.setMultipass(m)} aria-label="Multipass" />
+      </ServiceRow>
+    {/snippet}
+  </PresetCols>
 {/snippet}
 
-<!-- Lecture, modification et création : le même écran. En tête, le nom et les actions ; dessous, les onglets (« Récap »
-     puis les sections ; en création : numérotées, cochées une fois vues, les facultatives signalées) ; un onglet à la fois. -->
+{#snippet panel(id: TabId, label: string, body: Snippet)}
+  <div class="ped-panel" data-tab-panel={id} hidden={section !== id} role="group" aria-label={label} tabindex="-1">{@render body()}</div>
+{/snippet}
+{#snippet recapBody()}
+  {#if wizardActive}{@render intentPanel()}{/if}
+  {#if recapPreset}<PresetRecap preset={recapPreset} presets={allPresetsFlat} bind:compareId onswap={editorOpen ? undefined : (id) => onfocus?.(id)} />{/if}
+{/snippet}
+{#snippet tracksBody()}<PresetTracks {includeLangs} oninclude={(on) => setIncluded("tracks", on)} ondetail={openSection} />{/snippet}
+{#snippet subsBody()}<PresetSubtitles ondetail={openSection} />{/snippet}
+{#snippet fileBody()}<PresetContainer {includeContainer} {includeMetadata} bind:includeNaming bind:icon={iconInput} oninclude={setIncluded} />{/snippet}
+
+<!-- Lecture, modification et création : le même écran. En tête, le nom ; dessous, les onglets ; au pied, les actions. -->
 <div class="ped" bind:this={editorEl}>
   {#if !editorOpen}
     {@render viewHead?.()}
@@ -830,89 +625,58 @@
           if (e.key !== "Enter") return;
           if (!wizardActive) saveChanges();
           else if (canCreateNow) saveAsNew();
-          else nextSection(); // création : Entrée = section suivante tant que « Créer » n'est pas possible
         }}
       />
       {#if nameTaken}<span class="ped-warn" role="alert">Un préréglage porte déjà ce nom.</span>
       {:else if isDirty}<span class="ped-dirty" aria-live="polite"><span class="ped-dot" aria-hidden="true"></span>Modifications non enregistrées</span>{/if}
-      <span class="ped-gap"></span>
-      {#if wizardActive}
-        <Button size="sm" variant="ghost" onclick={() => void leave()}>Annuler</Button>
-        {#if sectionIndex < SECTIONS.length - 1}
-          <Button size="sm" variant="secondary" onclick={nextSection}>Suivant<ChevronRight class="ico" aria-hidden="true" /></Button>
-        {/if}
-        <Button size="sm" variant="primary" disabled={!canCreateNow} title={createReason ?? "Créer le préréglage"} onclick={saveAsNew}>
-          <Plus class="ico" aria-hidden="true" />Créer le préréglage
-        </Button>
-      {:else}
-        <Button size="sm" variant="ghost" onclick={cancelEditor}>Annuler</Button>
-        <Button size="sm" variant="secondary" disabled={!canSave} onclick={saveAsNew}>Enregistrer comme nouveau</Button>
-        <Button size="sm" variant="primary" disabled={!canSave} onclick={saveChanges}><Check class="ico" aria-hidden="true" />Enregistrer</Button>
-      {/if}
     </header>
   {/if}
 
   <nav class="ped-tabs" aria-label="Onglets du préréglage">
-    <Button
-      variant="ghost"
-      size="sm"
-      class="ped-tab {section === 'recap' ? 'ped-tab--on' : ''}"
-      aria-current={section === "recap" ? "page" : undefined}
-      onclick={() => pickTab("recap")}
-    ><span class="ped-lbl">Récap</span></Button>
-    {#each SECTIONS as x, i (x.id)}
-      {@const seen = wizardActive && x.steps.length > 0 && (sectionSeen(x.id) || x.id === section)}
-      <Button
-        variant="ghost"
-        size="sm"
-        class="ped-tab {section === x.id ? 'ped-tab--on' : ''}"
-        aria-current={section === x.id ? "page" : undefined}
-        onclick={() => pickTab(x.id)}
-      >
-        {#if wizardActive}
-          <span class="ped-mark" class:ped-mark--done={seen} aria-hidden="true">{#if seen}<Check class="ico-sm" />{:else if x.steps.length > 0}{i + 1}{/if}</span>
-        {/if}
+    {#each [{ id: "recap" as const, label: "Récap" }, ...SECTIONS] as x (x.id)}
+      <Button variant="ghost" size="sm" class="ped-tab {activeTab === x.id ? 'ped-tab--on' : ''}" aria-current={activeTab === x.id ? "page" : undefined} onclick={() => pickTab(x.id)}>
         <span class="ped-lbl">{x.label}</span>
-        {#if wizardActive && x.steps.length === 0}<span class="ped-opt">facultatif</span>{/if}
-        {#if dirtySections.has(x.id)}<span class="ped-dot" title="Modifiée, non enregistrée"></span><span class="sr-only">(modifiée)</span>{/if}
+        {#if x.id !== "recap" && dirtySections.has(x.id)}<span class="ped-dot" title="Modifié, non enregistré"></span><span class="sr-only">(modifié)</span>{/if}
       </Button>
     {/each}
   </nav>
-  {#if wizardActive}
-    <p class="ped-help" aria-live="polite">{createReason ?? "Prêt : « Créer le préréglage » l'enregistre avec ces réglages."}</p>
-  {/if}
 
   <div class="ped-panels">
-    <div class="ped-panel" data-tab-panel="recap" hidden={section !== "recap"} role="group" aria-label="Récap" tabindex="-1">
-      {#if recapPreset}
-        <PresetRecap
-          preset={recapPreset}
-          presets={allPresetsFlat}
-          onsection={(id: RecapSection) => pickTab(id)}
-          onswap={editorOpen ? undefined : (id) => onfocus?.(id)}
-        />
-      {/if}
-    </div>
-    {#each SECTIONS as x (x.id)}
-      <div class="ped-panel" data-tab-panel={x.id} hidden={section !== x.id} role="group" aria-label={x.label} tabindex="-1">
-        {@render sectionBody(x.id)}
+    {@render panel("recap", "Récap", recapBody)}
+    {@render panel("video", "Vidéo", videoBody)}
+    {@render panel("tracks", "Audio et pistes", tracksBody)}
+    {@render panel("subs", "Sous-titres", subsBody)}
+    {@render panel("file", "Fichier", fileBody)}
+    {#each DETAILS as d (d.id)}
+      <div class="ped-panel ped-panel--detail" data-tab-panel={d.id} hidden={section !== d.id} role="group" aria-label={d.label} tabindex="-1">
+        <div class="ped-back">
+          <Button variant="ghost" onclick={() => openSection(d.parent)}><ChevronLeft class="ico" aria-hidden="true" />{SECTIONS.find((x) => x.id === d.parent)?.label}</Button>
+          <h3>{d.label}</h3>
+        </div>
+        {#if d.id === "langs"}<PresetLangTable memorized={includeLangs} />
+        {:else if d.id === "audiodef"}<PresetDefaultAudioTable />
+        {:else if d.id === "subdef"}<PresetDefaultSubTable memorized={includeLangs} />
+        {:else}<PresetSubtitles part={d.id === "subcodecs" ? "codecs" : "style"} />{/if}
       </div>
     {/each}
   </div>
-</div>
-<style>
-  /* ── Éditeur ────────────────────────────────────────────────────────────── */
-  .icon-grid { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  /* Pastilles rendues par <Button variant="bare"> : ciblées en :global sous .icon-grid. */
-  .icon-grid :global(.btn-bare.icon-choice) {
-    display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-h-md); height: var(--ctl-h-md);
-    border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
-    color: var(--color-subtext);
-  }
-  .icon-grid :global(.btn-bare.icon-choice:hover) { color: var(--color-text); border-color: var(--color-subtext2); }
-  .icon-grid :global(.btn-bare.icon-choice--on) { color: var(--color-text); border-color: var(--color-accent); background: var(--color-muted); }
 
-  .slider-row { display: flex; align-items: center; gap: var(--sp-5); width: 280px; max-width: 100%; }
+  <footer class="ped-foot">
+    {#if wizardActive}
+      <Button variant="primary" disabled={!canCreateNow} title={createReason ?? undefined} onclick={saveAsNew}>Créer le préréglage</Button>
+      <Button variant="secondary" onclick={() => void leave()}>Annuler</Button>
+      <span class="ped-hint" aria-live="polite">{createReason ?? "Les autres onglets sont facultatifs."}</span>
+    {:else if editorOpen}
+      <Button variant="primary" disabled={!canSave} onclick={saveChanges}>Enregistrer</Button>
+      <Button variant="secondary" onclick={cancelEditor}>Annuler</Button>
+      <Button variant="ghost" disabled={!canSave} onclick={saveAsNew}>Enregistrer comme nouveau</Button>
+      <span class="ped-hint">Modifier un préréglage ne change pas celui qui est utilisé.</span>
+    {:else}{@render recapFoot?.()}{/if}
+  </footer>
+</div>
+
+<style>
+  .slider-row { display: flex; align-items: center; gap: var(--sp-5); flex: 0 1 auto; width: calc(var(--ctl-h-lg) * 7); min-width: 0; }
   .slider-row input[type="range"] { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent); }
   .slider-val {
     min-width: 52px; padding: var(--sp-1) var(--sp-4); text-align: center; white-space: nowrap;
@@ -923,12 +687,10 @@
 
   /* ── Fiche : tête (nom + actions), onglets, un onglet à la fois ── */
   .ped { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; container: preset-editor / inline-size; }
-  .ped-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); min-height: var(--ctl-h-lg); }
+  .ped-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); min-height: calc(var(--ctl-h-lg) + var(--sp-2)); }
   .ped-kind { flex: none; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
   .ped-head :global(input.ped-name) { flex: 0 1 22rem; min-width: 12rem; }
   .ped-warn { font-size: var(--fs-xs); color: var(--color-warning); }
-  .ped-gap { flex: 1 1 0; }
-  .ped-head :global(.btn) { gap: var(--sp-2); }
 
   .ped-tabs { flex: none; display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); margin-top: var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .ped-tabs :global(.btn.ped-tab) {
@@ -940,26 +702,21 @@
   .ped-tabs :global(.btn.ped-tab--on::after) {
     content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--color-accent);
   }
-  .ped-mark {
-    flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%;
-    border: 1px solid var(--color-border2); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; color: var(--color-subtext);
-  }
-  .ped-mark--done { border-color: var(--color-accent-fill); background: var(--color-accent-fill); color: var(--color-on-accent); }
   .ped-lbl { white-space: nowrap; }
-  .ped-opt { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   /* Modifié, non enregistré : point d'accent (onglets, en-tête). */
   .ped-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
   .ped-dirty { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ped-help { flex: none; margin: var(--sp-3) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ped-intent { display: flex; flex-direction: column; }
+  h3 { margin: 0; padding: var(--sp-6) 0 var(--sp-4); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .ped-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-5); min-height: calc(var(--ctl-h-md) + var(--sp-5)); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  .ped-hint { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ped-back { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding-top: var(--sp-5); }
+  .ped-back h3 { padding: 0; }
 
-  .ped-panels { flex: 1 1 0; min-width: 0; min-height: calc(var(--ctl-h-lg) * 8); display: flex; flex-direction: column; padding-top: var(--sp-6); }
+  .ped-panels { flex: 1 1 0; min-width: 0; min-height: calc(var(--ctl-h-lg) * 8); display: flex; flex-direction: column; }
   /* Un onglet tient à l'écran ; si la fenêtre est trop basse, lui seul défile (jamais la page). */
-  .ped-panel { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-6)); }
+  .ped-panel { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  .ped-panel--detail { gap: var(--sp-5); }
   .ped-panel[hidden] { display: none; }
   .ped-panel:focus-visible { outline: none; }
-  .ped-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-7); align-items: start; }
-  .ped-col { min-width: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-6)); }
-  @container preset-editor (max-width: 900px) {
-    .ped-cols { grid-template-columns: minmax(0, 1fr); }
-  }
 </style>

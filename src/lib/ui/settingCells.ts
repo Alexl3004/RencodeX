@@ -29,9 +29,8 @@ export const queueView = pick<"list" | "grid">([
 ]);
 
 export const libraryTab = pick<LibraryTabId>([
-  [/^(rangement automatique|racine commune)/i, "overview"],
-  [/^créer un type/i, "types"],
-  [/^(si la saison|si le fichier|source du titre|valider les|réutiliser un|trier seulement)/i, "cases"],
+  [/^(racine commune|types de contenu|créer un type)/i, "types"],
+  [/^(si la saison|si le fichier|nom du dossier|valider les|réutiliser un|seulement si)/i, "cases"],
 ]);
 
 export const notificationsPage = pick<NotificationsPageId>([

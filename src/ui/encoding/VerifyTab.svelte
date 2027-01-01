@@ -13,12 +13,13 @@
   import ServicePage from "#components/setting/service/ServicePage.svelte";
   import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import ServiceRow from "#components/setting/service/ServiceRow.svelte";
+  import ServiceSteps from "#components/setting/service/ServiceSteps.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { verifyLevels } from "#lib/stores/app/verifyLevels.svelte";
   import { parseTolerance } from "#lib/stores/encoding/verify";
   import {
-    VERIFY_COLUMNS, matchVerifyLevel, rowLevel, verifyCards, verifyCountsLabel, verifyHeadlineOf, verifyLevelOf, verifyTrashCaution,
-    type VerifyRow,
+    VERIFY_COLUMNS, matchVerifyLevel, rowLevel, verifyCards, verifyCountsLabel, verifyHeadlineOf, verifyLevelOf, verifyOutcomesOf, verifyTrashCaution,
+    type VerifyHeadlineInput, type VerifyRow,
   } from "#lib/stores/encoding/verifyLevels";
   import type { SizeGuardMode, SourceAction, VerifyCheckOverride } from "#lib/stores/types";
   import { SIZE_GUARD_OPTIONS } from "#lib/stores/encoding/sizeGuard";
@@ -45,10 +46,12 @@
     const id = p?.id === "encoding-verify" ? verifyTab(p.anchor) : null;
     if (id) untrack(() => { tab = id; });
   });
-  const headline = $derived(verifyHeadlineOf({
+  const situation = $derived<VerifyHeadlineInput>({
     level, quality: encoder.qualityMetric, audioCheck: encoder.audioCheckEnabled, sizeGuard: encoder.sizeGuardMode,
     sourceAction: encoder.sourceAction, moveDir: encoder.sourceMoveDir.trim() || DEFAULT_SOURCE_MOVE_DIR,
-  }));
+  });
+  const headline = $derived(verifyHeadlineOf(situation));
+  const then = $derived(verifyOutcomesOf(situation));
 
   let tolSecs = $derived(encoder.verifyDurationTolSecs);
   let tolPct = $derived(encoder.verifyDurationTolPct);
@@ -122,83 +125,87 @@
 
 <ServicePage label="Vérification des encodages" tabs={VERIFY_TABS} {tab} ontab={(id) => (tab = id)} idPrefix="verify">
   {#snippet header()}
-    <ServiceHeader title={headline.after.replace(/\.$/, "")} detail={headline.problem} color="var(--color-{enabled ? 'success' : 'subtext2'})">
+    <ServiceHeader title={headline.title} detail={headline.detail} color="var(--color-{enabled ? 'success' : 'subtext2'})">
       {#snippet mark()}<ShieldCheck class="ico" />{/snippet}
     </ServiceHeader>
   {/snippet}
 
   {#if tab === "checks"}
-    <ServiceGrid cols="third">
-      <ServicePanel title="Après chaque encodage" note="Le nouveau fichier est relu et comparé à l'original. Sans effet sur l'encodage.">
-        <ServiceChoices label="Que vérifier après chaque encodage ?" value={level} onchange={(id) => verifyLevels.pick(id)}
-          options={cards.map((c) => ({ id: c.id, label: c.label, desc: `${c.description} ${c.detail}.` }))} />
-        <ServiceRow wrap label="Écart de durée accepté" detail="Le plus large des deux. 0 : ignoré." disabled={!enabled}>
-          <label class="unit">
-            <Field size="md" class="w-16" type="number" min="0" step="0.5" inputmode="decimal" disabled={!enabled}
-              aria-label="Écart de durée accepté, en secondes" value={tolSecs}
-              onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolSecs(v), tolSecs)} />
-            <span>s</span>
-          </label>
-          <label class="unit">
-            <Field size="md" class="w-16" type="number" min="0" step="0.1" inputmode="decimal" disabled={!enabled}
-              aria-label="Écart de durée accepté, en pourcentage de l'original" value={tolPct}
-              onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolPct(v), tolPct)} />
-            <span>%</span>
-          </label>
-        </ServiceRow>
+    <ServiceGrid cols="stack">
+      <ServicePanel title="Ce qui se passera">
+        <ServiceSteps label="Ce qui se passera" steps={[
+          { label: "Tout va bien", value: then.good }, { label: "Un problème est trouvé", value: then.problem }, { label: "Plus lourd que l'original", value: then.heavier },
+        ]} />
       </ServicePanel>
+      <ServiceGrid>
+        <ServicePanel title="Après chaque encodage" note="Le nouveau fichier est relu et comparé à l'original">
+          <ServiceChoices label="Que vérifier après chaque encodage ?" value={level} onchange={(id) => verifyLevels.pick(id)}
+            options={cards.map((c) => ({ id: c.id, label: c.label, desc: `${c.description} ${c.detail}.` }))} />
+          <ServiceRow wrap label="Écart de durée accepté" detail="Le plus large des deux. 0 : ignoré." disabled={!enabled}>
+            <label class="unit">
+              <Field size="md" class="w-16" type="number" min="0" step="0.5" inputmode="decimal" disabled={!enabled}
+                aria-label="Écart de durée accepté, en secondes" value={tolSecs}
+                onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolSecs(v), tolSecs)} />
+              <span>s</span>
+            </label>
+            <label class="unit">
+              <Field size="md" class="w-16" type="number" min="0" step="0.1" inputmode="decimal" disabled={!enabled}
+                aria-label="Écart de durée accepté, en pourcentage de l'original" value={tolPct}
+                onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolPct(v), tolPct)} />
+              <span>%</span>
+            </label>
+          </ServiceRow>
+        </ServicePanel>
 
-      <ServicePanel title="Et ensuite ?" note="Ce que deviennent l'original et le nouveau fichier">
-        <ServiceRow wrap stacked label="Fichier d'origine{enabled ? ', si tout va bien' : ''}" detail={sourceDesc}>
-          <Select size="md" disabled={!enabled} options={fromSegments(SOURCE_ACTION_OPTIONS)}
-            value={enabled ? sourceAction : ("keep" as SourceAction)} onchange={(id) => encoder.setSourceAction(id)} aria-label="Fichier d'origine, si tout va bien" />
-        </ServiceRow>
-        {#if enabled && sourceAction === "move"}
-          <div class="vb-extra">
-            <div class="path">
-              <Field size="md" mono class="flex-1 min-w-0" value={sourceMoveDir} placeholder={DEFAULT_SOURCE_MOVE_DIR}
-                aria-label="Dossier où déplacer les fichiers d'origine" spellcheck="false"
-                oninput={(e) => encoder.setSourceMoveDir((e.target as HTMLInputElement).value)} />
-              <Button variant="secondary" size="md" onclick={browseMoveDir}><FolderOpen class="ico" aria-hidden="true" />Parcourir</Button>
+        <ServicePanel title="Suites et contrôles plus longs" note="Les deux derniers contrôles rallongent chaque fichier">
+          <ServiceRow wrap label="Fichier d'origine{enabled ? ', si tout va bien' : ''}" detail={sourceDesc}>
+            <Select size="md" class="w-48" disabled={!enabled} options={fromSegments(SOURCE_ACTION_OPTIONS)}
+              value={enabled ? sourceAction : ("keep" as SourceAction)} onchange={(id) => encoder.setSourceAction(id)} aria-label="Fichier d'origine, si tout va bien" />
+          </ServiceRow>
+          {#if enabled && sourceAction === "move"}
+            <div class="vb-extra">
+              <div class="path">
+                <Field size="md" mono class="flex-1 min-w-0" value={sourceMoveDir} placeholder={DEFAULT_SOURCE_MOVE_DIR}
+                  aria-label="Dossier où déplacer les fichiers d'origine" spellcheck="false"
+                  oninput={(e) => encoder.setSourceMoveDir((e.target as HTMLInputElement).value)} />
+                <Button variant="secondary" size="md" onclick={browseMoveDir}><FolderOpen class="ico" aria-hidden="true" />Parcourir</Button>
+              </div>
+              <Note>
+                Un nom simple (ex. <code>{DEFAULT_SOURCE_MOVE_DIR}</code>) crée ce dossier à côté de chaque original ; un chemin
+                complet les réunit tous au même endroit. Un fichier du même nom n'est jamais écrasé : un numéro est ajouté.
+                Les sous-titres externes restent en place.
+              </Note>
             </div>
-            <Note>
-              Un nom simple (ex. <code>{DEFAULT_SOURCE_MOVE_DIR}</code>) crée ce dossier à côté de chaque original ; un chemin
-              complet les réunit tous au même endroit. Un fichier du même nom n'est jamais écrasé : un numéro est ajouté.
-              Les sous-titres externes restent en place.
-            </Note>
-          </div>
-        {:else if enabled && sourceAction === "trash"}
-          <div class="vb-extra">
-            {#if caution}<Note tone="warn">{caution}</Note>{/if}
-            <Note tone="warn">Un fichier trop gros pour la corbeille, ou sur un disque réseau ou amovible, peut être supprimé définitivement.</Note>
-          </div>
-        {/if}
-        <ServiceRow wrap stacked label="Si le nouveau fichier est plus lourd" detail={sizeGuardDesc}>
-          <Select size="md" options={sizeOptions} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id as SizeGuardMode)} aria-label="Si le nouveau fichier est plus lourd" />
-        </ServiceRow>
-      </ServicePanel>
-
-      <ServicePanel title="Contrôles plus longs" note="Facultatifs, ils rallongent chaque fichier">
-        <ServiceRow wrap stacked label="Score de qualité" detail={qualityDesc} help={QUALITY_COST_WARNING}>
-          <Select size="md" options={fromSegments(QUALITY_OPTIONS)} value={quality} onchange={(id) => encoder.setQualityMetric(id)} aria-label="Score de qualité" />
-        </ServiceRow>
-        {#if quality !== "none"}
-          <ServiceRow label="Score minimal" detail={`Vide = ${String(thresholdDefault).replace(".", ",")}.`}>
-            <Field size="md" class="w-16" type="number" min="0" step={quality === "ssim" ? 0.01 : 0.5} inputmode="decimal"
-              aria-label="Score minimal accepté"
-              disabled={thresholdMode === "off"}
-              placeholder={String(thresholdDefault)}
-              value={threshold === 0 ? "" : threshold}
-              onchange={commitThreshold} />
+          {:else if enabled && sourceAction === "trash"}
+            <div class="vb-extra">
+              {#if caution}<Note tone="warn">{caution}</Note>{/if}
+              <Note tone="warn">Un fichier trop gros pour la corbeille, ou sur un disque réseau ou amovible, peut être supprimé définitivement.</Note>
+            </div>
+          {/if}
+          <ServiceRow wrap label="Si le nouveau fichier est plus lourd" detail={sizeGuardDesc}>
+            <Select size="md" class="w-48" options={sizeOptions} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id as SizeGuardMode)} aria-label="Si le nouveau fichier est plus lourd" />
           </ServiceRow>
-          <ServiceRow wrap stacked label="En dessous" detail={!enabled && thresholdMode !== "off" ? "Sans vérification, un simple avertissement est affiché." : thresholdDesc}>
-            <Select size="md" options={fromSegments(QUALITY_THRESHOLD_OPTIONS)} value={thresholdMode} onchange={(id) => encoder.setQualityThresholdMode(id)} aria-label="Si le score est en dessous du minimum" />
+          <ServiceRow wrap label="Score de qualité" detail={qualityDesc} help={QUALITY_COST_WARNING}>
+            <Select size="md" class="w-48" options={fromSegments(QUALITY_OPTIONS)} value={quality} onchange={(id) => encoder.setQualityMetric(id)} aria-label="Score de qualité" />
           </ServiceRow>
-        {/if}
-        <ServiceRow wrap label="Volume du son" detail="Repère une piste muette ou saturée. Quelques secondes à quelques dizaines par fichier.">
-          <Switch checked={encoder.audioCheckEnabled} label="Contrôler le volume du son de chaque piste" onchange={(v) => encoder.setAudioCheckEnabled(v)} />
-        </ServiceRow>
-      </ServicePanel>
+          {#if quality !== "none"}
+            <ServiceRow label="Score minimal" detail={`Vide = ${String(thresholdDefault).replace(".", ",")}.`}>
+              <Field size="md" class="w-16" type="number" min="0" step={quality === "ssim" ? 0.01 : 0.5} inputmode="decimal"
+                aria-label="Score minimal accepté"
+                disabled={thresholdMode === "off"}
+                placeholder={String(thresholdDefault)}
+                value={threshold === 0 ? "" : threshold}
+                onchange={commitThreshold} />
+            </ServiceRow>
+            <ServiceRow wrap label="En dessous" detail={!enabled && thresholdMode !== "off" ? "Sans vérification, un simple avertissement est affiché." : thresholdDesc}>
+              <Select size="md" class="w-48" options={fromSegments(QUALITY_THRESHOLD_OPTIONS)} value={thresholdMode} onchange={(id) => encoder.setQualityThresholdMode(id)} aria-label="Si le score est en dessous du minimum" />
+            </ServiceRow>
+          {/if}
+          <ServiceRow wrap label="Volume du son" detail="Repère une piste muette ou saturée. Quelques secondes à quelques dizaines par fichier.">
+            <Switch checked={encoder.audioCheckEnabled} label="Contrôler le volume du son de chaque piste" onchange={(v) => encoder.setAudioCheckEnabled(v)} />
+          </ServiceRow>
+        </ServicePanel>
+      </ServiceGrid>
     </ServiceGrid>
   {:else if !enabled}
     <ServicePanel label="Tous les critères">

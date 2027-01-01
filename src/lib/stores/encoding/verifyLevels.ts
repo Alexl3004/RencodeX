@@ -135,26 +135,31 @@ export interface VerifyHeadlineInput {
 
 const LEVEL_WORD: Record<Exclude<VerifyLevelId, "none">, string> = { essential: "essentielle", complete: "complète", custom: "personnalisée" };
 
-/** Les deux phrases du haut de page : ce qui se passe après chaque encodage, et en cas de problème. */
-export function verifyHeadlineOf(i: VerifyHeadlineInput): { after: string; problem: string } {
-  const quality = i.quality !== "none";
-  const size = i.sizeGuard === "discard" ? " Un résultat plus lourd que l'original est supprimé."
-    : i.sizeGuard === "keep" ? " Un résultat plus lourd que l'original est remplacé par la vidéo d'origine."
-    : i.sizeGuard === "warn" ? " Un résultat plus lourd que l'original est signalé." : "";
+/** Le haut de page : ce qui est vérifié, et le sort de l'original. */
+export function verifyHeadlineOf(i: VerifyHeadlineInput): { title: string; detail: string } {
+  const extras = [i.quality !== "none" && "score de qualité", i.audioCheck && "volume du son"].filter(Boolean).join(" et ");
   if (i.level === "none") {
-    const what = quality && i.audioCheck ? "Seuls la qualité et le volume du son sont contrôlés."
-      : quality ? "Seule la qualité est notée."
-      : i.audioCheck ? "Seul le volume du son est contrôlé." : "Rien n'est vérifié.";
-    return {
-      after: `${what} L'original est conservé.`,
-      problem: `Un encodage en échec ou coupé avant la fin est quand même signalé.${size}`,
-    };
+    return { title: extras ? `Seulement : ${extras}` : "Les encodages ne sont pas vérifiés", detail: "L'original est toujours conservé" };
   }
-  const extras = [quality && "score de qualité", i.audioCheck && "volume du son"].filter(Boolean);
-  const what = `Vérification ${LEVEL_WORD[i.level]}${extras.length === 2 ? `, ${extras.join(" et ")}` : extras.length ? ` et ${extras[0]}` : ""}.`;
-  const source = i.sourceAction === "trash" ? "Si tout va bien, l'original va à la corbeille."
-    : i.sourceAction === "move" ? `Si tout va bien, l'original est déplacé dans « ${i.moveDir} ».` : "L'original est conservé.";
-  return { after: `${what} ${source}`, problem: `Le fichier est signalé dans la file et dans la synthèse. L'original est toujours conservé.${size}` };
+  return {
+    title: `Vérification ${LEVEL_WORD[i.level]} après chaque encodage${extras ? `, avec ${extras}` : ""}`,
+    detail: i.sourceAction === "trash" ? "L'original part à la Corbeille si tout va bien"
+      : i.sourceAction === "move" ? `L'original est déplacé dans « ${i.moveDir} » si tout va bien` : "L'original est toujours conservé",
+  };
+}
+
+/** « Ce qui se passera » dans les trois cas possibles. */
+export function verifyOutcomesOf(i: VerifyHeadlineInput): { good: string; problem: string; heavier: string } {
+  const none = i.level === "none";
+  return {
+    good: none ? "Non vérifié, l'original est conservé"
+      : i.sourceAction === "trash" ? "L'original part à la Corbeille"
+      : i.sourceAction === "move" ? `L'original est déplacé dans « ${i.moveDir} »` : "Les deux fichiers sont gardés",
+    problem: none ? "Seul un encodage en échec ou interrompu est signalé" : "Signalé dans la file et la synthèse, l'original est conservé",
+    heavier: i.sizeGuard === "discard" ? "Supprimé, l'original est intact"
+      : i.sizeGuard === "keep" ? "Remplacé par une copie de la vidéo d'origine"
+      : i.sizeGuard === "warn" ? "Gardé et signalé" : "Gardé, sans rien signaler",
+  };
 }
 
 /** Mise en garde quand l'original part à la corbeille alors que des critères sont ignorés ; `null` sinon. */

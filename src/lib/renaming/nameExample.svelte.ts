@@ -4,7 +4,7 @@
 
 import { encoder } from "#lib/stores/encoder.svelte";
 import { fileMediaKind } from "#lib/fileTable/sortFilter";
-import { selectedFile } from "#lib/renamingPreview";
+import { exampleFile } from "#lib/exampleFile.svelte";
 import { winningRule } from "#lib/stores/files/langTags";
 import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
 import {
@@ -75,7 +75,7 @@ const mockOptions = (): NamingOptions => ({
 });
 
 class NameExample {
-  file = $derived(selectedFile());
+  file = $derived(exampleFile.file);
   fileKind = $derived<MediaKind | null>(this.file ? kindOfFile(this.file) : null);
   /** Type dont on montre les blocs ; suit le fichier sélectionné, puis le choix de l'utilisateur. */
   kind = $state<MediaKind>("series");

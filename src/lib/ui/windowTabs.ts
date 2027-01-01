@@ -30,7 +30,6 @@ export type DetectionTabId = (typeof DETECTION_TABS)[number]["id"];
 
 /** Onglets d'Encodage › Rangement. */
 export const LIBRARY_TABS = [
-  { id: "overview", label: "Vue d'ensemble" },
   { id: "types", label: "Types de contenu" },
   { id: "cases", label: "Cas particuliers" },
 ] as const satisfies readonly TabDef[];

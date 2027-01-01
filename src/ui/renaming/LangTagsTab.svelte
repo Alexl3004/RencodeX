@@ -240,7 +240,7 @@
   }
 </script>
 
-<ServicePage label="Langues" idPrefix="langtags" tabs={LANGTAGS_TABS} {tab} ontab={(id) => (tab = id)}>
+<ServicePage label="Langues" example idPrefix="langtags" tabs={LANGTAGS_TABS} {tab} ontab={(id) => (tab = id)}>
   {#snippet header()}
     <ServiceHeader title={head.title} detail={head.detail} color={head.ok ? "var(--color-success)" : "var(--color-warning)"}
       alert={confirmReset ? { title: "Rétablir les règles et les alias d'origine ?", text: "Vos règles et vos alias personnalisés seront perdus.", tone: "warning" } : null}>

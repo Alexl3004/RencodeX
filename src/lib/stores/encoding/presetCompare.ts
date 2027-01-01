@@ -5,7 +5,9 @@
 
 import { langCodesText } from "./allLangs";
 import type { AudioCodecRules, EncodePreset, ContainerFormat, VideoCodec } from "../types";
-import { metadataSummary } from "./outputMetadata";
+import {
+  ATTACHMENTS_OPTIONS, CHAPTERS_OPTIONS, ENCODER_OPTIONS, METADATA_OPTIONS, TITLE_OPTIONS, TRACK_TITLE_OPTIONS, metadataSummary,
+} from "./outputMetadata";
 import { crfBandLabel, crfScale } from "./crfScale";
 
 export interface CompareRow {
@@ -123,5 +125,47 @@ export function comparePresets(a: EncodePreset, b: EncodePreset, fallback?: Cont
     row("metadata",  "Métadonnées",   metadataSummary(a.titleMode, a.encoderTag, a.trackTitleMode, a.chaptersMode, a.metadataMode, a.attachmentsMode), metadataSummary(b.titleMode, b.encoderTag, b.trackTitleMode, b.chaptersMode, b.metadataMode, b.attachmentsMode)),
     row("langs",     "Langues",       langsSummary(a), langsSummary(b)),
     row("naming",    "Nommage",       namingSummary(a), namingSummary(b)),
+  ];
+}
+
+export interface RecapColumn { title: string; rows: { label: string; value: string }[] }
+
+/** Onglet « Récap » : tout le préréglage en deux colonnes, en mots. `fallback` : conteneur général de l'utilisateur. */
+export function recapColumns(p: EncodePreset, fallback?: ContainerFormat): RecapColumn[] {
+  const copy = p.videoMode === "copy";
+  const COMMON = "Réglage commun";
+  const by = new Map(comparePresets(p, p, fallback).map((r) => [r.id, r.a]));
+  const of = <T extends string>(options: readonly { id: T; label: string }[], v: T | undefined) =>
+    v === undefined ? COMMON : (options.find((o) => o.id === v)?.label ?? v);
+  const kept = [of(CHAPTERS_OPTIONS, p.chaptersMode), of(METADATA_OPTIONS, p.metadataMode), of(ATTACHMENTS_OPTIONS, p.attachmentsMode)];
+  const extras = kept.every((v) => v === COMMON) ? COMMON
+    : p.chaptersMode === "keep" && p.metadataMode === "keep" && p.attachmentsMode === "keep" ? "Conservés" : kept.join(", ");
+  const langs = by.get("langs") ?? "";
+  const naming = by.get("naming") ?? "";
+  return [
+    {
+      title: "Vidéo",
+      rows: [
+        { label: "Mode", value: copy ? "Copie, sans réencoder" : "Réencoder" },
+        { label: "Codec", value: copy ? "Celui du fichier" : by.get("codec")! },
+        { label: "Dolby Vision", value: copy ? "Gardé" : by.get("dv")! },
+        { label: "Qualité", value: copy ? "Inchangée" : `CQ ${by.get("crf")}` },
+        { label: "Vitesse", value: copy ? "Sans objet" : by.get("speed")! },
+        { label: "AQ", value: copy ? "Sans objet" : by.get("aq")!.replace(/^./, (c) => c.toUpperCase()) },
+        { label: "Multipass", value: copy ? "Sans objet" : by.get("multipass")! },
+      ],
+    },
+    {
+      title: "Audio, pistes et fichier",
+      rows: [
+        { label: "Audio", value: by.get("audio")!.replace(/^Audio (.)/, (_, c: string) => c.toUpperCase()) },
+        { label: "Langues gardées", value: langs === "Inchangé" ? COMMON : langs },
+        { label: "Conteneur", value: by.get("container")! },
+        { label: "Titre du fichier", value: of(TITLE_OPTIONS, p.titleMode) },
+        { label: "Encodeur, titres des pistes", value: p.encoderTag === undefined && p.trackTitleMode === undefined ? COMMON : `${of(ENCODER_OPTIONS, p.encoderTag)}, ${of(TRACK_TITLE_OPTIONS, p.trackTitleMode)}` },
+        { label: "Chapitres, tags, pièces jointes", value: extras },
+        { label: "Nom de sortie", value: naming },
+      ],
+    },
   ];
 }

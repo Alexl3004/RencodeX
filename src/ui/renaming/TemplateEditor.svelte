@@ -397,7 +397,7 @@
   <Segmented options={KINDS.map((k) => ({ id: k, label: TEMPLATE_KIND_LABELS[k] }))} value={activeKind} onchange={selectKind} label="Type de média" />
 {/snippet}
 
-<ServicePage label="Nom de sortie" idPrefix="template" tabs={TEMPLATE_TABS} {tab} ontab={(id) => (tab = id)}>
+<ServicePage label="Nom de sortie" example idPrefix="template" tabs={TEMPLATE_TABS} {tab} ontab={(id) => (tab = id)}>
   {#snippet header()}
     <ServiceHeader title={head.title} detail={head.detail} color={!headName || unknownVars.length > 0 ? "var(--color-warning)" : "var(--color-success)"}>
       {#snippet mark()}<Tag class="ico" />{/snippet}

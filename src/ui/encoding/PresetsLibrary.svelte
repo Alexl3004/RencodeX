@@ -1,9 +1,9 @@
 <!--
   PresetsLibrary — Encodage › Bibliothèque des préréglages. En-tête : le préréglage utilisé, créer, importer.
-    Gauche : bibliothèque (filtre ; « Mes préréglages » puis « Intégrés », intacts compris) — icône, nom, résumé, étoile
-             du préréglage par défaut, coche du préréglage actif. Un clic AFFICHE la fiche ; double-clic ou « Utiliser » ACTIVE.
+    Gauche : bibliothèque (filtre ; « Intégrés » puis « Mes préréglages ») — icône, nom, résumé. Un clic AFFICHE la fiche ;
+             double-clic ou « Utiliser » ACTIVE.
     Droite : la fiche EST l'éditeur (PresetsTab) — onglet « Récap » (tout le préréglage sur une page, comparaison), puis les
-             onglets d'édition. « Nouveau préréglage » crée (assistant dans la fiche), « Modifier » ou un onglet modifie.
+             onglets d'édition. « Nouveau préréglage » crée (assistant dans la fiche), ouvrir un onglet modifie.
   Changer de preset pendant une modification ou une création passe par la garde de l'éditeur (Enregistrer / Ignorer /
   Rester). Actions : mêmes méthodes et confirmations que l'ancienne liste — aucune nouvelle logique de preset.
 -->
@@ -16,6 +16,7 @@
   import ServicePage from "#components/setting/service/ServicePage.svelte";
   import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { encodingExample } from "#lib/encoding/encodingExample.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
   import { exportPreset, importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
   import type { EncodePreset } from "#lib/stores/types";
@@ -35,35 +36,52 @@
   /** La fiche (lecture / modification / création) : la bibliothèque lui demande de quitter avant de changer de preset. */
   let sheet = $state<ReturnType<typeof PresetsTab> | null>(null);
 
+  /** Une modification en cours charge son préréglage dans l'encodeur : celui qui était utilisé avant reste affiché « Utilisé ». */
+  let held = $state<string | null | undefined>(undefined);
+  const usedId = $derived(held === undefined ? encoder.activePresetId : held);
+  /** Préréglage comparé dans « Récap ». */
+  let compareId = $state<string | null>(null);
+  let compareMenu = $state<{ x: number; y: number } | null>(null);
+
   const presets = $derived(encoder.allEncodePresets());
-  const lib = $derived(buildLibrary({ presets, activeId: encoder.activePresetId, defaultId: encoder.defaultPresetId, filter }));
+  const lib = $derived(buildLibrary({ presets, activeId: usedId, defaultId: encoder.defaultPresetId, filter }));
   const allRows = $derived([...lib.custom, ...lib.builtin]);
 
   // En-tête : sur toute la bibliothèque, filtre ignoré.
-  const libAll = $derived(buildLibrary({ presets, activeId: encoder.activePresetId, defaultId: encoder.defaultPresetId }));
+  const libAll = $derived(buildLibrary({ presets, activeId: usedId, defaultId: encoder.defaultPresetId }));
   const head = $derived.by(() => {
     const rows = [...libAll.builtin, ...libAll.custom];
     const active = rows.find((r) => r.active) ?? null;
-    const def = rows.find((r) => r.isDefault);
-    const modified = libAll.builtin.filter((r) => r.modified).length;
-    const after = !def ? "Aucun n'est repris après une réinitialisation" : def === active ? "Repris aussi après une réinitialisation" : `${def.preset.label} est repris après une réinitialisation`;
     return {
       active: active?.preset ?? null,
       title: active ? `${active.preset.label} est le préréglage utilisé` : "Aucun préréglage utilisé, réglages personnalisés",
-      detail: `${rows.length} préréglage${rows.length > 1 ? "s" : ""}, ${modified ? `${modified} intégré${modified > 1 ? "s" : ""} modifié${modified > 1 ? "s" : ""}` : "aucun intégré modifié"}. ${after}.`,
+      detail: encodingExample.receivesText(usedId) ?? "Tous les fichiers sans préréglage propre le reçoivent",
     };
   });
 
   // Preset affiché : choix de l'utilisateur s'il existe encore, sinon l'actif, sinon le premier.
   const shownId = $derived(
     viewId && presets.some((p) => p.id === viewId) ? viewId
-      : encoder.activePresetId && presets.some((p) => p.id === encoder.activePresetId) ? encoder.activePresetId
+      : usedId && presets.some((p) => p.id === usedId) ? usedId
       : (presets[0]?.id ?? null),
   );
   const shown = $derived(presets.find((p) => p.id === shownId) ?? null);
   // Ligne du préréglage affiché, calculée à part : il peut être masqué de la liste par le filtre.
-  const shownLib = $derived(shown ? buildLibrary({ presets: [shown], activeId: encoder.activePresetId, defaultId: encoder.defaultPresetId }) : null);
+  const shownLib = $derived(shown ? buildLibrary({ presets: [shown], activeId: usedId, defaultId: encoder.defaultPresetId }) : null);
   const shownRow = $derived(shownLib ? (shownLib.custom[0] ?? shownLib.builtin[0] ?? null) : null);
+
+  const shownOutcome = $derived(shown ? presetOutcome(shown, stats.encodedFiles) : null);
+
+  function openCompare(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    compareMenu = compareMenu ? null : { x: r.right, y: r.bottom + 4 };
+  }
+  async function restoreOne(p: EncodePreset) {
+    const ok = await ask("Vos modifications de ce préréglage sont perdues. Les autres ne changent pas.", {
+      title: `Rétablir « ${p.label} » ?`, kind: "warning", okLabel: "Rétablir", cancelLabel: "Annuler",
+    });
+    if (ok) encoder.restoreBuiltinPreset(p.id);
+  }
 
   /** Affiche un autre preset : une modification ou une création en cours est d'abord quittée (garde). */
   async function show(id: string) {
@@ -141,7 +159,6 @@
 
 {#snippet libRow(r: LibraryRow)}
   {@const Ico = presetTileIcon(r.preset.icon, r.preset.videoMode).component}
-  {@const outcome = presetOutcome(r.preset, stats.encodedFiles)}
   <Button
     variant="ghost"
     class="lib-row {r.preset.id === shownId ? 'lib-row--on' : ''}"
@@ -152,20 +169,19 @@
     ondblclick={() => use(r.preset)}
     oncontextmenu={(e) => void openCtx(e, r)}
   >
-    <!-- Icône, nom, résumé technique, résultat mesuré sur vos fichiers ; « Utilisé » et « Modifié » à droite. -->
+    <!-- Icône, nom, résumé technique ; « Utilisé » et « Modifié » à droite. -->
     <span class="lib-ico" aria-hidden="true"><Ico class="ico" /></span>
     <span class="lib-text">
       <span class="lib-name">{r.preset.label}</span>
       <span class="lib-tech" title={r.detail}>{r.line}</span>
-      <span class={"lib-line"} title={outcome ? outcomeTitle(outcome) : undefined}>{outcome ? outcomeLine(outcome) : NO_OUTCOME}</span>
     </span>
     {#if r.active}<span class="lib-pill lib-pill--on">Utilisé</span>{/if}
     {#if r.isDefault && !r.active}<span class="lib-pill" title="Repris si vous réinitialisez les réglages">Après réinitialisation</span>{/if}
-    {#if r.modified}<span class="lib-mod">Modifié</span>{/if}
+    {#if r.modified && !r.active}<span class="lib-mod">Modifié</span>{/if}
   </Button>
 {/snippet}
 
-<ServicePage label="Bibliothèque des préréglages">
+<ServicePage label="Bibliothèque des préréglages" example>
   {#snippet header()}
     <ServiceHeader title={head.title} detail={head.detail} color="var(--color-{head.active ? 'success' : 'warning'})">
       {#snippet mark()}
@@ -194,33 +210,37 @@
       {#if allRows.length === 0}<p class="lib-empty" role="status">Aucun préréglage ne correspond</p>{/if}
     </div>
     <div class="lib-foot">
-      <span>Préréglages intégrés</span><Button variant="ghost" size="sm" onclick={() => void resetBuiltins()}>Réinitialiser…</Button>
+      <Button variant="ghost" onclick={() => void resetBuiltins()}>Réinitialiser les intégrés…</Button>
     </div>
   </ServicePanel>
 
   <!-- ── Fiche : Récap + onglets d'édition (PresetsTab) ── -->
   <ServicePanel label="Préréglage affiché">
     {#if shown || presets.length > 0}
-      <PresetsTab bind:this={sheet} {shown} onfocus={(id) => { if (id) viewId = id; }}>
+      <PresetsTab bind:this={sheet} bind:compareId {shown} onhold={(id) => (held = id)} onfocus={(id) => { if (id) viewId = id; }}>
         {#snippet viewHead()}
           {#if shown && shownRow}
             <div class="sheet-head">
               <div class="sheet-id">
                 <h2 class="sheet-title" title={shown.label}>{shown.label}</h2>
-                <p class="sheet-sub">
-                  {[shownRow.origin === "builtin" ? "Intégré" : "Personnel", shownRow.active && "Utilisé", shownRow.isDefault && !shownRow.active && "Repris après une réinitialisation", shownRow.modified && "Modifié"].filter(Boolean).join(" · ")}{#if shown.description}{` — ${shown.description}`}{/if}
-                </p>
+                <p class="sheet-sub" title={shownOutcome ? outcomeTitle(shownOutcome) : undefined}>{[shownRow.detail, shownOutcome ? outcomeLine(shownOutcome) : NO_OUTCOME].join(" · ")}</p>
               </div>
               <!-- Groupées : en petite fenêtre, elles passent ensemble sous le nom au lieu de le recouvrir. -->
               <div class="sheet-acts">
-              <Button variant="secondary" size="md" onclick={() => sheet?.edit(shown)}>Modifier</Button>
               <Button variant="secondary" size="md" onclick={() => duplicate(shown)}>Dupliquer</Button>
+              <Button variant="secondary" size="md" aria-haspopup="menu" aria-expanded={!!compareMenu} disabled={presets.length < 2} onclick={openCompare}>Comparer…</Button>
               <Button variant={shownRow.active ? "secondary" : "primary"} size="md" disabled={shownRow.active} title={shownRow.active ? "Ce préréglage s'applique déjà" : "L'appliquer à tous les fichiers sans préréglage propre"} onclick={() => use(shown)}>{shownRow.active ? "Déjà utilisé" : "Utiliser"}</Button>
               <Button variant="ghost" size="md" class="sheet-more" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={!!more} onclick={openMore}>
                 <Ellipsis class="ico" aria-hidden="true" />
               </Button>
               </div>
             </div>
+          {/if}
+        {/snippet}
+        {#snippet recapFoot()}
+          {#if shownRow}
+            <span class="sheet-origin">{shownRow.origin === "custom" ? "Préréglage personnel." : shownRow.modified ? "Modifié par rapport à la version d'origine." : "Identique à la version d'origine."}{shownRow.isDefault ? " Repris après une réinitialisation." : ""}</span>
+            {#if shownRow.modified}<Button variant="ghost" onclick={() => void restoreOne(shownRow.preset)}>Rétablir l'origine…</Button>{/if}
           {/if}
         {/snippet}
       </PresetsTab>
@@ -238,6 +258,14 @@
     <MenuSeparator />
     <MenuItem onclick={() => remove(shownRow)}>{shownRow.origin === "builtin" ? "Masquer" : "Supprimer"}</MenuItem>
     <MenuItem onclick={() => void resetBuiltins()}>Réinitialiser les préréglages intégrés…</MenuItem>
+  </Menu>
+{/if}
+
+{#if compareMenu && shown}
+  <Menu x={compareMenu.x} y={compareMenu.y} anchor="element" alignEnd label="Comparer avec" onclose={() => (compareMenu = null)}>
+    {#each presets.filter((p) => p.id !== shown.id) as p (p.id)}
+      <MenuItem onclick={() => { compareMenu = null; compareId = p.id; sheet?.recap(); }}>{p.label}</MenuItem>
+    {/each}
   </Menu>
 {/if}
 
@@ -285,13 +313,12 @@
   }
   .lib-ico { flex: none; display: grid; place-items: center; width: var(--ctl-h-md); height: var(--ctl-h-md); border-radius: var(--r-ctl); background: var(--color-layer-3); color: var(--color-subtext); }
   .lib-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .lib-name, .lib-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Résumé technique : jusqu'à deux lignes, pour rester lisible quand les pastilles « Actif » / « Par défaut » prennent
      la place à droite (une seule ligne le coupait dès le deuxième élément). */
   .lib-tech { overflow: hidden; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .lib-name { font-size: var(--fs-body-lg); color: var(--color-text); }
   .lib-tech { font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  .lib-line { font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .lib-pill { flex: none; padding: var(--sp-1) var(--sp-3); border-radius: var(--radius-full); background: var(--color-layer-3); font-size: var(--fs-xs); color: var(--color-subtext); }
   .lib-pill--on { background: var(--color-accent-fill); color: var(--color-on-accent); font-weight: 600; }
   .lib-mod { flex: none; font-size: var(--fs-xs); color: var(--color-warning); }
@@ -299,10 +326,11 @@
   .lib-empty { margin: var(--sp-6) 0; text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
 
   /* Fiche : la tête (nom, badges, actions), puis les onglets de PresetsTab ; seul l'onglet affiché défile. */
-  .sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-lg); padding-bottom: var(--sp-5); }
+  .sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-lg); }
   .sheet-id { flex: 1 1 10rem; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
   .sheet-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
   .sheet-sub { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .sheet-origin { font-size: var(--fs-xs); color: var(--color-subtext); }
   .sheet-acts { flex: none; display: flex; align-items: center; gap: var(--sp-3); }
   .sheet-head :global(.btn) { flex: none; gap: var(--sp-2); }
   .sheet-head :global(.btn.sheet-more) { width: var(--ctl-h-md); padding: 0; min-width: 0; }

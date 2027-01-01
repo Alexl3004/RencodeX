@@ -72,7 +72,7 @@ const TRACKED: readonly Tracked[] = [
   { id: "themeMode", label: "Mode d'affichage", windowId: "settings-appearance", anchor: "Mode", fmt: (v) => MODE[String(v)] ?? String(v) },
   { id: "uiScale", label: "Taille de l'interface", windowId: "settings-appearance", anchor: "Taille de l'interface", fmt: (v) => `${v} %` },
   { id: "onOutputExists", label: "Si la sortie existe déjà", windowId: "settings-paths", anchor: "Si la sortie existe déjà", fmt: (v) => EXISTS[String(v)] ?? String(v) },
-  { id: "librarySortEnabled", label: "Rangement automatique", windowId: "settings-library", anchor: "Rangement automatique", fmt: onOff },
+  { id: "librarySortEnabled", label: "Rangement automatique", windowId: "settings-library", anchor: "Types de contenu", fmt: onOff },
   { id: "verifyEnabled", label: "Vérification après l'encodage", windowId: "encoding-verify", fmt: onOff },
   { id: "sourceAction", label: "Source après une vérification réussie", windowId: "encoding-verify", fmt: (v) => SOURCE[String(v)] ?? String(v) },
   { id: "startRecapAuto", label: "Revue avant le lot", windowId: "encoding-batch", anchor: "Revue avant le lot", fmt: onOff },

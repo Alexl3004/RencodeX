@@ -24,6 +24,9 @@ import shortcutsPage from "../../../ui/setting/ShortcutsTab.svelte?raw";
 import presetsPage from "../../../ui/encoding/PresetsLibrary.svelte?raw";
 import presetSheet from "../../../ui/encoding/PresetsTab.svelte?raw";
 import presetRecap from "../../../ui/encoding/PresetRecap.svelte?raw";
+import presetFile from "../../../ui/encoding/PresetContainer.svelte?raw";
+import presetSubs from "../../../ui/encoding/PresetSubtitles.svelte?raw";
+import presetTracks from "../../../ui/encoding/PresetTracks.svelte?raw";
 import trialPage from "../../../ui/renaming/PreviewTab.svelte?raw";
 import { SETTINGS_INDEX, norm } from "../prefs/settingsIndex";
 import { BLOCKS, GLOBAL_OPTIONS } from "#lib/renaming/blockSettingsModel";
@@ -94,12 +97,13 @@ it("Pages de Nommage : chaque réglage cherché existe, dans le bon onglet", () 
   expect(RENAMING_INDEX.filter((e) => e.window === "renaming-exclusions").map((e) => exclusionsTab(e.anchor ?? e.label))).toEqual(["groups", "tags", "providers", "sources"]);
 });
 it("Raccourcis et Préréglages : chaque réglage cherché existe", () => {
-  const entries = [...SETTINGS_INDEX, ...ENCODING_INDEX].filter((e) => e.window === "settings-shortcuts" || e.window === "encoding-presets");
+  const entries = [...SETTINGS_INDEX, ...ENCODING_INDEX].filter((e) => e.window === "settings-shortcuts" || e.window === "encoding-presets" || (e.window === "encoding-preset-editor" && !/^(Langues|Garder les|Choisir la piste|Jeux prêts|Sous-titres par défaut)/.test(e.anchor ?? e.label)));
   expect(entries.length).toBeGreaterThan(4);
   const names = BUILTIN_PRESETS.map((p) => `>${p.label}`).join("");
-  const pages = { "settings-shortcuts": shortcutsPage, "encoding-presets": presetsPage + presetSheet + presetRecap + names };
+  const sheets = presetsPage + presetSheet + presetFile + presetSubs + presetTracks;
+  const pages = { "settings-shortcuts": shortcutsPage, "encoding-preset-editor": sheets, "encoding-presets": presetsPage + presetSheet + presetRecap + names };
   for (const e of entries) {
     const anchor = e.anchor ?? e.label;
-    expect(norm(pages[e.window as keyof typeof pages]), `${e.window} › ${anchor}`).toMatch(new RegExp(`[">]\\s*${norm(anchor)}`));
+    expect(norm(pages[e.window as keyof typeof pages]), `${e.window} › ${anchor}`).toMatch(new RegExp(`[">]\\s*${norm(anchor).replace(/[()]/g, "\\$&")}`));
   }
 });

@@ -806,6 +806,7 @@ function createEncoder() {
                                if (plan.replaces) filesStore.refreshOutputNames();   // des fichiers peuvent utiliser ce préréglage
                                return plan;
                              },
+    restoreBuiltinPreset:    (id: string) => { prefs.restoreBuiltinPreset(id); filesStore.refreshOutputNames(); },
     restoreBuiltinPresets:   () => { prefs.restoreBuiltinPresets(); filesStore.refreshOutputNames(); },
     setDefaultPreset:        (id: string) => prefs.setDefaultPreset(id),
     resetDefaultPreset:      () => prefs.resetDefaultPreset(),

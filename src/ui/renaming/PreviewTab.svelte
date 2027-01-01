@@ -86,7 +86,7 @@
   }
 </script>
 
-<ServicePage label="Banc d'essai">
+<ServicePage label="Banc d'essai" example>
   {#snippet header()}
     <ServiceHeader title={head.title} detail="Rien n'est renommé ni ajouté à la file" color={head.color}>
       {#snippet mark()}<FlaskConical class="ico" />{/snippet}

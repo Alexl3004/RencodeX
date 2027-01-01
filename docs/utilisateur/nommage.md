@@ -6,7 +6,7 @@ Deux modes (Nommage → Template) : **tags ordonnés** (défaut) ou **template l
 
 ## Les quatre pages
 
-Toutes prennent pour exemple le fichier choisi dans la file (sinon une œuvre fictive).
+Toutes prennent pour exemple un fichier de la file (sinon une œuvre fictive), à choisir en haut à droite : liste, précédent, suivant. Le choix est commun aux pages de Nommage et d'Encodage ; il ne change ni les réglages ni la file.
 
 - **Nom de sortie** : le fichier d'origine, le nom obtenu en blocs (ceux que le fichier laisse vides sont à part, « Absents ici »), puis les réglages du bloc choisi et l'origine de sa valeur. Chaque réglage dit s'il vaut pour tous les types ou un seul. « Réinitialiser… » distingue les blocs et les écritures.
 - **Langues** : la règle utilisée par le fichier choisi est signalée ; le test porte sur ses vraies pistes ou sur des pistes simulées.

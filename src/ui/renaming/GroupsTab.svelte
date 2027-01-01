@@ -215,7 +215,7 @@
 <!-- Le fichier choisi au-dessus des panneaux, puis un onglet par type. Les quatre listes restent montées : leur filtre
      survit au changement d'onglet. -->
 {#if loading || loadError}
-  <ServicePage label="Mots exclus" {header}>
+  <ServicePage label="Mots exclus" example {header}>
     <ServicePanel label="Listes de mots exclus">
       {#if loading}
         <div class="skeleton-rows" role="status" aria-label="Chargement de la liste">
@@ -229,7 +229,7 @@
     </ServicePanel>
   </ServicePage>
 {:else}
-  <ServicePage label="Mots exclus" idPrefix="exclusions" tabs={EXCLUSIONS_TABS} {tab} ontab={(id) => (tab = id)} {header}>
+  <ServicePage label="Mots exclus" example idPrefix="exclusions" tabs={EXCLUSIONS_TABS} {tab} ontab={(id) => (tab = id)} {header}>
     {#snippet tools()}
       <span class="ex-apply" role="status">{applying ? "Recalcul des noms…" : applyResult || "Les noms modifiés à la main ne changent pas."}</span>
     {/snippet}

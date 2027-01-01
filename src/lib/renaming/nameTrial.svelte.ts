@@ -7,7 +7,7 @@ import { encoder } from "#lib/stores/encoder.svelte";
 import { appLogFail } from "#lib/stores/app/appLog";
 import { showUndo } from "#lib/stores/app/notice.svelte";
 import { fileMediaKind } from "#lib/fileTable/sortFilter";
-import { selectedFile } from "#lib/renamingPreview";
+import { exampleFile } from "#lib/exampleFile.svelte";
 import { ORIGINAL_TEMPLATE, detectMediaKind, isAnimeFile } from "#lib/stores/naming";
 import type { AppFile, CleanedName, MediaKind, StreamInfo } from "#lib/stores/types";
 import {
@@ -59,7 +59,7 @@ class NameTrial {
   #seq = 0;
   /** Les mots exclus ont changé : tout est à relire, même les noms déjà nettoyés. */
   #stale = false;
-  #file = $derived(selectedFile());
+  #file = $derived(exampleFile.file);
 
   selected = $state(0);
   loading = $state(false);

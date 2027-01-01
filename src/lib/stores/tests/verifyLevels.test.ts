@@ -14,7 +14,7 @@ const enc = vi.hoisted(() => ({
 vi.mock("#lib/stores/encoder.svelte", () => ({ encoder: enc }));
 
 import {
-  ESSENTIAL_OVERRIDES, VERIFY_ROWS, countVerifyRows, matchVerifyLevel, verifyCards, verifyCountsLabel, verifyHeadlineOf,
+  ESSENTIAL_OVERRIDES, VERIFY_ROWS, countVerifyRows, matchVerifyLevel, verifyCards, verifyCountsLabel, verifyHeadlineOf, verifyOutcomesOf,
   verifyLevelOf, verifyTrashCaution, type VerifyHeadlineInput,
 } from "../encoding/verifyLevels";
 import { VERIFY_CHECK_LABEL } from "../encoding/verify";
@@ -56,20 +56,26 @@ describe("niveaux de vérification", () => {
 
 describe("bandeau", () => {
   const base: VerifyHeadlineInput = { level: "none", quality: "none", audioCheck: false, sizeGuard: "off", sourceAction: "keep", moveDir: "_originals" };
-  const after = (p: Partial<VerifyHeadlineInput>) => verifyHeadlineOf({ ...base, ...p }).after;
+  const head = (p: Partial<VerifyHeadlineInput>) => verifyHeadlineOf({ ...base, ...p });
+  const then = (p: Partial<VerifyHeadlineInput>) => verifyOutcomesOf({ ...base, ...p });
 
   it("sans vérification, l'original est conservé quel que soit le choix enregistré", () => {
-    expect(after({ sourceAction: "trash" })).toBe("Rien n'est vérifié. L'original est conservé.");
-    expect(after({ quality: "ssim" })).toBe("Seule la qualité est notée. L'original est conservé.");
+    expect(head({ sourceAction: "trash" })).toEqual({ title: "Les encodages ne sont pas vérifiés", detail: "L'original est toujours conservé" });
+    expect(head({ quality: "ssim" }).title).toBe("Seulement : score de qualité");
+    expect(then({ sourceAction: "trash" }).good).toContain("conservé");
   });
   it("dit le niveau, les contrôles en plus et le sort de l'original", () => {
-    expect(after({ level: "complete" })).toBe("Vérification complète. L'original est conservé.");
-    expect(after({ level: "essential", quality: "vmaf", sourceAction: "trash" })).toBe("Vérification essentielle et score de qualité. Si tout va bien, l'original va à la corbeille.");
-    expect(after({ level: "custom", quality: "vmaf", audioCheck: true, sourceAction: "move" })).toBe("Vérification personnalisée, score de qualité et volume du son. Si tout va bien, l'original est déplacé dans « _originals ».");
+    expect(head({ level: "complete" })).toEqual({ title: "Vérification complète après chaque encodage", detail: "L'original est toujours conservé" });
+    expect(head({ level: "essential", quality: "vmaf", audioCheck: true, sourceAction: "trash" })).toEqual({
+      title: "Vérification essentielle après chaque encodage, avec score de qualité et volume du son", detail: "L'original part à la Corbeille si tout va bien",
+    });
+    expect(head({ level: "custom", sourceAction: "move" }).detail).toContain(base.moveDir);
+    expect(then({ level: "complete", sourceAction: "trash" }).problem).toContain("conservé");
   });
-  it("annonce la suppression d'un résultat plus lourd", () => {
-    expect(verifyHeadlineOf({ ...base, sizeGuard: "discard" }).problem).toContain("est supprimé");
-    expect(verifyHeadlineOf(base).problem).not.toContain("plus lourd");
+  it("annonce le sort d'un résultat plus lourd", () => {
+    expect((["discard", "keep", "warn", "off"] as const).map((sizeGuard) => then({ sizeGuard }).heavier)).toEqual([
+      "Supprimé, l'original est intact", "Remplacé par une copie de la vidéo d'origine", "Gardé et signalé", "Gardé, sans rien signaler",
+    ]);
   });
   it("met en garde avant la corbeille seulement si des critères sont ignorés", () => {
     expect(verifyTrashCaution("essential", ESSENTIAL_OVERRIDES, "trash")).toContain("Complète");
