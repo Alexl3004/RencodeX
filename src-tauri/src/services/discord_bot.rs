@@ -6,7 +6,7 @@ use std::time::Instant;
 use tokio_util::sync::CancellationToken;
 use crate::state::{
     ENCODING, snapshot,
-    pause_ffmpeg_process, resume_ffmpeg_process, skip_ffmpeg_process,
+    resume_ffmpeg_process, skip_ffmpeg_process, PauseAttempt, PauseRequest,
 };
 use crate::commands::encoding::cancel_encoding_and_cleanup;
 use crate::services::discord_panel::{self as panel, DiskInfo, PanelView};
@@ -305,6 +305,32 @@ fn history_count(requested: Option<i64>) -> usize {
         .unwrap_or(reply::HISTORY_DEFAULT)
 }
 
+/// Attente d'une pause avant de répondre : Discord veut une réponse en moins de 3 s.
+const PAUSE_REPLY_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// Met l'encodage en pause. Entre deux fichiers il n'y a rien à suspendre : on attend le suivant et, s'il tarde, on
+/// répond tout de suite et la pause s'applique dès qu'il démarre.
+async fn pause(app: &AppHandle) -> Embed {
+    let request = PauseRequest::ask();
+    match request.wait(Some(PAUSE_REPLY_WAIT)).await {
+        PauseAttempt::Paused => {
+            let _ = app.emit("encode-paused", true);
+            reply::feedback(Tone::Warning, "⏸ Encodage mis en pause", None)
+        }
+        PauseAttempt::Waiting => {
+            let app = app.clone();
+            tokio::spawn(async move {
+                if request.wait(None).await == PauseAttempt::Paused {
+                    let _ = app.emit("encode-paused", true);
+                }
+            });
+            reply::feedback(Tone::Warning, "⏸ Pause demandée", Some("Elle s'appliquera dès que le fichier suivant démarre."))
+        }
+        PauseAttempt::Refused => reply::feedback(Tone::Neutral, "ℹ️ Impossible de mettre en pause",
+            Some("Aucun encodage actif, ou déjà en pause.")),
+    }
+}
+
 /// `count` : option « nombre » de `/history` (ignorée par les autres actions).
 async fn run_action(action: Action, app: &AppHandle, count: Option<i64>) -> Reply {
     match action {
@@ -329,15 +355,7 @@ async fn run_action(action: Action, app: &AppHandle, count: Option<i64>) -> Repl
                 no_encoding().into()
             }
         }
-        Action::Pause => {
-            if pause_ffmpeg_process() {
-                let _ = app.emit("encode-paused", true);
-                reply::feedback(Tone::Warning, "⏸ Encodage mis en pause", None).into()
-            } else {
-                reply::feedback(Tone::Neutral, "ℹ️ Impossible de mettre en pause",
-                    Some("Aucun encodage actif, ou déjà en pause.")).into()
-            }
-        }
+        Action::Pause => pause(app).await.into(),
         Action::Resume => {
             if resume_ffmpeg_process() {
                 let _ = app.emit("encode-paused", false);

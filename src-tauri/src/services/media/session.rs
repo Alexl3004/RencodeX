@@ -21,6 +21,7 @@ pub(super) fn begin(jobs: &[EncodeJob]) {
     // PAUSE n'a pas besoin d'être réinitialisé ici : kill_ffmpeg_process
     // et resume_ffmpeg_process le gèrent, mais on le remet par sécurité.
     PAUSE.store(false, Ordering::Relaxed);
+    crate::state::drop_pause_request(); // une pause demandée à la fin du lot précédent ne vise pas celui-ci
     CHILD_PID.store(u32::MAX, Ordering::Relaxed);
     FILE_TOTAL.store(jobs.len(), Ordering::Relaxed);
     FILE_INDEX.store(0, Ordering::Relaxed);

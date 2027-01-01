@@ -49,7 +49,7 @@ Hors du salon de commandes, le bot répond en privé qu'il faut l'utiliser dans 
 | `/status`            | Même rendu que le panneau (barre, vitesse, restant, heure de fin estimée, économie cumulée), plus le temps écoulé |
 | `/queue`             | File avec états (✅ fait, ⏳ en cours, ⏸ en attente), fin estimée, économie cumulée ; 25 lignes max autour du fichier courant |
 | `/panel`             | Publie le panneau de contrôle en direct (voir ci-dessous)          |
-| `/pause` / `/resume` | Suspendre / reprendre FFmpeg                                        |
+| `/pause` / `/resume` | Suspendre / reprendre FFmpeg ; entre deux fichiers, la pause s'applique dès que le suivant démarre |
 | `/skip`              | Ignorer le fichier courant (partiel supprimé)                       |
 | `/cancel`            | Annuler tout et supprimer le partiel — demande une confirmation par bouton (valable 30 s) |
 | `/history [nombre]`  | Derniers encodages terminés (10 par défaut, 25 max) : nom, taille avant → après, gain, durée, date |
