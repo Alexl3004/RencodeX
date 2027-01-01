@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button, Modal } from "#components/base";
   import { ffmpegSetup as s } from "#lib/stores/app/ffmpegSetup.svelte";
-  import { ChevronRight, Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, Check } from "@lucide/svelte";
+  import { Circle, CircleCheck, Download, FolderInput, LoaderCircle, TriangleAlert } from "@lucide/svelte";
 
   const d = $derived(s.detection);
   const running = $derived(["prepare", "download", "verify", "extract"].includes(s.phase));
@@ -20,163 +20,134 @@
     return "";
   });
 
-  const phaseLabel = $derived(
-    s.phase === "prepare"  ? "Préparation…" :
-    s.phase === "download" ? "Téléchargement de FFmpeg…" :
-    s.phase === "verify"   ? "Vérification de l'intégrité (SHA-256)…" :
-    s.phase === "extract"  ? "Installation…" :
-    s.phase === "applying" ? "Enregistrement…" :
-    s.phase === "checking" ? "Recherche de FFmpeg…" : "",
+  /** Étapes de l'installation, dans l'ordre. */
+  const STEPS = [
+    { id: "prepare", label: "Préparation" },
+    { id: "download", label: "Téléchargement" },
+    { id: "verify", label: "Vérification de l'intégrité (SHA-256)" },
+    { id: "extract", label: "Installation" },
+  ] as const;
+  const at = $derived(STEPS.findIndex((x) => x.id === s.phase));
+  const subtitle = $derived(
+    s.phase === "done" ? "Tout est en place" : running ? "Installation en cours"
+    : s.phase === "applying" ? "Enregistrement…" : s.phase === "checking" ? "Recherche de FFmpeg…"
+    : "Nécessaire pour analyser et encoder vos vidéos",
   );
+  const found = $derived(d?.candidates ?? []);
+  const version = (v: string | null) => (v ? `FFmpeg ${v.replace(/^n(?=\d)/, "")}` : "FFmpeg, version inconnue");
 </script>
 
+{#snippet track(percent: number | null)}
+  <div class="bar" role="progressbar" aria-label="Avancement" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent === null ? undefined : Math.round(percent)}>
+    <div class="bar-fill" class:bar-fill--indet={percent === null} style:width={percent === null ? null : `${percent}%`}></div>
+  </div>
+{/snippet}
+
 {#if s.visible}
-  <Modal
-    title="Configuration de FFmpeg"
-    icon={Clapperboard}
-    size="md"
-    busy={working}
-    closeOnBackdrop={false}
-    onclose={() => s.close()}
-  >
+  <Modal title="Configurer FFmpeg" {subtitle} width={640} lead dim flush busy={working} closeOnBackdrop={false} onclose={() => s.close()}>
     <div class="body" aria-live="polite">
       {#if s.phase === "done"}
-        <div class="state state--ok">
-          <CircleCheck class="ico" aria-hidden="true" />
-          <div>
-            <strong>FFmpeg est prêt{s.doneVersion ? ` (v${s.doneVersion})` : ""}.</strong>
-            <span class="path">{s.lastApplied}</span>
-          </div>
-        </div>
-      {:else if running || s.phase === "applying" || s.phase === "checking"}
-        <p class="lead">{phaseLabel}</p>
+        <div class="box"><div class="line">
+          <CircleCheck class="ico ok" aria-hidden="true" />
+          <div><strong>FFmpeg{s.doneVersion ? ` ${s.doneVersion}` : ""} est prêt</strong><small class="cut" title={s.lastApplied}>{s.lastApplied}</small></div>
+        </div></div>
+      {:else if running}
         {#if s.phase === "download"}
-          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
-               aria-valuenow={s.percent === null ? undefined : Math.round(s.percent)}>
-            <div class="bar-fill" class:bar-fill--indet={s.percent === null}
-                 style={s.percent === null ? "" : `width:${s.percent}%`}></div>
-          </div>
-          <div class="meta">
-            <span>{mb(s.downloaded)}{s.total ? ` / ${mb(s.total)}` : ""} Mo</span>
-            {#if s.percent !== null}<span>{Math.round(s.percent)} %</span>{/if}
-          </div>
+          {#if s.percent !== null}<strong class="big">{Math.round(s.percent)} %</strong>{/if}
+          {@render track(s.percent)}
+          <small>{mb(s.downloaded)}{s.total ? ` sur ${mb(s.total)}` : ""} Mo</small>
         {:else}
-          <div class="bar"><div class="bar-fill bar-fill--indet"></div></div>
+          {@render track(null)}
         {/if}
-        {#if s.phase === "prepare" || s.phase === "download"}
-          <div class="actions">
-            <Button variant="secondary" onclick={() => s.cancelDownload()}>Annuler</Button>
-          </div>
-        {/if}
+        <ol>
+          {#each STEPS as x, i (x.id)}
+            <li class:todo={i > at} aria-current={i === at ? "step" : undefined}>
+              {#if i < at}<CircleCheck class="ico-sm ok" aria-hidden="true" />{:else if i === at}<LoaderCircle class="ico-sm animate-spin" aria-hidden="true" />{:else}<Circle class="ico-sm" aria-hidden="true" />{/if}
+              {x.label}
+            </li>
+          {/each}
+        </ol>
+      {:else if working}
+        {@render track(null)}
       {:else}
         {#if s.phase === "error" && s.error}
-          <div class="state state--err">
-            <TriangleAlert class="ico" aria-hidden="true" />
-            <div><strong>L'opération a échoué.</strong><span>{s.error}</span></div>
-          </div>
-        {:else}
-          <p class="lead">{problem}</p>
-          <p class="sub">RenCodeX a besoin de <code>ffmpeg.exe</code> et <code>ffprobe.exe</code>. Choisissez une option :</p>
+          <div class="box"><div class="line">
+            <TriangleAlert class="ico bad" aria-hidden="true" />
+            <div><strong>L'opération a échoué</strong><small>{s.error}</small></div>
+          </div></div>
+        {:else if problem}
+          <p>{problem} RenCodeX a besoin de <code>ffmpeg.exe</code> et <code>ffprobe.exe</code>.</p>
         {/if}
 
-        {#if d && d.candidates.length > 0}
-          <div class="group">
-            <div class="group-title section-title">Trouvé sur ce PC</div>
-            {#each d.candidates as c (c.path)}
-              <div class="cand">
-                <div class="cand-info">
-                  <span class="path" title={c.path}>{c.path}</span>
-                  <span class="ver">
-                    {c.version ? `v${c.version.replace(/^n(?=\d)/, "")}` : "version inconnue"}{c.source === "rencodex" ? " · installé par RenCodeX" : ""}
-                  </span>
+        {#if found.length > 0}
+          <section>
+            <h3>Trouvé sur ce PC</h3>
+            <div class="box">
+              {#each found as x, i (x.path)}
+                <div class="line">
+                  <CircleCheck class="ico ok" aria-hidden="true" />
+                  <div><strong>{version(x.version)}</strong><small class="cut" title={x.path}>{x.source === "rencodex" ? "Installé par RenCodeX · " : ""}{x.path}</small></div>
+                  <Button variant={i === 0 ? "primary" : "secondary"} onclick={() => s.apply(x.path)}>Utiliser</Button>
                 </div>
-                <Button variant="primary" onclick={() => s.apply(c.path)}>
-                  <Check class="ico" /> Utiliser
-                </Button>
-              </div>
-            {/each}
-          </div>
+              {/each}
+            </div>
+          </section>
         {/if}
-
-        <div class="choices">
-          <Button variant="ghost" class="choice" onclick={() => s.download()}>
-            <Download class="ico" aria-hidden="true" />
-            <span>
-              <strong>Télécharger FFmpeg automatiquement</strong>
-              <small>
-                ≈ 200 Mo depuis GitHub (builds BtbN), intégrité vérifiée par SHA-256.
-                Installé dans <code>{d?.installDir ?? "le dossier de données de RenCodeX"}</code>.
-              </small>
-            </span>
-            <ChevronRight class="ico choice-chev" aria-hidden="true" />
-          </Button>
-          <Button variant="ghost" class="choice" onclick={() => s.browse()}>
-            <FolderInput class="ico" aria-hidden="true" />
-            <span>
-              <strong>Localiser ffmpeg.exe…</strong>
-              <small>Si FFmpeg est déjà installé ailleurs sur votre PC.</small>
-            </span>
-            <ChevronRight class="ico choice-chev" aria-hidden="true" />
-          </Button>
-        </div>
-
-        <div class="actions">
-          <Button variant="ghost" onclick={() => s.close()}>Plus tard</Button>
-        </div>
-      {/if}
-
-      {#if s.phase === "done"}
-        <div class="actions">
-          <Button variant="primary" onclick={() => s.close()}>Terminer</Button>
-        </div>
+        <section>
+          {#if found.length > 0}<h3>Autres solutions</h3>{/if}
+          <div class="box">
+            <div class="line">
+              <Download class="ico" aria-hidden="true" />
+              <div><strong>Télécharger automatiquement</strong>
+                <small title={d?.installDir}>Environ 200 Mo depuis GitHub (builds BtbN), intégrité vérifiée par SHA-256. Installé dans le dossier de données de RenCodeX.</small></div>
+              <Button variant={found.length > 0 ? "secondary" : "primary"} onclick={() => s.download()}>Télécharger</Button>
+            </div>
+            <div class="line">
+              <FolderInput class="ico" aria-hidden="true" />
+              <div><strong>Il est ailleurs sur ce PC</strong><small>Indiquez où se trouve ffmpeg.exe.</small></div>
+              <Button onclick={() => s.browse()}>Parcourir…</Button>
+            </div>
+          </div>
+        </section>
       {/if}
     </div>
+    {#snippet footer()}
+      <span></span>
+      {#if s.phase === "done"}<Button variant="primary" onclick={() => s.close()}>Terminer</Button>
+      {:else if working}<Button disabled={s.phase !== "prepare" && s.phase !== "download"} onclick={() => s.cancelDownload()}>Annuler</Button>
+      {:else}<Button variant="ghost" onclick={() => s.close()}>Plus tard</Button>{/if}
+    {/snippet}
   </Modal>
 {/if}
 
 <style>
-  /* --bleed = marge du corps de la fenêtre : les listes s'étendent bord à bord. */
-  .body { --bleed: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-6); }
-  .lead { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .sub  { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
-  code  { font-family: var(--font-mono), monospace; font-size: 0.92em; word-break: break-all; }
+  .body { display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-6) var(--sp-7) var(--sp-7); overflow-y: auto; font-size: var(--fs-sm); color: var(--color-text); }
+  .body > * { flex: none; }
+  p { margin: 0; line-height: 1.5; }
+  code { font-family: var(--font-mono), monospace; font-size: 0.92em; }
+  h3 { margin: 0 0 var(--sp-4); font-size: var(--fs-body); font-weight: 600; }
+  strong { font-weight: 600; }
+  small { font-size: var(--fs-xs); line-height: 1.5; overflow-wrap: anywhere; color: var(--color-subtext); }
+  .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .big { font-size: var(--fs-display); line-height: 1.3; font-variant-numeric: tabular-nums; }
 
-  /* États : icône de couleur sémantique, texte. */
-  .state { display: flex; gap: var(--sp-4); align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; }
-  .state div { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .state strong { color: var(--color-text); }
-  .state--ok  { color: var(--color-success); }
-  /* Maquette L5-21 : l'échec dans une carte marquée d'un liseré rouge. */
-  .state--err { color: var(--color-danger); padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-left: 3px solid var(--color-danger); border-radius: var(--r-card); }
-  .state span { color: var(--color-subtext); word-break: break-word; }
+  .box { background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--r-card); }
+  .line { display: flex; align-items: center; gap: var(--sp-5); min-height: 56px; padding: var(--sp-4) var(--sp-5); }
+  .line + .line { border-top: 1px solid var(--color-border); }
+  .line > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .line > :global(svg) { flex: none; color: var(--color-subtext); }
+  .line > :global(.btn) { flex: none; }
+  .body :global(svg.ok) { color: var(--color-success); }
+  .body :global(svg.bad) { color: var(--color-danger); }
 
-  .group { display: flex; flex-direction: column; gap: var(--sp-3); }
-  .cand { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
-  .cand-info { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .path { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ver  { font-size: var(--fs-xs); color: var(--color-subtext); }
+  ol { margin: 0; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; gap: var(--sp-4); min-height: 28px; }
+  .todo { color: var(--color-subtext); }
 
-  /* Maquette L5-20 : chaque option est une carte (icône dans un carré, titre, explication, chevron). */
-  .choices { display: flex; flex-direction: column; gap: var(--sp-4); }
-  .choices :global(.btn.choice) {
-    display: flex; gap: var(--sp-5); align-items: center; justify-content: flex-start; min-height: 0;
-    padding: var(--sp-5); text-align: left; font-weight: 400;
-    border: 1px solid var(--color-border); border-radius: var(--r-card); background-color: var(--color-layer-1); color: var(--color-text);
-  }
-  .choices :global(.btn.choice > svg:first-child) { flex: none; box-sizing: content-box; padding: var(--sp-3); border-radius: var(--r-ctl); background: var(--color-layer-3); color: var(--color-text); }
-  .choices :global(.btn.choice > .choice-chev) { flex: none; margin-left: auto; color: var(--color-subtext); }
-  .choices :global(.choice span) { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .choices :global(.choice strong) { font-size: var(--fs-body-lg); font-weight: 600; }
-  .choices :global(.choice small) { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; white-space: normal; }
-
-  /* Téléchargement : barre fine ; l'indéterminé glisse (indicateur d'activité, comme un spinner). */
-  /* Piste en voile (la fenêtre est déjà sur la couche de --color-track) : même fond que l'interrupteur éteint. */
+  /* Piste en voile : même fond que l'interrupteur éteint. L'indéterminé glisse (indicateur d'activité, comme un spinner). */
   .bar { height: 4px; border-radius: var(--radius-full); background: var(--pressed-veil); overflow: hidden; }
   .bar-fill { height: 100%; border-radius: inherit; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; box-shadow: var(--sh-fill-edge); }
   .bar-fill--indet { width: 35%; animation: ffs-slide 1.1s ease-in-out infinite; }
   /* translateX (composité) : % relatifs à la barre (35 % de la piste) → 100 / 35 ≈ 286 % pour sortir à droite. */
   @keyframes ffs-slide { from { transform: translateX(-100%); } to { transform: translateX(286%); } }
-  .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
-
-  .actions { display: flex; justify-content: flex-end; gap: var(--sp-4); }
 </style>

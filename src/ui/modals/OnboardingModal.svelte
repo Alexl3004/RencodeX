@@ -2,7 +2,7 @@
   import { Button, ChoiceCards, Modal, Segmented, Select, type ChoiceCard } from "#components/base";
   import { onboarding as o, MODE_OPTIONS } from "#lib/stores/app/onboarding.svelte";
   import {
-    MAIN_PRESET_IDS, ONBOARDING_LANGS, OTHER_SETTINGS, STEP_LABELS, isRecommendedPreset, langsNote, presetTagline,
+    MAIN_PRESET_IDS, ONBOARDING_LANGS, OTHER_SETTINGS, isRecommendedPreset, langsNote, presetTagline,
     type LangMode, type VideoKind,
   } from "#lib/stores/app/onboardingModel";
   import { ffmpegSetup as ff } from "#lib/stores/app/ffmpegSetup.svelte";
@@ -13,13 +13,14 @@
   import { nameExample } from "#lib/renaming/nameExample.svelte";
   import { langName } from "#lib/stores/naming";
   import type { EncodePreset } from "#lib/stores/types";
-  import { ChevronRight, CircleCheck, Download, Folder, Gpu, Info, LoaderCircle, Plus, RotateCcw, ShieldCheck, TriangleAlert, X } from "@lucide/svelte";
+  import { Check, ChevronRight, CircleCheck, Download, Folder, Gpu, Info, LoaderCircle, Plus, RotateCcw, ShieldCheck, TriangleAlert, X } from "@lucide/svelte";
 
   const d = $derived(ff.detection);
   const ready = $derived(!!d?.ready);
   const running = $derived(["prepare", "download", "verify", "extract", "applying", "checking"].includes(ff.phase));
   const cancellable = $derived(ff.phase === "prepare" || ff.phase === "download");
   const id = $derived(o.step);
+  const at = $derived(o.steps.findIndex((s) => s.id === id));
   const gpu = $derived(o.gpu);
 
   // La carte est testée dès que FFmpeg est prêt, et de nouveau si l'on en change.
@@ -119,7 +120,7 @@
     {#if list.length > 0}
       <ul>
         {#each list as code (code)}
-          <li><span>{langName(code)}</span>
+          <li>{langName(code)}
             <Button variant="ghost" size="sm" class="mini" aria-label={`Retirer ${langName(code)}`} title="Retirer" onclick={() => toggle(code)}><X class="ico-sm" aria-hidden="true" /></Button></li>
         {/each}
       </ul>
@@ -129,18 +130,19 @@
 {/snippet}
 
 {#if o.visible}
-  <Modal title="Pour bien commencer" width={640} height={560} flush dim busy={running} closeOnBackdrop={false} initialFocus="h2" onclose={() => o.skip()}>
-    <div class="steps">
-      <ol aria-label="Étapes">
-        {#each o.steps as s, i (s.id)}
-          <li class:on={i <= o.steps.findIndex((x) => x.id === id)}>
-            <Button variant="ghost" size="sm" class="seg" disabled={!s.reached || running} title={s.label}
-                    aria-label={`Étape ${i + 1} : ${s.label}`} aria-current={s.id === id ? "step" : undefined} onclick={() => o.goTo(s.id)}></Button>
-          </li>
-        {/each}
-      </ol>
-      <span>{STEP_LABELS[id]} · {o.steps.findIndex((s) => s.id === id) + 1} sur {o.steps.length}</span>
-    </div>
+  <Modal title="Pour bien commencer" subtitle={`Étape ${at + 1} sur ${o.steps.length}, modifiable à tout moment`} width={1000} height={620} lead flush dim busy={running} closeOnBackdrop={false} initialFocus="h2" onclose={() => o.skip()}>
+    <div class="panes">
+    <ol class="steps" aria-label="Étapes">
+      {#each o.steps as s, i (s.id)}
+        {@const done = s.reached && i < at}
+        <li>
+          <Button variant="bare" class={["step", i === at && "step--on", done && "step--done"].filter(Boolean).join(" ")} disabled={!s.reached || running}
+                  aria-current={i === at ? "step" : undefined} onclick={() => o.goTo(s.id)}>
+            <span class="dot" aria-hidden="true">{#if done}<Check class="ico-sm" />{:else}{i + 1}{/if}</span>{s.label}{#if done}<span class="sr-only"> (fait)</span>{/if}
+          </Button>
+        </li>
+      {/each}
+    </ol>
 
     <div class="body" bind:this={body}>
       {#if id === "pc"}
@@ -287,6 +289,7 @@
         </details>
       {/if}
     </div>
+    </div>
 
     {#snippet footer()}
       {#if id === "done"}
@@ -320,23 +323,27 @@
   small { font-size: var(--fs-xs); color: var(--color-subtext); }
   .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  /* Progression : un segment par étape, cliquable pour revenir à une étape vue, puis son nom. */
-  .steps { flex: none; display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-3) var(--sp-7) 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .steps ol { display: flex; gap: var(--sp-3); }
-  .steps :global(.btn.seg) {
-    width: var(--ctl-h-md); min-height: 0; height: var(--sp-5); padding: var(--sp-2) 0; border: 0; border-radius: var(--radius-full);
-    background-color: var(--color-border2); background-clip: content-box;
-  }
-  .steps :global(.btn.seg:disabled) { opacity: 1; background-color: var(--color-border2); }
-  .steps li.on :global(.btn.seg) { background-color: var(--color-accent-fill); }
+  .panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 14rem minmax(0, 1fr); }
+  /* Étapes : numéro, coche une fois passée ; une étape déjà vue se rouvre d'un clic. */
+  .steps { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-5) var(--sp-4); overflow-y: auto; background: var(--color-layer-2); border-right: 1px solid var(--color-border); }
+  .steps :global(.btn-bare.step) { display: flex; align-items: center; gap: var(--sp-4); width: 100%; min-height: var(--ctl-h-lg); padding: 0 var(--sp-4); text-align: left; font-size: var(--fs-sm); border-radius: var(--r-ctl); color: var(--color-subtext); }
+  .steps :global(.btn-bare.step:disabled) { opacity: 1; }
+  .steps :global(.btn-bare.step:hover:not(:disabled)) { background: var(--hover-veil); }
+  .steps :global(.btn-bare.step:focus-visible) { box-shadow: var(--sh-focus-ring); }
+  .steps :global(.btn-bare.step--done) { color: var(--color-text); }
+  .steps :global(.btn-bare.step--on), .steps :global(.btn-bare.step--on:hover:not(:disabled)) { background: var(--row-selected); font-weight: 600; color: var(--color-text); }
+  .dot { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--color-control-stroke); border-radius: var(--radius-full); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+  :global(.step--done) .dot { border-color: var(--color-success); color: var(--color-success); }
+  :global(.step--on) .dot { border-color: var(--color-accent-fill); background: var(--color-accent-fill); color: var(--color-on-accent); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  .body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5) var(--sp-7) var(--sp-6); overflow-y: auto; }
+  .body { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6); padding: var(--sp-7); overflow-y: auto; }
   .body > :global(*) { flex-shrink: 0; }
   .q h2 { font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.3; color: var(--color-text); outline: none; }
-  .q p { margin-top: var(--sp-2); font-size: var(--fs-body-lg); line-height: 1.5; color: var(--color-subtext); }
+  .q p { margin-top: var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--color-subtext); }
   .part { display: flex; flex-direction: column; gap: var(--sp-4); }
 
-  .box { border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-1); }
+  .box { border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); }
   .line { display: flex; align-items: center; gap: var(--sp-5); min-height: 56px; padding: var(--sp-4) var(--sp-6); }
   .line:not(:first-child), .help { border-top: 1px solid var(--color-border); }
   .line > :global(svg) { flex: none; width: 20px; height: 20px; color: var(--color-subtext); }
@@ -370,11 +377,12 @@
   details .tip { margin-top: var(--sp-6); }
 
   .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); }
-  .langs { padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-6); }
-  .langs h3 { font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
-  .langs li { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+  .langs { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: var(--sp-3); padding: var(--sp-5); }
+  .langs h3 { flex: 0 0 100%; margin-bottom: var(--sp-2); }
+  .langs ul { display: contents; }
+  .langs li { display: flex; align-items: center; gap: var(--sp-2); padding-left: var(--sp-4); border: 1px solid var(--color-border2); border-radius: var(--r-ctl); color: var(--color-text); }
   .langs :global(.btn.mini) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
-  .add { position: relative; margin: var(--sp-2) 0 0 calc(-1 * var(--sp-4)); }
+  .add { position: relative; }
   .add > :global(svg) { position: absolute; left: var(--sp-4); top: 50%; translate: 0 -50%; pointer-events: none; color: var(--color-subtext); }
   .add :global(.select.lang-add) { padding-left: var(--sp-7); }
   .add :global(.select.lang-add:not(:hover, .select--open)) { background-color: transparent; }
@@ -382,13 +390,13 @@
   .foot { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-6); }
   .foot > :global(.btn) { flex: none; }
 
-  .mode { align-self: flex-start; border-radius: var(--radius-md); background: var(--color-layer-1); }
+  .mode { align-self: flex-start; border-radius: var(--radius-md); background: var(--color-layer-2); }
   .swatches { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-4); }
-  .swatches :global(.btn.swatch) { flex-direction: column; align-items: stretch; gap: var(--sp-3); height: auto; min-height: 0; min-width: 0; padding: var(--sp-3); font-size: var(--fs-xs); font-weight: 400; border: 1px solid var(--color-border); background-color: var(--color-layer-1); }
+  .swatches :global(.btn.swatch) { flex-direction: column; align-items: stretch; gap: var(--sp-3); height: auto; min-height: 0; min-width: 0; padding: var(--sp-3); font-size: var(--fs-xs); font-weight: 400; border: 1px solid var(--color-border); background-color: var(--color-layer-2); }
   .swatches :global(.btn.swatch.on) { border-color: var(--color-accent); box-shadow: var(--sh-row-ring); }
   .swatches :global(.btn.swatch:focus-visible) { box-shadow: var(--sh-focus-ring); }
-  .chip { display: flex; align-items: center; justify-content: center; height: 36px; border: 1px solid var(--color-border2); border-radius: var(--r-ctl); }
-  .chip span { width: 16px; height: 16px; border-radius: var(--radius-full); }
+  .chip { display: block; height: 56px; padding: var(--sp-5); border: 1px solid var(--color-border2); border-radius: var(--r-ctl); }
+  .chip span { display: block; width: 60%; height: 6px; border-radius: var(--radius-full); }
 
   .recap > div { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-5); min-height: 40px; padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-6); }
   .recap > div + div { border-top: 1px solid var(--color-border); }
@@ -401,7 +409,7 @@
   .more small { grid-column: 2; }
   kbd {
     text-align: center; padding: 0 var(--sp-3); border: 1px solid var(--color-border);
-    border-radius: var(--r-ctl); background: var(--color-layer-1); color: var(--color-text); font-size: var(--fs-xs); font-weight: 500;
+    border-radius: var(--r-ctl); background: var(--color-layer-2); color: var(--color-text); font-size: var(--fs-xs); font-weight: 500;
   }
 
   .gap { flex: 1; }

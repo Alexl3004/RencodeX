@@ -40,7 +40,7 @@ Sélectionnez un ou plusieurs fichiers, puis cliquez sur **Rechercher…** dans 
 
 **Corriger la recherche**
 
-- **Changer…** cherche une autre œuvre sur TMDB : titre, identifiant ou lien. Ce choix ne sert qu'aux sous-titres, la détection du fichier ne change pas. Il s'applique à tous les fichiers de la même œuvre.
+- **Changer l'œuvre…** cherche une autre œuvre sur TMDB : titre, identifiant ou lien. Ce choix ne sert qu'aux sous-titres, la détection du fichier ne change pas. Il s'applique à tous les fichiers de la même œuvre.
 - **Saison** et **Épisode** se modifient directement. Avec plusieurs fichiers, un bouton propose ensuite la même correction aux autres.
 - Tant que l'œuvre ou la saison manque, la recherche se fait avec le nom du fichier : elle est moins fiable, et aucun résultat n'est choisi d'avance.
 
@@ -62,11 +62,11 @@ Le résultat choisi affiche aussi sa cadence. Si elle diffère de celle de la vi
 
 Si le quota ne suffit pas, les premiers fichiers sont servis et les autres restent à faire. **Arrêter** s'arrête après le téléchargement en cours.
 
-Pour un seul fichier, **Prévisualiser et caler…** ouvre le sous-titre sur la vidéo avant de l'ajouter. **Enregistrer sous…**, sous le résultat choisi, en garde une copie sur le disque. Ces deux actions téléchargent aussi le sous-titre.
+Le détail du sous-titre choisi s'affiche à droite : épisode, cadence, origine et note. **Prévisualiser et caler…** ouvre ce sous-titre sur la vidéo avant de l'ajouter ; pour une saison, la fenêtre se ferme, mais les sous-titres choisis pour les autres épisodes sont retrouvés en la rouvrant avec les mêmes fichiers. **Enregistrer sous…** en garde une copie sur le disque. Ces deux actions téléchargent aussi le sous-titre.
 
 ## 5. Caler
 
-**Prévisualiser et caler…**, depuis la recherche d'un seul fichier, ouvre le sous-titre dans le [Studio](interface.md#studio), par-dessus la vidéo.
+**Prévisualiser et caler…**, depuis la recherche, ouvre le sous-titre dans le [Studio](interface.md#studio), par-dessus la vidéo.
 
 - **Décalage** : la bande à gauche de la frise avance ou recule tout le sous-titre (±10 minutes).
 - **Sur une réplique** : choisissez une réplique, placez la vidéo sur l'image où elle doit apparaître, puis « Caler tout ici ».

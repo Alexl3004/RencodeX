@@ -1,27 +1,21 @@
 <!--
   SubtitleResultList — résultats OpenSubtitles d'un fichier, un seul choisi : version, ce qui prouve la correspondance,
-  téléchargements ; le résultat choisi montre aussi sa cadence et son origine. Choisir ne télécharge rien.
+  téléchargements. Le détail du résultat choisi est à côté (SubtitleDetail). Choisir ne télécharge rien.
 -->
 <script lang="ts">
   import { Button } from "#components/base";
   import { languageLabel } from "#lib/stores/prefs/opensubtitlesModel";
-  import { flagsOf, formatDownloads, formatRating, formatUploadDate, type SearchTarget, type SubtitleSearchResult } from "#lib/subtitles/searchModel";
-  import { drifts, foundWork, fpsText, matchLabel, matchOf, releaseName } from "#lib/subtitles/finderModel";
+  import { flagsOf, formatDownloads, type SearchTarget, type SubtitleSearchResult } from "#lib/subtitles/searchModel";
+  import { foundWork, matchLabel, matchOf, releaseName } from "#lib/subtitles/finderModel";
 
-  let { results, selected, target, fps, saveHint, onpick, onsave }: {
+  let { results, selected, target, onpick }: {
     results: readonly SubtitleSearchResult[];
     selected: SubtitleSearchResult | null;
     target: SearchTarget;
-    /** Cadence de la vidéo. */
-    fps: number;
-    /** Pourquoi « Enregistrer sous » est indisponible ; `null` = disponible. */
-    saveHint: string | null;
     onpick: (r: SubtitleSearchResult) => void;
-    onsave: (r: SubtitleSearchResult) => Promise<void>;
   } = $props();
 
   let listEl = $state<HTMLElement | null>(null);
-  let saving = $state(false);
 
   function onkeydown(e: KeyboardEvent, at: number) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -31,16 +25,9 @@
     onpick(results[to]);
     listEl?.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus();
   }
-
-  async function save(r: SubtitleSearchResult) {
-    saving = true;
-    try { await onsave(r); } finally { saving = false; }
-  }
-
-  const origin = (r: SubtitleSearchResult) => [formatUploadDate(r.upload_date), r.uploader_name && `par ${r.uploader_name}`].filter(Boolean).join(", ");
 </script>
 
-<div role="radiogroup" aria-label="Sous-titres trouvés" bind:this={listEl}>
+<div class="srl" role="radiogroup" aria-label="Sous-titres trouvés" bind:this={listEl}>
   {#each results as r, i (r.file_id)}
     {@const on = r.file_id === selected?.file_id}
     {@const match = matchOf(r, target)}
@@ -52,25 +39,20 @@
         <span class="sr-lang" title={languageLabel(r.language)}>{r.language.toLowerCase()}</span>
         <span class="sr-text">
           <span class="sr-name">{releaseName(r)}</span>
-          <span><span class={["sr-match", `sr-match--${match}`]}>{matchLabel(match, target)}{found ? ` : ${found}` : ""}</span>, {formatDownloads(r.download_count)}{flags.length ? `, ${flags.join(", ")}` : ""}</span>
+          <span><span class={["sr-match", `sr-match--${match}`]}>{matchLabel(match, target)}{found ? ` : ${found}` : ""}</span>{flags.length ? `, ${flags.join(", ")}` : ""}</span>
         </span>
+        <span class="sr-count">{formatDownloads(r.download_count)}</span>
       </Button>
-      {#if on}
-        <dl class="sr-more">
-          <dt>Cadence</dt><dd class:sr-warn={drifts(r.fps, fps)}>{fpsText(r.fps, fps)}</dd>
-          <dt>Envoyé le</dt><dd>{origin(r)}</dd>
-          {#if r.votes > 0}<dt>Note</dt><dd>{formatRating(r.ratings, r.votes)}</dd>{/if}
-        </dl>
-        <Button variant="ghost" size="sm" class="sr-save" busy={saving} disabled={!!saveHint} title={saveHint ?? "Garder une copie du fichier de sous-titres sur le disque"} onclick={() => void save(r)}>Enregistrer sous…</Button>
-      {/if}
     </div>
   {/each}
 </div>
 
 <style>
-  .sr { border-bottom: 1px solid var(--color-border); color: var(--color-subtext); }
+  .srl { overflow: hidden; background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--r-card); }
+  .sr + .sr { border-top: 1px solid var(--color-border); }
+  .sr { color: var(--color-subtext); }
   .sr--on { background: var(--row-selected); color: var(--color-text); }
-  .sr :global(.btn-bare.sr-pick) { display: grid; grid-template-columns: 16px 40px minmax(0, 1fr); align-items: start; gap: var(--sp-4); width: 100%; padding: var(--sp-5) var(--sp-6); text-align: left; color: inherit; }
+  .sr :global(.btn-bare.sr-pick) { display: grid; grid-template-columns: 16px 32px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4); width: 100%; min-height: 52px; padding: var(--sp-4) var(--sp-5); text-align: left; color: inherit; }
   .sr:not(.sr--on) :global(.btn-bare.sr-pick:hover) { background: var(--hover-veil); }
   .sr :global(.btn-bare.sr-pick:focus-visible) { box-shadow: var(--sh-focus-ring); }
   .sr-dot { width: 16px; height: 16px; border: 1px solid var(--color-control-stroke); border-radius: 50%; }
@@ -81,10 +63,6 @@
   .sr--on .sr-name { font-weight: 600; }
   .sr-match { color: var(--color-text); }
   .sr-match--file { color: var(--color-success); }
-  .sr-match--check, .sr-warn { color: var(--color-warning); }
-  /* Aligné sous le nom : pastille, langue et leurs deux écarts. */
-  .sr-more, .sr :global(.btn.sr-save) { margin-left: calc(var(--sp-6) + 56px + 2 * var(--sp-4)); }
-  .sr-more { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--sp-1) var(--sp-4); margin-block: 0; margin-right: var(--sp-6); font-size: var(--fs-xs); line-height: 1.42; user-select: text; }
-  .sr-more dd { margin: 0; }
-  .sr :global(.btn.sr-save) { margin-block: var(--sp-3) var(--sp-4); transform: translateX(calc(var(--sp-4) * -1)); }
+  .sr-match--check { color: var(--color-warning); }
+  .sr-count { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 </style>
