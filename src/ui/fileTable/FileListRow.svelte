@@ -109,6 +109,8 @@
     last?: boolean;
     /** Film seul : la ligne est un panneau à elle seule, à la hauteur d'un en-tête d'œuvre. */
     solo?: boolean;
+    /** Repli / dépli du groupe en cours : hauteur visible de la ligne (px). */
+    clipH?: number | null;
     onrowclick: (e: MouseEvent, file: AppFile) => void;
     onrowdblclick: (e: MouseEvent, file: AppFile) => void;
     onrowcontextmenu: (e: MouseEvent, file: AppFile) => void;
@@ -121,7 +123,7 @@
   };
   let {
     file, isCurrentEncoding, isPending, isFocused, tabStop = false, pos, total, dropEdge, isBeingDragged,
-    reorderable, editing, workGrouped = false, showEpisodeTitle = false, kindInGroup = false, odd = false, first = false, last = false, solo = false,
+    reorderable, editing, workGrouped = false, showEpisodeTitle = false, kindInGroup = false, odd = false, first = false, last = false, solo = false, clipH = null,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag, onshowerror,
     onstartrename, oncommitrename, oncancelrename,
   }: Props = $props();
@@ -360,7 +362,7 @@
 {/snippet}
 
 <!-- Wrapper : porte le container query (un conteneur ne peut pas restyler sa propre hauteur). -->
-<div class={["frow-wrap", solo && "frow-wrap--solo", first && "frow-wrap--first", last && "frow-wrap--last"]} role="none">
+<div class={["frow-wrap", solo && "frow-wrap--solo", first && "frow-wrap--first", last && "frow-wrap--last", clipH !== null && "frow-wrap--clip"]} style:height={clipH === null ? null : `${clipH}px`} role="none">
   <!-- svelte-ignore a11y_click_events_have_key_events -- équivalent clavier : Entrée = raccourci « file-encode » (ShortcutManager), voir l'en-tête ; style-allow -->
   <div
     class="frow group transition-colors
@@ -642,6 +644,9 @@
     --frow-h: calc(var(--grp-h) - var(--sp-4)); --rthumb-h: calc(var(--frow-h) - 2 * var(--sp-3));
     position: sticky; top: calc(-1 * var(--sp-4)); z-index: 2; padding-top: var(--sp-4); background: var(--color-layer-0);
   }
+  /* Repli / dépli du groupe : la ligne passe sous l'en-tête, son bas reste visible. */
+  .frow-wrap--clip { display: flex; flex-direction: column; justify-content: flex-end; overflow: clip; }
+  .frow-wrap--clip .frow { flex: none; }
   .frow-wrap--solo .frow { border-top-width: 1px; border-radius: var(--r-card); }
   .frow-wrap--solo .file-name { font-weight: 600; }
 

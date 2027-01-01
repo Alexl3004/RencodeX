@@ -65,6 +65,13 @@ export function buildOffsets(isGroup: readonly boolean[], rowH: number, groupH: 
   return out;
 }
 
+/** Comme `buildOffsets`, pour des hauteurs quelconques (repli / dépli en cours). */
+export function offsetsOf(heights: readonly number[]): number[] {
+  const out = [0];
+  for (const h of heights) out.push(out[out.length - 1] + h);
+  return out;
+}
+
 /** Index de l'item qui contient la position `y` (borné à [0, n-1]) — recherche dichotomique. */
 export function itemIndexAt(offsets: readonly number[], y: number): number {
   const n = offsets.length - 1;

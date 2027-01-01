@@ -23,15 +23,14 @@ export interface QueueHeadInput {
 export interface QueueHead {
   title: string;
   detail: string;
-  tone: "neutral" | "success" | "warning" | "danger" | "accent";
 }
 
-/** Titre, précision et couleur d'état : ce qui est prêt, ce que le lot fera gagner, ce qui demande un regard. */
+/** Titre et précision : ce qui est prêt, ce que le lot fera gagner, ce qui demande un regard. */
 export function queueHead({ counts: c, analysing, totalMb, estimate, timeLabel }: QueueHeadInput): QueueHead {
   if (c.all === 0) {
     return analysing > 0
-      ? { title: "Analyse des fichiers…", detail: "Ils s'afficheront dès la fin de l'analyse.", tone: "accent" }
-      : { title: "La file est vide", detail: "Ajoutez des vidéos pour commencer.", tone: "neutral" };
+      ? { title: "Analyse des fichiers…", detail: "Ils s'afficheront dès la fin de l'analyse." }
+      : { title: "La file est vide", detail: "Ajoutez des vidéos pour commencer." };
   }
   const title = c.encoding > 0 ? "Encodage en cours"
     : c.ready > 0 ? `${plural(c.ready, "fichier prêt", "fichiers prêts")} à encoder`
@@ -53,9 +52,7 @@ export function queueHead({ counts: c, analysing, totalMb, estimate, timeLabel }
     analysing > 0 ? `${analysing} en analyse` : "",
   ].filter(Boolean).join(", ");
   if (look) parts.push(look);
-
-  const tone = c.error > 0 ? "danger" : c.check > 0 ? "warning" : c.encoding > 0 ? "accent" : c.ready > 0 || c.done > 0 ? "success" : "neutral";
-  return { title, detail: parts.join(" · "), tone };
+  return { title, detail: parts.join(" · ") };
 }
 
 export interface WorkSizes {

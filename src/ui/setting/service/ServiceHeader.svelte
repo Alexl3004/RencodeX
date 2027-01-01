@@ -8,9 +8,9 @@
     /** La précision annonce une réussite (test de connexion). */
     detailOk?: boolean;
     /** Couleur de la pastille d'état : un token. */
-    color: string;
-    /** Icône ou initiale, dans le rond. */
-    mark: Snippet;
+    color?: string;
+    /** Icône ou initiale, dans le rond. Absente (file d'attente) : texte seul. */
+    mark?: Snippet;
     actions?: Snippet;
     alert?: { title: string; text: string; tone: "warning" | "danger" } | null;
     alertActions?: Snippet;
@@ -18,7 +18,7 @@
 </script>
 
 <div class="svh" style:--status-color={color}>
-  <span class="svh-av" aria-hidden="true">{@render mark()}<span class="svh-dot"></span></span>
+  {#if mark}<span class="svh-av" aria-hidden="true">{@render mark()}<span class="svh-dot"></span></span>{/if}
   <div class="svh-text" aria-live="polite">
     <h1>{title}</h1>
     <div class={["svh-detail", detailOk && "svh-detail--ok"]} title={detail}>{detail}</div>

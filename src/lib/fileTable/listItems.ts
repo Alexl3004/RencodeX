@@ -4,7 +4,10 @@
 import type { AppFile } from "#lib/stores/types";
 import type { FileGroup } from "./sortFilter";
 
-export type GroupItem = { type: "group"; key: string; group: FileGroup; collapsed: boolean };
+export type GroupItem = { type: "group"; key: string; group: FileGroup; collapsed: boolean;
+  /** Repli / dépli en cours : des lignes sont encore sous l'en-tête. */
+  folding?: boolean;
+};
 export type FileItem = {
   type: "file"; key: string; file: AppFile; groupKey: string;
   /** Place dans le panneau du groupe (coins arrondis) : première ligne d'un groupe sans en-tête, dernière ligne. */
@@ -12,7 +15,12 @@ export type FileItem = {
   last?: boolean;
   /** Fichier seul dans son panneau (film), à la hauteur d'un en-tête. */
   solo?: boolean;
+  /** Repli / dépli en cours : rang parmi les `n` lignes animées du groupe. */
+  fold?: FoldPlace;
 };
+export type FoldPlace = { i: number; n: number };
+/** Lignes animées d'un groupe qu'on replie ou déplie : les seules montées pendant le mouvement. */
+export type FoldRows = ReadonlyMap<string, { from: number; count: number }>;
 export type ListItem = GroupItem | FileItem;
 
 export const groupItemKey = (groupKey: string) => `g:${groupKey}`;
@@ -38,21 +46,47 @@ export type GroupLook = "panel" | "headless" | "solo";
 
 /**
  * Comme `flattenGroups`, avec la place de chaque fichier dans son panneau. Un groupe « headless » ou « solo » n'a pas
- * d'en-tête, donc rien pour le déplier : son repli est ignoré.
+ * d'en-tête, donc rien pour le déplier : son repli est ignoré. `fold` : groupes en cours de repli / dépli, réduits à
+ * leurs lignes animées, quel que soit leur état final.
  */
-export function panelItems(groups: readonly FileGroup[], collapsed: ReadonlySet<string>, look: (g: FileGroup) => GroupLook): ListItem[] {
+export function panelItems(groups: readonly FileGroup[], collapsed: ReadonlySet<string>, look: (g: FileGroup) => GroupLook, fold?: FoldRows): ListItem[] {
   const out: ListItem[] = [];
   for (const g of groups) {
     const l = look(g);
+    const span = l === "panel" ? fold?.get(g.key) : undefined;
     if (l === "panel") {
       const isCollapsed = collapsed.has(g.key);
-      out.push({ type: "group", key: groupItemKey(g.key), group: g, collapsed: isCollapsed });
-      if (isCollapsed) continue;
+      out.push({ type: "group", key: groupItemKey(g.key), group: g, collapsed: isCollapsed, ...(span && span.count > 0 && { folding: true }) });
+      if (isCollapsed && !span) continue;
     }
-    g.files.forEach((file, i) => out.push({
+    const files = span ? g.files.slice(span.from, span.from + span.count) : g.files;
+    files.forEach((file, i) => out.push({
       type: "file", key: fileItemKey(file.path), file, groupKey: g.key,
-      first: l === "headless" && i === 0, last: l !== "solo" && i === g.files.length - 1, solo: l === "solo",
+      first: l === "headless" && i === 0, last: l !== "solo" && i === files.length - 1, solo: l === "solo",
+      ...(span && { fold: { i, n: files.length } }),
     }));
+  }
+  return out;
+}
+
+/** Hauteur visible d'une ligne animée : le bloc glisse sous l'en-tête, les premières lignes disparaissent d'abord. `open` : 0 à 1. */
+export function foldedHeight({ i, n }: FoldPlace, open: number, rowH: number): number {
+  return Math.min(rowH, Math.max(0, (i + 1 - (1 - open) * n) * rowH));
+}
+
+/** « Tout replier / déplier », liste en haut : lignes visibles de chaque groupe ouvert quand tout est déplié. */
+export function foldAllRows(
+  groups: readonly FileGroup[], look: (g: FileGroup) => GroupLook, collapsed: ReadonlySet<string>, viewH: number, rowH: number, groupH: number,
+): Map<string, { from: number; count: number }> {
+  const out = new Map<string, { from: number; count: number }>();
+  let y = 0;
+  for (const g of groups) {
+    if (y >= viewH) break;
+    const l = look(g);
+    if (l === "panel") y += groupH;
+    if (l === "panel" && collapsed.has(g.key)) continue;
+    if (l === "panel") out.set(g.key, { from: 0, count: Math.min(g.files.length, Math.max(0, Math.ceil((viewH - y) / rowH)) + 1) });
+    y += g.files.length * (l === "solo" ? groupH : rowH);
   }
   return out;
 }

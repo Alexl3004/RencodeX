@@ -40,10 +40,11 @@
   import WorkSheet from "#components/fileTable/WorkSheet.svelte";
   import { QueueFilters, STATUS_FILTER_LABELS, codecLabel, resolutionLabel } from "#lib/fileTable/queueFilters.svelte";
   import { GRID_STYLE_OPTIONS, GROUP_OPTIONS, SORT_OPTIONS, applySortChoice, sortChoiceOf } from "#lib/fileTable/queueBarOptions";
-  import { onMount, onDestroy, tick, untrack } from "svelte";
+  import { flushSync, onMount, onDestroy, tick, untrack } from "svelte";
+  import { cubicOut } from "svelte/easing";
   import { Upload } from "@lucide/svelte";
   import { computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles, computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy, seriesInfo, isWorkGroupKey, isMovieGroupKey, type FileGroup, type GroupBy, type SortKey } from "#lib/fileTable/sortFilter";
-  import { flattenGroups, panelItems, visualFiles as toVisualFiles, collapsedFilePaths, countHiddenSelected, precedingGroupIndexes, itemIndexOfFile, type GroupLook, type ListItem, type GroupItem } from "#lib/fileTable/listItems";
+  import { flattenGroups, panelItems, visualFiles as toVisualFiles, collapsedFilePaths, countHiddenSelected, precedingGroupIndexes, itemIndexOfFile, foldAllRows, foldedHeight, type FoldRows, type GroupLook, type ListItem, type GroupItem } from "#lib/fileTable/listItems";
   import { CUSTOM_LABEL, CUSTOM_PRESET, filePresetCell } from "#lib/stores/encoding/filePreset";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { describeActiveFilters } from "#lib/fileTable/activeFilters";
@@ -58,7 +59,7 @@
   import { startLaunchPathsListener } from "#lib/fileTable/launchPaths";
   import { scrollBehavior, motionMs } from "#lib/motion";
   import { slide } from "svelte/transition";
-  import { computeItemWindow, buildOffsets, itemIndexAt, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
+  import { computeItemWindow, buildOffsets, offsetsOf, itemIndexAt, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
   import { createTableShortcuts } from "#lib/fileTable/tableShortcuts";
 
   // ── Filtre / tri ──────────────────────────────────────────────────────────
@@ -344,17 +345,25 @@
   /** Haut de la liste dans la zone défilante (fiche de l'œuvre au-dessus). */
   let listTop = $state(0);
   let offsets = $derived(buildOffsets(items.map(isTall), rowH, groupH));
-  let win = $derived(computeItemWindow(offsets, Math.max(0, scrollTop - listTop), viewH));
+  /** Lignes animées par un repli / dépli en cours, et leur ouverture (0 à 1) : voir `playFold`. */
+  let foldRows = $state.raw<FoldRows | null>(null);
+  let foldOpen = $state(1);
+  /** Liste affichée : celle de `items`, sauf pendant un repli / dépli (lignes visibles du groupe, hauteurs en mouvement). */
+  let shown = $derived(foldRows ? panelItems(groups, collapsedKeys, lookOf, foldRows) : items);
+  let shownOffsets = $derived(foldRows
+    ? offsetsOf(shown.map((it) => (isTall(it) ? groupH : it.type === "file" && it.fold ? foldedHeight(it.fold, foldOpen, rowH) : rowH)))
+    : offsets);
+  let win = $derived(computeItemWindow(shownOffsets, Math.max(0, scrollTop - listTop), viewH));
   let virtual = $derived(win.virtual);
-  let groupOf = $derived(precedingGroupIndexes(items));
+  let groupOf = $derived(precedingGroupIndexes(shown));
   let pinnedGroup = $derived.by((): ListItem | null => {
-    const first = items[win.start];
+    const first = shown[win.start];
     if (!win.virtual || win.start === 0 || first?.type !== "file" || first.solo) return null;
     const gi = groupOf[win.start];
-    return gi >= 0 && gi < win.start ? items[gi] : null;
+    return gi >= 0 && gi < win.start ? shown[gi] : null;
   });
   let renderedItems = $derived.by((): ListItem[] => {
-    const slice = win.virtual ? items.slice(win.start, win.end) : items;
+    const slice = win.virtual ? shown.slice(win.start, win.end) : shown;
     return pinnedGroup ? [pinnedGroup, ...slice] : slice;
   });
   // L'en-tête remonté occupe sa hauteur au-dessus de la fenêtre : on la retire du padding pour que rien ne bouge.
@@ -409,23 +418,61 @@
   // Tout replier / tout déplier (liste groupée) : boutons à côté de « Grouper ».
   const allCollapsed = $derived(foldable.length > 0 && foldable.every((g) => collapsedKeys.has(g.key)));
   const noneCollapsed = $derived(collapsedKeys.size === 0);
-  // Repli / dépli en cours : la liste anime alors les lignes qui entrent / sortent (listAnimate, mode file). Hors de
-  // cette fenêtre (ajout d'un lot, analyse), les nouvelles lignes apparaissent sans animation.
-  let groupToggling = false;
-  let groupToggleTimer: ReturnType<typeof setTimeout> | undefined;
-  function markGroupToggle() {
-    groupToggling = true;
-    clearTimeout(groupToggleTimer);
-    groupToggleTimer = setTimeout(() => (groupToggling = false), 400);
+  // Repli / dépli (liste) : le corps du panneau glisse sous son en-tête et la suite de la liste l'accompagne. Seules les
+  // lignes visibles jouent l'animation (`foldRows`) ; leurs hauteurs suivent `foldOpen` (1 = ouvert), donc le défilement et
+  // la fenêtre montée restent justes à chaque image.
+  /** Pendant le repli et juste après : listAnimate ne rejoue pas ces mouvements. */
+  let listQuiet = $state(false);
+  let foldRaf = 0;
+  let quietTimer: ReturnType<typeof setTimeout> | undefined;
+  const foldMs = () => (grid || appearance.resolvedMotion.level !== "full" || appearance.resolvedMotion.table === "none" ? 0 : motionMs(200));
+  function endFold() {
+    if (!foldRows) return;
+    cancelAnimationFrame(foldRaf);
+    foldRows = null;
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => (listQuiet = false), 80);
+  }
+  onDestroy(() => { cancelAnimationFrame(foldRaf); clearTimeout(quietTimer); });
+  /** Applique `change` (repli ou dépli) en l'animant. `scroll` : position de défilement à tenir, selon l'ouverture. */
+  function playFold(rows: FoldRows, opening: boolean, change: () => void, scroll?: (open: number) => number) {
+    const ms = foldMs();
+    clearTimeout(quietTimer);
+    listQuiet = true;
+    foldRows = rows;
+    const step = (t: number) => {
+      foldOpen = opening ? cubicOut(t) : 1 - cubicOut(t);
+      if (scroll) scrollTop = scroll(foldOpen);
+      flushSync();
+      if (scroll && scrollEl) scrollEl.scrollTop = scroll(foldOpen);
+    };
+    change();
+    step(0);
+    let start = 0;
+    const frame = (now: number) => {
+      start ||= now;
+      const t = Math.min(1, (now - start) / ms);
+      step(t);
+      if (t < 1) foldRaf = requestAnimationFrame(frame);
+      else endFold();
+    };
+    foldRaf = requestAnimationFrame(frame);
   }
   function collapseAll() {
-    markGroupToggle();
-    tableView.setCollapsed(groups.map((g) => g.key));
+    endFold();
+    const change = () => tableView.setCollapsed(groups.map((g) => g.key));
     if (scrollEl) { scrollEl.scrollTop = 0; scrollTop = 0; }
+    if (foldMs() === 0) { change(); return; }
+    playFold(foldAllRows(groups, lookOf, collapsedKeys, viewH - listTop, rowH, groupH), false, change);
   }
   function expandAll() {
-    markGroupToggle();
-    tableView.setCollapsed([]);
+    endFold();
+    const change = () => tableView.setCollapsed([]);
+    if (foldMs() === 0 || scrollTop > 0) { change(); return; }
+    // Les groupes que le dépli pousse hors de l'écran restent fermés jusqu'à la fin.
+    const rows = new Map([...collapsedKeys].map((k) => [k, { from: 0, count: 0 }]));
+    for (const [k, v] of foldAllRows(groups, lookOf, new Set(), viewH - listTop, rowH, groupH)) if (collapsedKeys.has(k)) rows.set(k, v);
+    playFold(rows, true, change);
   }
 
   /** « Vider la liste » (menu « … ») : retire tous les fichiers de la liste, après confirmation (Ctrl+Z pour annuler). */
@@ -441,12 +488,21 @@
   }
 
   function toggleGroup(key: string) {
+    endFold();
     const idx = items.findIndex((it) => it.type === "group" && it.group.key === key);
     const wasOpen = idx >= 0 && !(items[idx] as Extract<ListItem, { type: "group" }>).collapsed;
     const top = idx >= 0 ? listTop + offsets[idx] + (grid ? 0 : PANEL_GAP) : 0;
-    markGroupToggle();
-    tableView.toggleCollapsed(key);
-    if (wasOpen && scrollEl && top < scrollEl.scrollTop) {
+    const change = () => tableView.toggleCollapsed(key);
+    /** Lignes déjà passées sous l'en-tête collant (px) : le repli ramène l'en-tête en haut de la zone visible. */
+    const passed = wasOpen && scrollEl ? Math.max(0, scrollEl.scrollTop - top) : 0;
+    if (idx >= 0 && scrollEl && foldMs() > 0) {
+      const from = Math.floor(passed / rowH);
+      const rest = passed - from * rowH;
+      playFold(new Map([[key, { from, count: Math.ceil(viewH / rowH) + 1 }]]), !wasOpen, change, passed > 0 ? (open) => top + rest * open : undefined);
+      return;
+    }
+    change();
+    if (passed > 0 && scrollEl) {
       scrollEl.scrollTop = top;
       scrollTop = top;
     }
@@ -865,7 +921,7 @@
     queueCtx = menuPoint(e);
   }
   function collapseOthers(key: string) {
-    markGroupToggle();
+    endFold();
     tableView.setCollapsed(groups.filter((g) => g.key !== key).map((g) => g.key));
   }
   /** Affiche l'œuvre du fichier seule, depuis l'en-tête de son panneau. */
@@ -1124,7 +1180,7 @@
         data-file-list
         style:padding-top="{padTop}px"
         style:padding-bottom="{padBottom}px"
-        use:listAnimate={{ queue: true, enter: () => groupToggling, disabled: virtual }}
+        use:listAnimate={{ queue: true, disabled: virtual || listQuiet }}
       >
         {#each renderedItems as item (item.key)}
           {#if item.type === "group"}
@@ -1146,6 +1202,7 @@
               first={item.first}
               last={item.last}
               solo={item.solo}
+              clipH={item.fold ? foldedHeight(item.fold, foldOpen, rowH) : null}
               workGrouped={dropWorkTitle && !item.solo}
               kindInGroup={workGrouped && !item.solo}
               odd={oddPaths.has(file.path)}
@@ -1189,6 +1246,10 @@
   .file-grid { --grid-k: 1; --grid-shape: 1; }
   .file-grid--tiles { --grid-shape: 0.6; }
   .file-grid--tiles .tile-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--cell-min, 300px) * var(--grid-k) * var(--grid-shape)), 1fr)); }
+  /* Nombre automatique : les colonnes remplissent la largeur et ne changent qu'à certains paliers ; la hauteur de l'image,
+     elle, suit chaque cran du curseur (deux crans voisins ne se ressemblent plus). */
+  .file-grid--tiles:not(.file-grid--fixed) :global(.tile-img) { aspect-ratio: auto; height: calc(var(--cell-min, 300px) * var(--grid-k) * var(--grid-shape) * var(--img-ratio, 0.5625)); }
+  :global(html[data-qd~="tile-poster"]) .file-grid--tiles { --img-ratio: 1.5; }
   /* Éléments par ligne fixés : exactement N colonnes ; la taille règle alors l'image (largeur en cartes, plafonnée à la
      moitié de la cellule ; hauteur en vignettes). */
   .file-grid--fixed .tile-grid { grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr)); }

@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { renameOnly } from "#lib/stores/app/renameOnly.svelte";
-  import { Button, FoldAllButton, Segmented, Menu, MenuItem, MenuSeparator, SearchField, Tabs } from "#components/base";
+  import { Button, FoldAllButton, Segmented, Menu, MenuItem, MenuSeparator, SearchField, Select, Tabs } from "#components/base";
   import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
   import { queueHead } from "#lib/fileTable/queueHead";
   import { statusViews } from "#lib/fileTable/queueViewsModel";
@@ -24,14 +24,14 @@
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { queueLayout, ROW_TITLE_OPTIONS, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
+  import { queueLayout, ROW_TITLE_OPTIONS, type GridStyle, type RowTitle } from "#lib/stores/app/queueLayout.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { GRID_GAP_OPTIONS, LIST_THUMB_OPTIONS, TILE_IMAGE_OPTIONS, type GridGap, type ListThumb, type TileImage } from "#lib/stores/app/queueDisplayModel";
   import GridSizeControls from "#components/fileTable/GridSizeControls.svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import ShowInspectorButton from "#components/inspector/ShowInspectorButton.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
-  import { Captions, Check, ListFilter, Search, ListVideo, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, Ellipsis, List, LayoutGrid, Plus, SlidersHorizontal, Trash2 } from "@lucide/svelte";
+  import { Captions, Check, ListFilter, Search, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, Ellipsis, List, LayoutGrid, Plus, SlidersHorizontal, Trash2 } from "@lucide/svelte";
   import { FACET_ALL, PRESET_GLOBAL, type GroupBy, type StatusCounts, type StatusFilter, computeFacets } from "#lib/fileTable/sortFilter";
   import { formatSize } from "#lib/utils";
   import type { AppFile } from "#lib/stores/types";
@@ -94,7 +94,6 @@
     analysing: Math.max(encoder.files.filter((f) => f.status === "analysing" || f.status === "pending").length, encoder.files.length === 0 && encoder.analysis.active ? 1 : 0),
     totalMb: totalSizeMb, estimate: estimate.raw, timeLabel: estimate.view?.timeLabel ?? null,
   }));
-  const HEAD_COLOR = { neutral: "var(--color-subtext2)", accent: "var(--color-accent)", success: "var(--color-success)", warning: "var(--color-warning)", danger: "var(--color-danger)" } as const;
 
   // ── Onglets : les filtres d'état, avec leur compteur (un état vide est masqué) ──
   const TABS_PREFIX = "queue-status";
@@ -133,7 +132,6 @@
   // (Ouvrir des fichiers / un dossier : menu Fichier, en haut à gauche.)
   // Mêmes chemins que le clavier (évènement app:run-shortcut → ShortcutManager) : mêmes gardes, un seul code.
   let barMenu = $state<{ id: "more"; x: number; y: number } | null>(null);
-  let barSub = $state<string | null>(null);
   function openBarMenu(id: "more", e: MouseEvent) {
     if (barMenu?.id === id) { barMenu = null; return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -145,7 +143,15 @@
   }
 </script>
 
-{#snippet headMark()}<ListVideo class="ico" />{/snippet}
+<!-- Titre dans les lignes (liste et grille) : le nom écrit sur le disque n'en dépend pas. -->
+{#snippet rowTitleChoice()}
+  <div class="facet-group">
+    <p class="facet-title" title="Ce que montre chaque ligne : le nom sur le disque ne change pas">Titre dans les lignes</p>
+    <Select size="sm" class="q-row-title" aria-label="Titre dans les lignes" value={queueLayout.rowTitle}
+      options={ROW_TITLE_OPTIONS.map((o) => ({ value: o.id, label: o.hint ? `${o.label} (${o.hint})` : o.label }))}
+      onchange={(v: RowTitle) => queueLayout.setRowTitle(v)} />
+  </div>
+{/snippet}
 {#snippet headActions()}
   {#if encoder.files.length > 0}
     <SearchField
@@ -173,7 +179,7 @@
 {/snippet}
 
 <header class="q-head" aria-label="File d'attente">
-  <ServiceHeader title={head.title} detail={head.detail} color={HEAD_COLOR[head.tone]} mark={headMark} actions={headActions} />
+  <ServiceHeader title={head.title} detail={head.detail} actions={headActions} />
   {#if encoder.files.length === 0}
     <div class="q-line" aria-hidden="true"></div>
   {:else if selMode}
@@ -323,6 +329,7 @@
                       <p class="facet-title">Miniature</p>
                       <Segmented label="Miniature dans la liste" options={LIST_THUMB_OPTIONS} value={queueLayout.display.listThumb} onchange={(v: ListThumb) => queueLayout.setDisplay({ listThumb: v })} />
                     </div>
+                    {@render rowTitleChoice()}
                     <div class="facet-foot">
                       <Button variant="ghost" size="sm" class="facet-clear" onclick={openDisplaySettings}>Plus d'options d'affichage…</Button>
                     </div>
@@ -359,6 +366,7 @@
                       <p class="facet-title">Espacement</p>
                       <Segmented label="Espacement de la grille" options={GRID_GAP_OPTIONS} value={queueLayout.display.gridGap} onchange={(v: GridGap) => queueLayout.setDisplay({ gridGap: v })} />
                     </div>
+                    {@render rowTitleChoice()}
                     <div class="facet-foot">
                       <Button variant="ghost" size="sm" class="facet-clear" onclick={openDisplaySettings}>Plus d'options d'affichage…</Button>
                     </div>
@@ -376,8 +384,7 @@
 </header>
 
 {#if barMenu?.id === "more"}
-  <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" bind:sub={barSub} flyLabel="Titre dans les lignes"
-    onclose={() => { barMenu = null; barSub = null; }}>
+  <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" onclose={() => (barMenu = null)}>
     <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => runShortcut("extract-subs")}>Extraire les sous-titres…</MenuItem>
     <MenuItem disabled={encoder.encoding || renameReady.length === 0}
       title="Donne aux sources (sélection, sinon tous les fichiers prêts) leur nom de sortie, sur place : aucune copie, aucun encodage"
@@ -386,21 +393,13 @@
     <MenuSeparator />
     <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
     <MenuItem disabled={encoder.files.length === 0 || encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => { barMenu = null; void onclear(); }}>Vider la liste</MenuItem>
-    <MenuSeparator />
-    <!-- Affichage : titre dans les lignes (liste et grille). Le nom écrit sur le disque n'en dépend pas. -->
-    <MenuItem sub="row-title" expanded={barSub === "row-title"} value={ROW_TITLE_OPTIONS.find((o) => o.id === queueLayout.rowTitle)?.label}
-      title="Ce que montre chaque ligne : le nom sur le disque ne change pas" onclick={() => (barSub = "row-title")}>Titre dans les lignes</MenuItem>
-    {#snippet fly()}
-      {#each ROW_TITLE_OPTIONS as o (o.id)}
-        <MenuItem checked={queueLayout.rowTitle === o.id} hint={o.hint} onclick={() => { queueLayout.setRowTitle(o.id); barMenu = null; barSub = null; }}>{o.label}</MenuItem>
-      {/each}
-    {/snippet}
   </Menu>
 {/if}
 
 <style>
   .q-head { flex: none; min-width: 0; }
   .q-head :global(.svh) { padding-block: var(--sp-4); }
+  :global(.q-row-title) { width: calc(var(--ctl-h-lg) * 6); }
   .q-head :global(.ft-search) { flex: 0 1 260px; min-width: 140px; }
   .q-head :global(.btn.q-more) { padding: 0 var(--sp-4); }
   .q-line { height: 1px; background: var(--color-border); }

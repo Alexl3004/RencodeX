@@ -7,13 +7,12 @@
 //
 // Usage :  <ul use:listAnimate>            liste classique (retrait en absolu, les voisins se referment)
 //          <tbody use:listAnimate={{ table: true, add: false }}>   lignes de tableau
-//          <div use:listAnimate={{ queue: true, enter: () => … }}>  file d'attente (lignes ou tuiles en <div>)
+//          <div use:listAnimate={{ queue: true }}>  file d'attente (lignes ou tuiles en <div>)
 //
 // File (`queue: true`) : réglage « Lignes du tableau ». Retrait en absolu (les voisines remontent en glissant), voisines
 // TOUJOURS déplacées par FLIP sauf « Aucun » / niveau Réduit (c'est ce glissement qui rend un retrait, un tri ou un
-// repli lisible) ; « Glissement » ajoute un léger décalage vertical aux lignes retirées (hors repli / dépli). Entrée animée
-// seulement quand `enter()` répond vrai (dépli d'un groupe) : l'arrivée d'un lot reste instantanée. Lignes : fondu
-// seul pendant un repli / dépli ; voisines : glissement court.
+// reclassement lisible) ; « Glissement » ajoute un léger décalage vertical aux lignes retirées. Aucune entrée animée :
+// l'arrivée d'un lot reste instantanée. Le repli / dépli d'un groupe est animé par FileTable (`disabled` pendant ce temps).
 //
 // Tableau : un `<tr>` passé en `position: absolute` casserait la mise en page des colonnes. Avec
 // `table: true` la ligne retirée s'efface donc sur place ; les lignes suivantes glissent ensuite
@@ -34,11 +33,9 @@ export interface ListAnimateOptions {
   disabled?: boolean;
   /** File d'attente : voir l'en-tête. */
   queue?: boolean;
-  /** File : `true` pendant un repli / dépli de groupe (entrées et sorties avec décalage vertical). */
-  enter?: () => boolean;
 }
 
-/** File : fondu des lignes qui entrent / sortent, glissement des voisines (ms, avant la vitesse globale). */
+/** File : fondu des lignes retirées, glissement des voisines (ms, avant la vitesse globale). */
 const QUEUE_FADE_MS = 120;
 const QUEUE_SHIFT_MS = 160;
 
@@ -69,16 +66,12 @@ function makePlugin(ref: { o: ListAnimateOptions }): AutoAnimationPlugin {
 
     // ── File d'attente ──
     if (queue) {
-      // Sobre : les lignes qui entrent / sortent font un simple fondu (120 ms × vitesse), sans déplacement ni décalage ;
-      // seules les voisines glissent (160 ms × vitesse). « Glissement » ajoute un léger décalage vertical, hors repli.
-      const toggling = o.enter?.() ?? false;
-      const lift = slide && !toggling && m.level === "full";
+      // Sobre : les lignes retirées font un simple fondu (120 ms × vitesse) ;
+      // seules les voisines glissent (160 ms × vitesse). « Glissement » ajoute un léger décalage vertical.
+      const lift = slide && m.level === "full";
       const fadeMs = off ? 0 : Math.round(QUEUE_FADE_MS * m.scale);
       const noop = () => new KeyframeEffect(el, [{ opacity: 1 }, { opacity: 1 }], { duration: 0 });
-      if (action === "add") {
-        if (!toggling || off) return noop();
-        return new KeyframeEffect(el, [{ opacity: 0 }, { opacity: 1 }], { duration: fadeMs, easing: "ease-out", fill: "backwards" });
-      }
+      if (action === "add") return noop();
       if (action === "remove") {
         // Fondu bouclé aux 3/5 : la ligne a disparu avant que les voisines remontent sur elle.
         return new KeyframeEffect(el, lift

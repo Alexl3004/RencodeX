@@ -54,7 +54,7 @@
 
 <div class="grp-wrap" class:grp-wrap--compact={compact} role="none" data-group-header={compact ? undefined : true} data-group-key={item.group.key}
   oncontextmenu={(e) => oncontext(e, item)}>
-  <div class="grp" class:grp--closed={item.collapsed}>
+  <div class="grp" class:grp--closed={item.collapsed && !item.folding}>
     <Button variant="ghost" class="grp-head" aria-expanded={!item.collapsed} title={foldLabel} onclick={() => ontoggle(item.group.key)}>
       {#if work && isWorkGroupKey(item.group.key)}<WorkPoster {title} {files} size={compact ? "md" : "head"} />{/if}
       <span class="grp-text">

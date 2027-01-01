@@ -79,7 +79,7 @@
         <Segmented label="Progression dans la liste" options={LIST_PROGRESS_OPTIONS} value={d.listProgress} onchange={(v: ListProgress) => queueLayout.setDisplay({ listProgress: v })} />
       </ServiceRow>
     {:else}
-      <ServiceRow label="Infos sous l'image" detail="Le titre d'épisode suit « Titre dans les lignes » (menu de la file)." wrap stacked>
+      <ServiceRow label="Infos sous l'image" detail="Le titre d'épisode suit « Titre dans les lignes » (menu de disposition de la file)." wrap stacked>
         {@render chips("tileFields", TILE_FIELDS)}
       </ServiceRow>
       <ServiceRow label="Image" detail="Capture du fichier, ou affiche TMDB de l'œuvre (capture si l'œuvre n'est pas identifiée)." wrap>
