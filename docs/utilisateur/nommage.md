@@ -21,7 +21,7 @@ Toutes prennent pour exemple le fichier choisi dans la file (sinon une œuvre fi
 | `year`       | Année                                                                                                      | `(2021)`                    |
 | `tmdbid`     | Identifiant TMDB (convention Jellyfin / Plex), seulement si l'option « ID TMDB » est active et la correspondance fiable | `{tmdb-129}` |
 | `se`         | Saison / épisode                                                                                           | `S03E01`                    |
-| `edition`    | Édition spéciale (Extended, Director's Cut, IMAX, Theatrical, Unrated, Remastered, Criterion, Anniversary) | `IMAX`                      |
+| `edition`    | Édition spéciale (Extended, Director's Cut, Uncut, Final Cut, Ultimate, Special, Collector, Deluxe, IMAX, Theatrical, Unrated, Uncensored, Remastered, Restored, Redux, Open Matte, Version Longue, Criterion, Anniversary, 3D) | `IMAX`                      |
 | `audio`      | Tag de langue (voir ci-dessous)                                                                            | `VOSTFR`                    |
 | `resolution` | Résolution                                                                                                 | `1080P`                     |
 | `provider`   | Plateforme détectée                                                                                        | `AMZN`, `NF`                |
@@ -89,3 +89,5 @@ La région d'une piste (`FR`, `CA`…) est lue depuis le tag langue brut (`fr-CA
 ## Nettoyage du nom source
 
 Détection (avant tout remplacement) de l'année, de la résolution, de la source, du HDR, de l'édition et du provider, puis nettoyage du titre : points/tirets bas, crochets, groupes de release (liste intégrée + personnalisée), tags techniques (liste intégrée, personnalisable et désactivable), saison/épisode (`S01E01`, `1x01`, `Saison 1 Episode 2`, `S3 - 01`, OVA/OAD/ONA, numéro final…). Sources intégrées : Remux, WEB-DL, WEBRip, BluRay, BDRip, BRRip, HDTV, DVDRip, HDRip, WEB, BD ; providers intégrés : 24 sigles (AMZN, NF, DSNP, ATVP, CR, ADN…). Les noms réservés Windows et caractères interdits sont neutralisés ; les noms sont tronqués à 200 caractères.
+
+Certains mots peuvent aussi appartenir à un titre (Uncut, Final Cut, 3D, DVD, Complete, Custom, Paramount, HBO, Netflix…). Ils ne sont lus qu'après l'année du film ou la résolution : « Uncut.Gems.2019 » garde son titre. Chaque source, plateforme ou tag intégré se désactive dans Mots exclus.

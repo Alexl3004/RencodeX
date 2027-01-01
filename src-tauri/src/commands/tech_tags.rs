@@ -112,7 +112,7 @@ pub struct TechTags {
 #[tauri::command]
 pub fn get_tech_tags() -> TechTags {
     TechTags {
-        builtin: rx::BUILTIN_TECH_TAG_NAMES.iter().map(|s| s.to_string()).collect(),
+        builtin: rx::BUILTIN_TECH_TAG_NAMES.iter().chain(rx::TAIL_TECH_TAG_NAMES).map(|s| s.to_string()).collect(),
         custom: rx::custom_tech_tag_names(),
         disabled: rx::disabled_tech_tag_names(),
     }
@@ -123,7 +123,7 @@ pub fn get_tech_tags() -> TechTags {
 pub fn add_custom_tech_tag(name: String) -> Result<Vec<String>, String> {
     let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let name = rx::normalize_tech_tag(&name)?;
-    if rx::is_builtin_tech_tag(&name) {
+    if rx::is_builtin_tech_tag(&name) && !rx::is_tail_tech_tag(&name) {
         return Err(format!(
             "« {name} » fait déjà partie des tags intégrés (réactivez-le dans la liste ci-dessous)."
         ));

@@ -190,6 +190,7 @@ pub fn lang_display_name(code: &str) -> &'static str {
 #[allow(dead_code)]
 pub fn normalize_resolution(r: &str) -> String {
     match r.to_uppercase().as_str() {
+        "4320P" | "8K"         => "4320P".to_string(),
         "2160P" | "4K" | "UHD" => "2160P".to_string(),
         "1080P" | "FHD"        => "1080P".to_string(),
         "720P"  | "HD"         => "720P".to_string(),

@@ -10,10 +10,12 @@ const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const SEP = "[\\s._\\-:,'’]*";
 const EDGE_L = "(?<![\\p{L}\\p{N}])";
 const EDGE_R = "(?![\\p{L}\\p{N}])";
-const WEB = "WEB(?:[-.\\s]?(?:DL|Rip|HD))?";
+const WEB = "WEB(?:[-.\\s]?(?:DLRip|DL|Rip|HD))?";
 /** Graphies des sources dont le libellé lu n'est pas écrit tel quel dans le nom. */
 const SOURCE_FORMS: Readonly<Record<string, string>> = {
-  dcp: "DCP(?:[-.\\s]?Rip)?", bluray: "Blu[-.\\s]?Ray|BD", remux: "(?:BD[-.\\s]?)?Remux",
+  dcp: "DCP(?:[-.\\s]?Rip)?", bluray: "Blu[-.\\s]?Ray|BDMV|BD\\d*", remux: "(?:(?:BD|UHD|DVD|WEB)[-.\\s]?)?Remux",
+  hdtv: "HDTV(?:[-.\\s]?Rip)?", dvd: "DVD[59]?", screener: "(?:DVD|BD|WEB)[-.\\s]?SCR(?:EENER)?|Screener", telesync: "Telesync|HD[-.\\s]?TS",
+  telecine: "Telecine|HD[-.\\s]?TC", camrip: "CAM[-.\\s]?Rip|HD[-.\\s]?CAM", laserdisc: "LaserDisc|LD[-.\\s]?Rip",
   "web-dl": WEB, webrip: WEB, web: WEB,
 };
 
@@ -26,11 +28,11 @@ function patternOf(id: string, c: CleanedName): string {
     case "year": return esc(c.year);
     case "edition": return sequence(c.edition);
     case "provider": return esc(c.provider);
-    case "hdr": return c.hdr && "HDR10\\+?|HDR|DoVi|DV|HLG|SDR";
+    case "hdr": return c.hdr && "(?:(?:HDR10(?:\\+|Plus|P)?|HDR|DoVi|Dolby[.\\s]?Vision|DV|HLG|SDR)[.\\s]?)*(?:HDR10(?:\\+|Plus|P)?|HDR|DoVi|Dolby[.\\s]?Vision|DV|HLG|SDR)";
     case "source": return SOURCE_FORMS[c.source.toLowerCase()] ?? sequence(c.source);
     case "resolution": {
       const n = c.resolution.match(/\d+/)?.[0];
-      return n ? `${n}[pi]?${n === "2160" ? "|4K|UHD" : ""}` : "";
+      return n ? `${n}[pi]?${n === "2160" ? "|4K|UHD" : n === "4320" ? "|8K" : ""}` : "";
     }
     case "se": {
       const [a, b] = (c.season_episode.match(/\d+/g) ?? []).map(Number);

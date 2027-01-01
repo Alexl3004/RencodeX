@@ -25,6 +25,13 @@ describe("originSpan", () => {
     const c = cleaned({ title: "1917", year: "2019" });
     expect([read("1917.2019.mkv", "title", c), read("1917.2019.mkv", "year", c)]).toEqual(["1917", "2019"]);
   });
+  it("nouvelles sources, HDR combiné et 8K", () => {
+    expect(read("Film.2020.HDTS.mkv", "source", cleaned({ source: "Telesync" }))).toBe("HDTS");
+    expect(read("Film.2020.WEB-DLRip.mkv", "source", cleaned({ source: "WEBRip" }))).toBe("WEB-DLRip");
+    expect(read("Film.2020.BDRemux.mkv", "source", cleaned({ source: "Remux" }))).toBe("BDRemux");
+    expect(read("Film.2020.DV.HDR10Plus.x265.mkv", "hdr", cleaned({ hdr: "DV HDR10+" }))).toBe("DV.HDR10Plus");
+    expect(read("Film.2020.8K.mkv", "resolution", cleaned({ resolution: "4320P" }))).toBe("8K");
+  });
   it("source écrite autrement que son libellé", () => {
     expect(read("Film.2020.Blu-Ray.mkv", "source", cleaned({ source: "BluRay" }))).toBe("Blu-Ray");
     expect(read("Film.2020.WEBDL.mkv", "source", cleaned({ source: "WEB-DL" }))).toBe("WEBDL");

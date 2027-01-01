@@ -16,7 +16,7 @@ export interface NameToken {
 }
 
 const SE_RE = /^S\d{1,2}E\d{1,4}(?:-?E\d{1,4})?$/i;
-const RES_RE = /^(?:\d{3,4}[pi]|4K|UHD|2160P)$/i;
+const RES_RE = /^(?:\d{3,4}[pi]|[48]K|UHD|2160P)$/i;
 const CODEC_RE = /^(?:[HX]\.?26[45]|HEVC|AVC|AV1|VP9)$/i;
 const BITS_RE = /^\d{1,2}[- ]?bits?$/i;
 const AUDIO = "(?:AAC|AC3|E-?AC3|DDP?(?:\\d\\.\\d)?|DTS(?:-HD)?|FLAC|OPUS|MP3|TRUEHD|ATMOS)";
