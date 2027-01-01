@@ -1,5 +1,5 @@
 <!--
-  NamingPreviewBar — bandeau d'aperçu de Nommage › Mots exclus (en-tête fixe, hors défilement) : le nom généré avec les
+  NamingPreviewBar — bandeau d'aperçu de Nommage › Mots exclus (premier panneau de la page) : le nom généré avec les
   réglages actuels, sur le fichier sélectionné (sinon un exemple neutre, dont le type est gardé le temps de la session).
   « Essayer un nom… » remplace l'exemple par un nom saisi, partagé avec le Banc d'essai (nameTrial).
 -->
@@ -84,15 +84,14 @@
 </div>
 
 <style>
-  .npb-wrap { container: npb / inline-size; flex: none; padding: var(--sp-6) var(--sp-7) var(--sp-2); }
+  .npb-wrap { container: npb / inline-size; flex: none; margin-bottom: var(--sp-6); }
   .npb {
     display: flex; align-items: center; gap: var(--sp-5); min-width: 0; box-sizing: border-box;
-    min-height: 64px; padding: var(--sp-4) var(--sp-5);
-    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+    min-height: 64px; padding: var(--sp-4) var(--sp-7);
+    background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
   .npb-fix { flex: none; }
   .npb :global(.npb-field) { flex: 1 1 0; min-width: 0; font-family: var(--font-mono); }
-  .npb--try { padding-left: var(--sp-6); }
   .npb-pair { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: var(--sp-1) var(--sp-5); margin: 0; }
   .npb-pair dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .npb-from { color: var(--color-subtext); }

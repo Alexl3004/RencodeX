@@ -113,7 +113,10 @@ const RENAMING_RAW: RenamingEntry[] = [
   { window: "renaming-langtags", label: "Alias de région", section: "Langues › Alias de région", keywords: "alias québec canada fr-ca vfq région" },
 
   // ── Nommage › Mots exclus ─────────────────────────────────────────────
-  { window: "renaming-exclusions", label: "Exclusions", section: "Mots exclus", anchor: "Groupes", keywords: "groupes tags providers sources ignorer ajouts personnalisés liste noire" },
+  { window: "renaming-exclusions", label: "Groupes exclus", section: "Mots exclus › Groupes", anchor: "Groupes intégrés", keywords: "exclusions groupes team release ignorer ajouts personnalisés liste noire" },
+  { window: "renaming-exclusions", label: "Tags exclus", section: "Mots exclus › Tags", anchor: "Tags intégrés", keywords: "exclusions tags techniques ignorer ajouts personnalisés liste noire" },
+  { window: "renaming-exclusions", label: "Providers exclus", section: "Mots exclus › Providers", anchor: "Providers intégrés", keywords: "exclusions providers plateformes ignorer ajouts personnalisés liste noire" },
+  { window: "renaming-exclusions", label: "Sources reconnues", section: "Mots exclus › Sources", anchor: "Sources intégrées", keywords: "exclusions sources alias web bluray ajouts personnalisés" },
 
   // ── Nommage › Banc d'essai ────────────────────────────────────────────
   { window: "renaming-preview", label: "Essayer un nom de fichier", section: "Banc d'essai", anchor: "Noms à essayer", keywords: "tester aperçu du nom coller plusieurs noms mot de trop groupe généré série film" },

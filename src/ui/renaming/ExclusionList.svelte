@@ -1,5 +1,7 @@
 <script lang="ts" module>
-  import { Button, Field, Note, SettingGroup, SearchField } from "#components/base";
+  import { Button, Field, Note, SearchField } from "#components/base";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import { listAnimate } from "#lib/actions/listAnimate";
   export type Segment = { text: string; removed?: boolean };
 
@@ -141,16 +143,11 @@
   }
 </script>
 
-<!-- Deux colonnes sur toute la hauteur : « Ajouter » (règle + exemple) et vos éléments à gauche, la liste intégrée à
+<!-- Deux colonnes de panneaux sur toute la hauteur : « Ajouter » (règle + exemple) et vos éléments à gauche, la liste intégrée à
      droite (seule sa grille de puces défile si elle dépasse). -->
-<div class="el">
-<div class="el-col">
-<SettingGroup
-  boxed
-  title="Ajouter un {config.singular}"
-  description="{config.rule} Insensible à la casse. Les noms des fichiers déjà en liste sont recalculés aussitôt."
-  padded
->
+<ServiceGrid cols="aside">
+<ServiceGrid cols="stack">
+<ServicePanel title="Ajouter un {config.singular}" note="{config.rule} Majuscules et minuscules sont équivalentes.">
   <div class="add">
     <div class="add-row">
       <Field
@@ -182,19 +179,13 @@
     </div>
     {#if config.note}<Note>{config.note}</Note>{/if}
   </div>
-</SettingGroup>
+</ServicePanel>
 
-<SettingGroup
-  boxed
-  fill
-  title="Vos {config.plural}"
-  description={custom.length === 0 ? undefined : `${custom.length} ajouté${custom.length > 1 ? "s" : ""}`}
-  padded
->
+<ServicePanel title="Vos {config.plural}" note={custom.length === 0 ? undefined : `${custom.length} ajouté${custom.length > 1 ? "s" : ""}`}>
   {#if custom.length === 0}
     <Note>Aucun {config.singular} ajouté. Ajoutez ci-dessus ceux qui restent collés au titre.</Note>
   {:else}
-    <ul class="chip-list" use:listAnimate>
+    <ul class="chip-list mine" use:listAnimate>
       {#each custom as c (c)}
         <li class="chip chip--custom">
           <span>{c}</span>
@@ -212,18 +203,14 @@
       {/each}
     </ul>
   {/if}
-</SettingGroup>
+</ServicePanel>
 
-</div>
-<div class="el-col">
-<SettingGroup
-  boxed
-  fill
+</ServiceGrid>
+<ServicePanel
   title="{cap(config.plural)} intégrés"
-  description={toggleable
+  note={toggleable
     ? `${activeCount}/${uniqueBuiltin.length} retirés du titre. Cliquez sur un élément pour le basculer.`
     : `${uniqueBuiltin.length} éléments, toujours retirés du titre (non modifiable).`}
-  padded
 >
   <div class="builtin">
     {#if toggleable}
@@ -283,15 +270,10 @@
       </p>
     {/if}
   </div>
-</SettingGroup>
-</div>
-</div>
+</ServicePanel>
+</ServiceGrid>
 
 <style>
-  /* Direction B : deux colonnes de cartes de même hauteur. */
-  .el { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); }
-  .el-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-5); }
-  @container win (max-width: 1000px) { .el { grid-template-columns: minmax(0, 1fr); height: auto; } }
   code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
 
   /* ── Exemple avant / après (dans « Ajouter ») ──────────────────────────── */
@@ -311,7 +293,7 @@
   :global(.how-arrow) { color: var(--color-subtext2); }
 
   /* ── Ajout ─────────────────────────────────────────────────────────────── */
-  .add { display: flex; flex-direction: column; gap: var(--sp-4); }
+  .add { display: flex; flex-direction: column; gap: var(--sp-5); margin-top: var(--sp-5); }
   .add-row { display: flex; gap: var(--sp-4); }
 
   /* ── Chips ─────────────────────────────────────────────────────────────── */
@@ -325,13 +307,14 @@
     padding: 0 var(--sp-4);
     border-radius: var(--radius-full);
     border: 1px solid transparent;
-    background: var(--color-layer-2);
+    background: var(--color-layer-3);
     color: var(--color-text);
     font-size: var(--fs-xs);
     user-select: text;
   }
-  /* Maquette L4-12 : pastilles arrondies (couche 2), croix de retrait à droite. */
-  .chip--custom { padding: 0 var(--sp-2) 0 var(--sp-4); background: var(--color-layer-3); }
+  /* Croix de retrait à droite. */
+  .chip--custom { padding: 0 var(--sp-2) 0 var(--sp-4); }
+  .mine { align-content: flex-start; flex: 1 1 0; min-height: calc(var(--ctl-h-lg) * 2); margin-top: var(--sp-5); overflow-y: auto; }
 
   /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). Puce à bascule = <Button> : mêmes mesures que
      .chip (taille, filet, police), le voile de survol de .btn s'ajoute par-dessus. */
@@ -339,22 +322,23 @@
     min-height: var(--ctl-h-sm); gap: var(--sp-3); padding: 0 var(--sp-4);
     border-radius: var(--radius-full); border: 1px solid transparent;
     font-size: var(--fs-xs); font-weight: 400;
-    color: var(--color-text); background-color: var(--color-layer-2);
+    color: var(--color-text); background-color: var(--color-layer-3);
   }
   .chip-list :global(.btn.chip--toggle:hover:not(:disabled)) { border-color: var(--color-subtext2); }
   .chip-list :global(.btn.chip--off) { color: var(--color-subtext); border: 1px dashed var(--color-border2); background-color: transparent; }
   .chip-list :global(.btn.chip--off:hover:not(:disabled)) { color: var(--color-text); }
+  .chip--sample.chip--off { color: var(--color-subtext); border: 1px dashed var(--color-border2); background: transparent; }
   .chip--sample { cursor: default; pointer-events: none; }
 
   .legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext); }
   .legend-item { display: inline-flex; align-items: center; gap: var(--sp-4); }
 
   /* ── Liste intégrée ────────────────────────────────────────────────────── */
-  .builtin { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-5); }
-  /* Liste intégrée : pleine hauteur (la section défile en place ; le filtre au-dessus réduit la liste). */
+  .builtin { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-5); margin-top: var(--sp-5); }
+  /* Liste intégrée : pleine hauteur (elle défile dans son panneau ; le filtre au-dessus réduit la liste). */
   .builtin-box {
-    flex: 1 1 auto;
-    min-height: 0;
+    flex: 1 1 0;
+    min-height: calc(var(--ctl-h-lg) * 5);
     overflow-y: auto;
     /* Posée à plat dans la carte : pas de second cadre. */
     padding: var(--sp-1) 0;

@@ -1,7 +1,7 @@
 // settingCells.ts — pages à cases (StatStrip) ou à onglets : quelle case, quel onglet contient le réglage cherché (palette, recherche, menus).
 // Le texte cherché est l'`anchor` de l'index : le début d'un texte visible dans la case une fois ouverte.
 
-import type { AppearanceTabId, LangTagsTabId, LibraryTabId, NotificationsPageId, TemplateTabId, VerifyTabId } from "./windowTabs";
+import type { AppearanceTabId, ExclusionsTabId, LangTagsTabId, LibraryTabId, NotificationsPageId, TemplateTabId, VerifyTabId } from "./windowTabs";
 
 const pick = <T extends string>(table: readonly (readonly [RegExp, T])[]) => (anchor: string | undefined): T | null =>
   table.find(([re]) => re.test(anchor ?? ""))?.[1] ?? null;
@@ -13,6 +13,7 @@ export const verifyTab = pick<VerifyTabId>([[/^si le critère/i, "criteria"], [/
 export const templateTab = pick<TemplateTabId>([
   [/^(comment nommer|blocs du nom|entre les blocs)/i, "model"], [/^modèle en texte/i, "text"], [/./, "formats"],
 ]);
+export const exclusionsTab = pick<ExclusionsTabId>([[/^tags/i, "tags"], [/^providers/i, "providers"], [/source/i, "sources"], [/./, "groups"]]);
 export const langTagsTab = pick<LangTagsTabId>([[/^alias/i, "aliases"], [/./, "rules"]]);
 
 export const appearanceTab = pick<AppearanceTabId>([

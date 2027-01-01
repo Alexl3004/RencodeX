@@ -58,6 +58,15 @@ export const LANGTAGS_TABS = [
 ] as const satisfies readonly TabDef[];
 export type LangTagsTabId = (typeof LANGTAGS_TABS)[number]["id"];
 
+/** Onglets de Nommage › Mots exclus. */
+export const EXCLUSIONS_TABS = [
+  { id: "groups", label: "Groupes" },
+  { id: "tags", label: "Tags" },
+  { id: "providers", label: "Providers" },
+  { id: "sources", label: "Sources" },
+] as const satisfies readonly TabDef[];
+export type ExclusionsTabId = (typeof EXCLUSIONS_TABS)[number]["id"];
+
 /** Onglets affichés dans Paramètres › Notifications : les vues « windows » et « codec » partagent le second. */
 export const NOTIFICATIONS_PAGES = [
   { id: "app", label: "Dans l'application" },

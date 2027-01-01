@@ -1,10 +1,17 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, Note, SettingGroup, SettingPage, SettingSection, SettingStats } from "#components/base";
-  import type { StatItem } from "#components/base/SettingStats.svelte";
+  import { Ban } from "@lucide/svelte";
+  import { Button } from "#components/base";
+  import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
+  import ServicePage from "#components/setting/service/ServicePage.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import NamingPreviewBar from "./NamingPreviewBar.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { exclusionsTab } from "#lib/ui/settingCells";
+  import { EXCLUSIONS_TABS, type ExclusionsTabId } from "#lib/ui/windowTabs";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { nameTrial } from "#lib/renaming/nameTrial.svelte";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import ExclusionList, {
     type ExclusionConfig,
   } from "./ExclusionList.svelte";
@@ -173,60 +180,74 @@
 
   onMount(load);
 
-  // Direction B : chiffres clés au-dessus des onglets.
+  // ── En-tête ───────────────────────────────────────────────────────────────
   const uniq = (a: string[]) => new Set(a.map((x) => x.toLowerCase())).size;
-  const stats = $derived.by((): StatItem[] => {
-    const tTotal = uniq([...tBuiltin, ...tCustom]);
-    const pTotal = uniq([...pBuiltin, ...pCustom]);
-    const sTotal = sData.builtin.length + sData.custom.length;
-    const sOff = sData.disabled.length;
-    return [
-      { label: "Groupes", value: String(uniq([...gBuiltin, ...gCustom])), detail: gCustom.length ? `dont ${gCustom.length} ajouté${gCustom.length > 1 ? "s" : ""}` : "Liste intégrée", tone: "ok" },
-      { label: "Tags retirés", value: `${tTotal - tDisabled.length} / ${tTotal}`, detail: tDisabled.length ? `${tDisabled.length} conservé${tDisabled.length > 1 ? "s" : ""} dans le titre` : "Tous retirés du titre", tone: tDisabled.length ? "warn" : "ok" },
-      { label: "Providers retirés", value: `${pTotal - pDisabled.length} / ${pTotal}`, detail: pDisabled.length ? `${pDisabled.length} conservé${pDisabled.length > 1 ? "s" : ""} dans le titre` : "Tous retirés du titre", tone: pDisabled.length ? "warn" : "ok" },
-      { label: "Sources reconnues", value: `${sTotal - sOff} / ${sTotal}`, detail: sData.custom.length ? `dont ${sData.custom.length} perso` : "Sources intégrées", tone: sOff ? "warn" : "ok" },
-    ];
+  const head = $derived.by(() => {
+    if (loading) return { title: "Mots exclus", detail: "Lecture des listes…", ok: true };
+    if (loadError) return { title: "Listes illisibles", detail: "Les mots exclus n'ont pas pu être lus.", ok: false };
+    const groups = uniq([...gBuiltin, ...gCustom]);
+    const tags = uniq([...tBuiltin, ...tCustom]), providers = uniq([...pBuiltin, ...pCustom]);
+    const sources = sData.builtin.length + sData.custom.length;
+    const added = gCustom.length + tCustom.length + pCustom.length + sData.custom.length;
+    return {
+      title: `${groups + tags - tDisabled.length + providers - pDisabled.length} mots retirés des noms`,
+      detail: [
+        `${groups} groupes`, `${tags - tDisabled.length} tags sur ${tags}`, `${providers - pDisabled.length} providers sur ${providers}`,
+        `${sources - sData.disabled.length} sources reconnues sur ${sources}`, ...(added ? [`${added} ajout${added > 1 ? "s" : ""} de votre part`] : []),
+      ].join(" · "),
+      ok: true,
+    };
+  });
+
+  let tab = $state<ExclusionsTabId>("groups");
+  // Ouverture depuis la recherche de réglages : l'onglet qui contient le réglage visé.
+  $effect(() => {
+    const p = windows.pendingAnchor;
+    const id = p?.id === "renaming-exclusions" ? exclusionsTab(p.anchor) : null;
+    if (id) untrack(() => { tab = id; });
   });
 </script>
 
-<!-- Chargement ou erreur : page simple. Sinon page à navigation : une section par type (Groupes · Tags · Providers ·
-     Sources), chaque liste sur toute la hauteur ; les quatre restent montées (le filtre de chacune survit au changement).
-     L'action sur les fichiers déjà chargés est dans la barre de la page, visible quelle que soit la section. -->
+{#snippet header()}
+  <ServiceHeader title={head.title} detail={head.detail} color={head.ok ? "var(--color-success)" : "var(--color-danger)"}
+    alert={loadError ? { title: "Impossible de charger les listes.", text: loadError, tone: "danger" } : null}>
+    {#snippet mark()}<Ban class="ico" />{/snippet}
+    {#snippet alertActions()}<Button size="sm" onclick={load}>Réessayer</Button>{/snippet}
+  </ServiceHeader>
+{/snippet}
+
+<!-- Aperçu du nom au-dessus des panneaux, puis un onglet par type. Les quatre listes restent montées : leur filtre
+     survit au changement d'onglet. -->
 {#if loading || loadError}
-  <SettingPage title="Mots exclus" fit cols={1}>
-    {#if loading}
-      <SettingGroup title="Chargement" padded>
+  <ServicePage label="Mots exclus" {header}>
+    <ServicePanel label="Listes de mots exclus">
+      {#if loading}
         <div class="skeleton-rows" role="status" aria-label="Chargement de la liste">
           {#each [72, 55, 84, 63, 48] as w}
             <span class="skeleton" style="height: 28px; width: {w}%;" aria-hidden="true"></span>
           {/each}
         </div>
-      </SettingGroup>
-    {:else}
-      <Note tone="warn">
-        Impossible de charger la liste : {loadError}
-        <Button size="sm" onclick={load}>Réessayer</Button>
-      </Note>
-    {/if}
-  </SettingPage>
+      {:else}
+        <p class="ex-none">Réessayez pour afficher vos mots exclus.</p>
+      {/if}
+    </ServicePanel>
+  </ServicePage>
 {:else}
-  <SettingPage title="Mots exclus" nav="tabs" heading description="Les groupes, tags, providers et sources retirés du nom d'un fichier avant de construire le nom de sortie.">
-    {#snippet intro()}<SettingStats items={stats} label="Mots exclus" />{/snippet}
-    {#snippet toolbar()}
-      <div class="ex-apply">
-        <span class="ex-apply-txt">Chaque changement recalcule aussitôt les noms des fichiers chargés. Les noms modifiés à la main sont conservés.</span>
-        <span class="ex-apply-res" role="status">{applying ? "Recalcul des noms…" : applyResult}</span>
-      </div>
+  <ServicePage label="Mots exclus" idPrefix="exclusions" tabs={EXCLUSIONS_TABS} {tab} ontab={(id) => (tab = id)} {header}>
+    {#snippet tools()}
+      <span class="ex-apply" role="status">{applying ? "Recalcul des noms…" : applyResult || "Chaque changement recalcule les noms des fichiers chargés, sauf ceux modifiés à la main."}</span>
     {/snippet}
-    <SettingSection title="Groupes" fill><ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} /></SettingSection>
-    <SettingSection title="Tags" fill><ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} /></SettingSection>
-    <SettingSection title="Providers" fill><ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} /></SettingSection>
-    <SettingSection title="Sources" fill><SourceList bind:data={sData} /></SettingSection>
-  </SettingPage>
+    <NamingPreviewBar />
+    <div class="ex-pane" hidden={tab !== "groups"}><ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} /></div>
+    <div class="ex-pane" hidden={tab !== "tags"}><ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} /></div>
+    <div class="ex-pane" hidden={tab !== "providers"}><ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} /></div>
+    <div class="ex-pane" hidden={tab !== "sources"}><SourceList bind:data={sData} /></div>
+  </ServicePage>
 {/if}
 
 <style>
-  .ex-apply { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); width: 100%; }
-  .ex-apply-txt { flex: 1 1 auto; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ex-apply-res { font-size: var(--fs-xs); color: var(--color-text); }
+  .ex-pane { display: contents; }
+  .ex-pane[hidden] { display: none; }
+  .ex-apply { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ex-none { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); }
 </style>

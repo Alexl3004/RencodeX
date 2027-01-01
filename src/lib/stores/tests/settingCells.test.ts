@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { langTagsTab, templateTab, appearanceTab, libraryTab, notificationsPage, queueView, verifyTab } from "../../ui/settingCells";
+import { exclusionsTab, langTagsTab, templateTab, appearanceTab, libraryTab, notificationsPage, queueView, verifyTab } from "../../ui/settingCells";
 import detectionPage from "../../../ui/setting/detection/DetectionOverview.svelte?raw";
 import openSubtitlesPage from "../../../ui/setting/OpenSubtitlesTab.svelte?raw";
 import ffmpegPage from "../../../ui/setting/FfmpegTab.svelte?raw";
@@ -86,4 +86,5 @@ it("Pages de Nommage : chaque réglage cherché existe, dans le bon onglet", () 
   }
   expect(["Comment nommer", "Blocs du nom", "Entre les blocs", "Modèle en texte", "Titre", "Tous les blocs et leurs écritures"].map(templateTab)).toEqual(["model", "model", "model", "text", "formats", "formats"]);
   expect(["Règles", "Tester les règles", "Alias de région"].map(langTagsTab)).toEqual(["rules", "rules", "aliases"]);
+  expect(RENAMING_INDEX.filter((e) => e.window === "renaming-exclusions").map((e) => exclusionsTab(e.anchor ?? e.label))).toEqual(["groups", "tags", "providers", "sources"]);
 });
