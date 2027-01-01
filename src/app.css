@@ -238,7 +238,7 @@
   --notice-w-md: 480px;
   --notice-w-lg: 640px;
   --quicklook-thumb-w: 112px; /* … image 16:9 de la vidéo, quand l'œuvre n'a pas d'affiche */
-  --statusbar-h: 56px; /* barre de rendu du bas (.progress-dock, direction Studio : commandes + texte + barre segmentée) : les fenêtres d'outils ne la recouvrent jamais */
+  --statusbar-h: 60px; /* barre du bas (.progress-dock) : avancement du lot au bord supérieur, état, chiffres et commandes ; les fenêtres d'outils ne la recouvrent jamais */
 }
 
 /* Repli opaque de Mica (audit design §3.8) : sans effet Mica (Windows 10, Windows 11 avant 22H2, économiseur de batterie, transparence

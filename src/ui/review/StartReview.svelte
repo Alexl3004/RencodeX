@@ -293,9 +293,9 @@
   }
 
   // ── Carte du lot et durée : fichiers inclus seulement ──
+  const known = $derived(runRows.map((r) => ({ sourceMb: r.sizeMb, e: estimates.get(r.key) ?? null })));
+  const total = $derived(sizeTotal(known.map(({ sourceMb, e }) => ({ sourceMb, outMb: e ? (e.kind === "encode" ? e.expectedMb : e.sourceMb) : null, done: false }))));
   const story = $derived.by(() => {
-    const known = runRows.map((r) => ({ sourceMb: r.sizeMb, e: estimates.get(r.key) ?? null }));
-    const total = sizeTotal(known.map(({ sourceMb, e }) => ({ sourceMb, outMb: e ? (e.kind === "encode" ? e.expectedMb : e.sourceMb) : null, done: false })));
     if (rows.length === 0) return { big: "Aucun fichier à lancer", aside: "", line: "Cochez au moins un fichier", fill: null };
     if (runRows.length === 0) return { big: "Aucun fichier à encoder", aside: "", line: "La raison est dans « À vérifier »", fill: null };
     return sizeStory(totalSourceMb(runRows), total.outMb, new Set(known.map(({ e }) => e?.kind ?? "")));
@@ -707,7 +707,8 @@
   function cancel() { recap?.settle(null); }
   // Le bouton « Lancer » vit dans la barre du bas (même place que le clic qui a ouvert la revue).
   $effect(() => {
-    startRecapUi.setLauncher(recap ? { label: startLabel, disabled: runRows.length === 0, run: confirm } : null);
+    startRecapUi.setLauncher(recap ? { label: startLabel, disabled: runRows.length === 0, run: confirm,
+      gainMb: total.outMb === null ? null : total.sourceMb - total.outMb, endAt: lotSecs === null ? null : now + lotSecs * 1000 } : null);
   });
   $effect(() => () => startRecapUi.setLauncher(null));
   // La revue occupe la zone centrale : une page ouverte maintenant resterait cachée derrière. On le dit au lieu de l'ouvrir.

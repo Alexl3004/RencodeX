@@ -252,7 +252,7 @@
            (Lancer, Pause, Annuler…) sont dans la barre d'état. -->
       <NoticeBar />
       <div class="progress-dock">
-        <ProgressStrip onOpenEncoding={() => windows.open({ id: "encoding-presets" })} />
+        <ProgressStrip />
       </div>
     </div>
   </div>
@@ -335,7 +335,7 @@
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    height: var(--statusbar-h, 56px); /* barre de rendu : commandes du lot + ligne de texte + barre segmentée */
+    height: var(--statusbar-h); /* barre du bas : avancement, état, chiffres, commandes du lot */
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
     background: var(--bar-bg);

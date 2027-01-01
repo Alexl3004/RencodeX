@@ -25,7 +25,7 @@ export async function goToQueue(): Promise<void> {
 /** Une page, le Studio ou la fiche cachent la file, donc aussi la synthèse et le lot en cours. */
 const queueCovered = (): boolean => !!windows.current || !!syncView.current || !!ficheView.current;
 
-/** Bouton « Synthèse » : ouvre ou ferme la synthèse ; depuis une autre page, revient d'abord à la file. */
+/** Bouton « Voir le bilan » : ouvre ou ferme la synthèse ; depuis une autre page, revient d'abord à la file. */
 export async function toggleBatchSummary(): Promise<void> {
   if (!queueCovered() && batchSummaryUi.opened) { batchSummaryUi.close(); return; }
   await goToQueue();

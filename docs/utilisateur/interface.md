@@ -109,6 +109,16 @@ Ces choix sont retenus d'un lancement à l'autre (voir [Stockage](configuration.
 - **Œuvres (à gauche) :** un clic affiche une œuvre seule, avec sa fiche (taille prévue, gain, durée, avancement) ; « Toute la file » revient à la liste complète. Sous 1 320 px de large, seules les affiches restent ; sous 1 100 px, la colonne se replie.
 - **Liste :** un panneau par œuvre, avec son gain et son préréglage ; un film seul tient sur une ligne. La densité et les colonnes se règlent dans Apparence › File d'attente. La flèche à côté de « Liste / Grille » règle la disposition : lignes ou taille des éléments, image et titre dans les lignes.
 
+### Barre du bas
+
+Toujours visible. Le trait sur son bord supérieur montre l'avancement du lot, un segment par fichier (vert : terminé, rouge : échec) ; pendant et après un lot, un clic sur un segment affiche le fichier, un clic droit ouvre son menu.
+
+- **À gauche :** l'état en clair (« 12 fichiers prêts », « 5 sur 12 · 38 % », « 10 sur 12 réussis »), puis les tailles ou le fichier en cours.
+- **Chiffres :** place à gagner et durée estimée avant le lot ; vitesse, reste et heure de fin pendant ; place gagnée et durée après.
+- **Voir le lot / Voir le bilan :** ouvre l'écran correspondant ; un second clic revient à la file.
+- **N à voir :** contrôles avant encodage et fichiers en échec réunis ; un clic ouvre la liste, « Montrer » affiche le fichier.
+- **À droite :** l'action du moment (Vérifier et lancer, Pause, Reprendre, Réessayer, Voir le bilan).
+
 ### Fiche détaillée
 
 Double-clic sur un fichier de la file, ou bouton d'agrandissement de l'inspecteur. `Échap` ou **Retour à la file** la ferment ; `‹` `›` passent au fichier voisin. La page ne défile pas, quelle que soit la taille de la fenêtre.

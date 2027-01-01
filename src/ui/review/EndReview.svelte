@@ -11,7 +11,7 @@
       de la file) ; icône de dossier en bout de ligne, au survol et au clavier ;
     · à droite, « Bilan » : espace économisé, résultat (vérification, qualité, vitesse), et maintenant (réessayer, originaux
       à la Corbeille, retirer, exporter le rapport), moyennes de la machine pendant le lot, pauses exclues.
-  Ouverte par le store d'encodage en fin de lot (réglage « Synthèse de fin ») ou par « Synthèse » dans la barre du bas
+  Ouverte par le store d'encodage en fin de lot (réglage « Synthèse de fin ») ou par « Voir le bilan » dans la barre du bas
   (`batchSummaryUi`). Ne calcule rien de métier : mêmes modèles que l'ancienne synthèse (buildBatchSummary, export…).
 -->
 <script lang="ts">

@@ -46,7 +46,7 @@
       <ServiceRow wrap label="Lot en cours au lancement" detail="Fichier en cours, bilan en direct et tableau du lot. Désactivé, la file reste affichée et le lot s'ouvre depuis la barre du bas.">
         <Switch checked={encoder.batchRunAuto} label="Afficher le lot en cours au lancement d'un lot" onchange={(v) => encoder.setBatchRunAuto(v)} />
       </ServiceRow>
-      <ServiceRow wrap label="Synthèse à la fin d'un lot" detail="S'ouvre seule pour les lots de plusieurs fichiers, sauf si vous annulez. Sinon, le bouton « Synthèse » du bandeau l'ouvre.">
+      <ServiceRow wrap label="Synthèse à la fin d'un lot" detail="S'ouvre seule pour les lots de plusieurs fichiers, sauf si vous annulez. Sinon, le bouton « Voir le bilan » de la barre du bas l'ouvre.">
         <Switch checked={encoder.batchSummaryAuto} label="Ouvrir automatiquement la synthèse à la fin d'un lot" onchange={(v) => encoder.setBatchSummaryAuto(v)} />
       </ServiceRow>
       <ServiceRow wrap label="Rapport à la fin d'un fichier" detail="L'inspecteur passe de « Pistes » à « Résumé » dès que le fichier affiché se termine, s'il est le seul inspecté.">

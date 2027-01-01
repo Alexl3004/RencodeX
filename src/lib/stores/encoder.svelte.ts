@@ -505,7 +505,7 @@ function createEncoder() {
       const before = new Set(filesStore.files.map((f) => f.path));
       const known = [...new Set(paths)].filter((p) => before.has(p));
       await filesStore.addFiles(paths);
-      // Nouveaux fichiers pour le prochain lot : retour à la file, l'ancien bilan reste derrière « Synthèse ».
+      // Nouveaux fichiers pour le prochain lot : retour à la file, l'ancien bilan reste derrière « Dernier bilan ».
       if (filesStore.files.some((f) => !before.has(f.path))) batchSummaryUi.close();
       if (known.length > 0) {
         const added = filesStore.files.filter((f) => !before.has(f.path)).length;

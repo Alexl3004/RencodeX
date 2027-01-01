@@ -564,7 +564,7 @@ function createEncodingStore() {
       }
 
       // Un lot de plusieurs fichiers ouvre son bilan seul (réglable : Paramètres › Notifications) : la revue de fin de
-      // lot, à la place de la file. Sinon elle reste accessible depuis le bouton « Synthèse » du bandeau du bas.
+      // lot, à la place de la file. Sinon elle reste accessible depuis le bouton « Voir le bilan » de la barre du bas.
       // Annulé à la main : la synthèse s'ouvre aussi (elle propose de relancer), sauf si un autre lot est déjà parti
       // (`encoding` est retombé à faux dès l'annulation).
       const replaced = manuallyCancelled && encoding;
