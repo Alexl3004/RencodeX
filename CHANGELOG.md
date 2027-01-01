@@ -2,6 +2,12 @@
 
 Les changements notables de RenCodeX, du plus récent au plus ancien. Le détail de chaque version majeure ou mineure est dans [docs/releases/](docs/releases/) ; les binaires et notes de chaque version sont sur la [page des releases](https://github.com/Alexl3004/RencodeX/releases).
 
+## [2.5.1](https://github.com/Alexl3004/RencodeX/releases/tag/v2.5.1) — 2027-01-01 · L'application démarre de nouveau
+
+La 2.5.0 s'arrêtait dès l'ouverture avec le message « Impossible d'ouvrir la base de données ». La 2.5.1 corrige cette panne et quelques défauts plus petits.
+
+Détail : [docs/releases/2.5.1.md](docs/releases/2.5.1.md).
+
 ## [2.5.0](https://github.com/Alexl3004/RencodeX/releases/tag/v2.5.0) — 2027-01-01 · Une app redessinée, de la file d'attente au bilan
 
 La 2.5 redessine presque tous les écrans : chacun annonce son état en haut et utilise toute la fenêtre. Le bot Discord gagne une page plus claire, et la pause répond enfin à tout moment.
