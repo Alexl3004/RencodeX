@@ -4,7 +4,6 @@
   Reprend la grille de `FileListRow` (mêmes marges, mêmes largeurs de colonnes via `--col-*`)
   pour que chaque titre reste au-dessus de sa colonne. Un clic sur un titre suit le cycle de `nextSort` :
   croissant → décroissant → aucun tri (ordre de la file). `aria-sort` sur le titre de la colonne triée.
-  `gutter` = largeur de la barre de défilement de la liste, compensée pour garder l'alignement.
   `disabled` : liste vide (squelette seul, l'état vide ou l'analyse s'affichent dessous) — titres grisés, aucun tri possible.
   Les colonnes Taille et Sous-titres disparaissent aux mêmes largeurs que dans les lignes (requêtes de conteneur).
   Résolution : titre fixe (pas de clé de tri), affiché seulement en mode « une ligne », comme la colonne de FileListRow.
@@ -18,10 +17,9 @@
   interface Props {
     sort: SortState;
     onsort: (key: SortKey) => void;
-    gutter?: number;
     disabled?: boolean;
   }
-  let { sort, onsort, gutter = 0, disabled = false }: Props = $props();
+  let { sort, onsort, disabled = false }: Props = $props();
 
   const nameCol = FILE_COLUMNS[0];
   const sideCols = FILE_COLUMNS.slice(1);
@@ -52,7 +50,7 @@
   </div>
 {/snippet}
 
-<div class="chead-wrap" role="none" style:padding-right="{gutter}px">
+<div class="chead-wrap" role="none">
   <div class="chead" role="row">
     {@render head(nameCol)}
     <div class="chead-side" role="none">
@@ -72,24 +70,24 @@
     container-name: frow;
     flex-shrink: 0;
     box-sizing: border-box;
-    background: var(--head-bg);  /* même bandeau que les onglets de l'inspecteur, en face */
-    border-bottom: 1px solid var(--head-line);
+    /* Sans fond : les titres sont posés au-dessus des panneaux d'œuvre. */
+    margin-top: var(--sp-2);
   }
   /* Même grille que .frow (FileListRow) : mêmes marges. */
   .chead {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    column-gap: var(--sp-6);
+    column-gap: var(--sp-5);
     box-sizing: border-box;
-    height: var(--head-h);
-    padding: 0 var(--sp-5) 0 calc(var(--sp-5) + var(--sp-1));
+    height: calc(var(--ctl-h-sm) + var(--sp-2));
+    padding: 0 calc(var(--sp-4) + 1px) 0 calc(var(--sp-5) + 1px);
   }
   /* « Nom » aligné sur le nom des lignes, décalé de la case de sélection (place réservée). */
-  .chead > .chead-cell:first-child { padding-left: var(--sel-gutter); }
-  .chead-side { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
-  .chead-size { min-width: var(--col-size); display: flex; justify-content: flex-end; }
-  .chead-audio, .chead-subs { min-width: var(--col-lang); display: flex; justify-content: flex-start; }
+  .chead > .chead-cell:first-child { padding-left: calc(var(--row-sel) + var(--sp-5)); }
+  .chead-side { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-5); min-width: 0; padding-right: calc(var(--row-more) + var(--sp-5)); }
+  .chead-size { width: var(--col-size); flex: none; display: flex; justify-content: flex-start; }
+  .chead-audio, .chead-subs { width: var(--col-lang); flex: none; display: flex; justify-content: flex-start; }
   /* Même cadrage que .frow-status : colonne État alignée à gauche. */
   .chead-status { min-width: var(--col-state); max-width: var(--col-state); display: flex; justify-content: flex-start; }
   .chead-status :global(.btn.chead-btn) { margin-left: calc(var(--sp-2) * -1); }
@@ -101,14 +99,14 @@
   :global(html[data-qd~="col-duration-on"]) .chead-duration { display: flex; }
   :global(html[data-qd~="col-preset-on"]) .chead-preset { display: flex; }
   :global(html[data-qd~="col-res-off"]) .chead-res { display: none; }
-  /* Miniature dans les lignes (collée au bord gauche) : « Nom » commence après sa largeur + l'écart de colonne, moins la
-     marge gauche déjà posée par .chead. La case de sélection est alors sur l'image : pas de place réservée devant le nom. */
-  .chead-wrap { --rthumb-h: var(--list-row-h, var(--row-h-done, 56px)); --name-shift: calc(var(--sp-6) - var(--sp-5) - var(--sp-1)); }
-  :global(html[data-qd~="thumb-capture"]) .chead > .chead-cell:first-child { padding-left: calc(var(--rthumb-h) * 16 / 9 + var(--name-shift)); }
-  :global(html[data-qd~="thumb-poster"]) .chead > .chead-cell:first-child { padding-left: calc(var(--rthumb-h) * 2 / 3 + var(--name-shift)); }
+  /* Miniature dans les lignes : « Nom » commence après la case, l'image et leurs écarts. */
+  .chead-wrap { --rthumb-h: calc(var(--list-row-h, var(--row-h-done, 52px)) - 2 * var(--sp-2) - 2px); }
+  :global(html[data-qd~="thumb-capture"]) .chead > .chead-cell:first-child { padding-left: calc(var(--row-sel) + 2 * var(--sp-5) + var(--rthumb-h) * 16 / 9); }
+  :global(html[data-qd~="thumb-poster"]) .chead > .chead-cell:first-child { padding-left: calc(var(--row-sel) + 2 * var(--sp-5) + var(--rthumb-h) * 2 / 3); }
   .chead-static { font-size: var(--fs-caption); color: var(--color-subtext); white-space: nowrap; }
-  @container frow (width < 760px) { .chead-size { display: none; } }
-  @container frow (width < 640px) { .chead-subs { display: none; } }
+  @container frow (width < 800px) { .chead-subs { display: none; } }
+  @container frow (width < 700px) { .chead-audio { display: none; } }
+  @container frow (width < 590px) { .chead-size { display: none; } }
   :global(html[data-qd~="col-size-off"]) .chead-size,
   :global(html[data-qd~="col-audio-off"]) .chead-audio,
   :global(html[data-qd~="col-subs-off"]) .chead-subs { display: none; }

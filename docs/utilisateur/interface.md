@@ -102,6 +102,13 @@ Les images tirées de la source sont **floutées par défaut** pour ne rien dév
 
 Ces choix sont retenus d'un lancement à l'autre (voir [Stockage](configuration.md#stockage--configuration)).
 
+### File d'attente
+
+- **En-tête :** nombre de fichiers prêts, place à gagner, durée estimée, puis ce qui demande un regard (à vérifier, échecs). À droite : recherche, **Ajouter** et les autres actions.
+- **Onglets :** un par état présent dans la file (Tous, Prêts, À vérifier, Terminés, Échecs…), avec son nombre de fichiers. À droite : filtres, tri, groupement, liste ou vignettes. Pendant une sélection, cette ligne montre les actions sur les fichiers choisis.
+- **Œuvres (à gauche) :** un clic affiche une œuvre seule, avec sa fiche (taille prévue, gain, durée, avancement) ; « Toute la file » revient à la liste complète. Sous 1 320 px de large, seules les affiches restent ; sous 1 100 px, la colonne se replie.
+- **Liste :** un panneau par œuvre, avec son gain et son préréglage ; un film seul tient sur une ligne. La densité et les colonnes se règlent dans Apparence › File d'attente.
+
 ## Apparence & thèmes
 
 Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` (`rencodex.appearance`, `theme`, `accentColor`, `bgColor`) et inclus dans l'export de configuration (section `appearance`).
@@ -168,7 +175,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 | File d'attente              | `Alt+↑` / `Alt+↓`                       | Monter / descendre le fichier dans la file                       |
 |                             | `F8` / `Maj+F8`                         | Fichier suivant / précédent à revoir (erreur, ignoré, vérification en avertissement ou en échec) |
 |                             | `Ctrl+J`                                | Aller au fichier en cours d'encodage                             |
-|                             | `Ctrl+G` / `Ctrl+B`                     | Basculer liste / vignettes · replier / déplier la colonne de vues |
+|                             | `Ctrl+G` / `Ctrl+B`                     | Basculer liste / vignettes · replier / déplier la colonne des œuvres |
 |                             | `Ctrl+←` / `Ctrl+→`                     | Replier / déplier tous les groupes                               |
 |                             | `Ctrl+Maj+Retour arrière`               | Retirer les fichiers terminés (annulable)                        |
 | Inspecteur (fichier focalisé) | `I` · `A` · `P`                       | Avancé, Sortie, Pistes                                           |

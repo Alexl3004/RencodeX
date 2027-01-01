@@ -168,9 +168,9 @@
   --fiche-row-h: calc(var(--ctl-h-sm) + 6px);             /* fiche détaillée : lignes des listes Studio et Avancé, 30 px */
   --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
   --page-tabs-body-min: 420px;                            /* page à onglets : hauteur mini du contenu ; en dessous, la page entière défile */
-  --col-size: 124px;                                     /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête). Taille : « source barrée → sortie » sur une ligne */
+  --col-size: 136px;                                     /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête). Taille : « source barrée → sortie » sur une ligne */
   --col-res: 48px;                                       /* colonne Résolution (mode une ligne seulement) */
-  --col-lang: 64px;
+  --col-lang: 88px;
   --col-state: 112px;
   --col-dur: 56px;                                       /* colonne Durée (facultative, Apparence › Affichage de la file) */
   --col-preset: 112px;                                   /* colonne Préréglage (facultative) */
@@ -229,7 +229,12 @@
   --rail-w: 48px;     /* rail d'icônes à gauche (direction Studio) : espaces de travail, fond Mica comme la barre de titre */
   --rail-btn: 36px;   /* bouton carré d'un rail d'icônes : AppRail */
   --rail-ico: 20px;   /* icône d'un rail d'icônes (les deux rails) */
-  --views-w: 216px;   /* colonne de vues de la file (Vues, Œuvres, Sortie), repliable */
+  --space-nav-w: 216px;   /* navigation d'un espace (Paramètres, Encodage…), SpaceView */
+  --views-w: 232px;   /* colonne des œuvres de la file, repliable */
+  --views-w-narrow: 56px;   /* la même, affiches seules (fenêtre étroite) */
+  --row-sel: 16px;   /* file : case de sélection, colonne à part devant la miniature */
+  --row-more: 28px;   /* file : bouton « ⋯ » en bout de ligne */
+  --grp-h: calc(max(var(--row-h, 44px) * 1.25, 48px) + var(--sp-4));   /* file : en-tête d'œuvre, écart au-dessus du panneau compris (fenêtrage) */
   --quicklook-w: 440px; /* aperçu rapide d'un fichier (QuickLook, double-clic) */
   /* Message flottant (NoticeBar) : largeur choisie dans Paramètres › Notifications › Application. */
   --notice-w-sm: 360px;

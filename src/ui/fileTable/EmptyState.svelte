@@ -1,6 +1,7 @@
 <!--
-  EmptyState (table) — « empty » (direction Studio, écran « vide ») : premier écran au lancement, centré dans la zone de
-  la liste (qui est aussi la zone de dépôt, FileTable).
+  EmptyState (table) — « empty » : premier écran au lancement, sur toute la zone de la liste (qui est aussi la zone de
+  dépôt, FileTable). Zone de dépôt à gauche, réglages et dossiers récents en panneaux à droite ; une seule colonne si la
+  place manque.
     · Zone de dépôt encadrée (filet pointillé) : icône, titre, formats, « Ajouter des fichiers » (accent) et « Ajouter un
       dossier » ;
     · Dossiers récents (#lib/stores/app/recentFolders) : un clic rescanne le dossier (évènement `app:scan-folder`, même
@@ -89,9 +90,9 @@
 </script>
 
 <!-- Remplit toute la hauteur du conteneur parent -->
-<div class="empty-state-full">
+<div class="empty-state-full" class:empty-state-full--board={variant === "empty"}>
   <!-- Région live seulement pour « aucun résultat » (court) : l'état vide complet serait relu en entier. -->
-  <div class="empty-state" role={variant === "no-results" ? "status" : undefined}>
+  <div class="empty-state" class:board={variant === "empty"} role={variant === "no-results" ? "status" : undefined}>
     {#if variant === "empty"}
       <!-- Zone de dépôt : le dépôt fonctionne partout dans la liste, ce cadre ne fait que le montrer. -->
       <div class="drop-zone" data-tour="drop" class:drop-zone--over={dragOver} style:min-height={dragOver && restH ? `${restH}px` : undefined} bind:offsetHeight={() => restH, (h) => { if (!dragOver) restH = h; }}>
@@ -111,9 +112,15 @@
         {#if keyLine}<p class="drop-keys" class:drop-gone={dragOver}>{keyLine}</p>{/if}
       </div>
 
+      <div class="side">
+      <!-- File vide : l'inspecteur est masqué, ses réglages des prochains fichiers sont ici, dans l'ordre de lecture. -->
+      <section class="next panel" data-tour="next-files" class:empty-actions--hidden={dragOver} aria-labelledby="next-title">
+        <h2 class="recent-title" id="next-title">Réglages des prochains fichiers</h2>
+        <NextFilesSettings />
+      </section>
       {#if recentFolders.list.length > 0}
-        <div class="recent" class:empty-actions--hidden={dragOver}>
-          <p class="recent-title">Dossiers récents</p>
+        <section class="recent panel" aria-labelledby="recent-title" class:empty-actions--hidden={dragOver}>
+          <h2 class="recent-title" id="recent-title">Dossiers récents</h2>
           {#each recentFolders.list as f (f.path)}
             <Button variant="ghost" class="recent-row" title="Ajouter les vidéos de {f.path}" onclick={() => rescan(f.path)} oncontextmenu={(e) => openCtx(e, f)}>
               <Folder class="ico" aria-hidden="true" />
@@ -121,14 +128,9 @@
               <span class="recent-count">{f.count} fichier{f.count > 1 ? "s" : ""}</span>
             </Button>
           {/each}
-        </div>
+        </section>
       {/if}
-
-      <!-- File vide : l'inspecteur est masqué, ses réglages des prochains fichiers sont ici, dans l'ordre de lecture. -->
-      <section class="next" data-tour="next-files" class:empty-actions--hidden={dragOver} aria-labelledby="next-title">
-        <p class="recent-title" id="next-title">Réglages des prochains fichiers</p>
-        <NextFilesSettings />
-      </section>
+      </div>
 
     {:else}
       <p class="empty-title empty-title--sm">Aucun fichier ne correspond</p>
@@ -184,6 +186,13 @@
     width: min(560px, 100%);
     text-align: center;
   }
+  /* File vide : deux colonnes de panneaux, pleine hauteur. */
+  .empty-state-full--board { align-items: stretch; justify-content: flex-start; min-height: 0; padding: var(--sp-6) 0 0; container: board / inline-size; }
+  .empty-state.board { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: stretch; gap: var(--sp-6); width: 100%; }
+  .side { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
+  .panel { box-sizing: border-box; padding: var(--sp-6); border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); text-align: left; }
+  .side > :last-child { flex: 1 1 auto; }
+  @container board (width < 860px) { .empty-state.board { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(auto, 1fr) auto; } }
   .empty-title {
     margin: 0;
     font-size: var(--fs-body-lg);
@@ -216,6 +225,8 @@
     align-items: center;
     gap: var(--sp-3);
     padding: calc(var(--sp-7) + var(--sp-5)) var(--sp-6);
+    justify-content: center;
+    background: var(--color-layer-2);
     border: 1px dashed var(--color-border2);
     border-radius: var(--r-card);
     /* Retour au survol de fichiers : couleurs seulement (l'épaisseur du filet change d'un coup, sinon il passerait
@@ -228,7 +239,7 @@
   /* Survol de fichiers (maquette L1-02) : fond plus clair (couche des groupes), filet pointillé épais couleur du texte ;
      boutons, raccourcis et dossiers récents s'effacent en gardant leur place (rien ne saute). */
   .drop-zone--over {
-    border: 2px dashed var(--color-text); background: var(--color-layer-2);
+    border: 2px dashed var(--color-text); background: var(--color-layer-3);
     padding: calc(var(--sp-7) + var(--sp-5) - 1px) calc(var(--sp-6) - 1px);  /* compense le filet de 2 px : le contenu ne bouge pas */
   }
   .drop-zone--over :global(.drop-ico) { color: var(--color-text); }
@@ -238,8 +249,8 @@
   .drop-zone :global(.btn) { gap: var(--sp-3); }
 
   /* Dossiers récents (maquette L1-01) : lignes sans filet, voile au survol, coins arrondis. */
-  .recent { width: 100%; display: flex; flex-direction: column; gap: 1px; margin-top: var(--sp-6); text-align: left; }
-  .recent-title { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .recent { flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; }
+  .recent-title { margin: 0 0 var(--sp-5); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .recent :global(.btn.recent-row) {
     display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
     width: 100%; height: var(--ctl-h-md); min-height: 0; padding: 0 var(--sp-4);
@@ -250,11 +261,5 @@
   /* Chemin tronqué par le DÉBUT : la fin (le nom du dossier) reste lisible. */
   .recent-path { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
   .recent-count { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-
-  /* Réglages des prochains fichiers : séparés des récents par un filet, alignés sur leur retrait (sp-4). */
-  .next { width: 100%; margin-top: var(--sp-6); padding-top: var(--sp-6); border-top: 1px solid var(--color-border); text-align: left; }
-  .next .recent-title { margin-bottom: var(--sp-5); }
-  /* Titre aligné sur « Dossiers récents », lignes alignées sur les icônes des dossiers. */
-  .next :global(.nfs) { padding: 0 var(--sp-4); }
 
 </style>

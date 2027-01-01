@@ -23,7 +23,7 @@ export interface StatusView {
 }
 
 const VIEWS: readonly { key: StatusFilter; label: string; tone: ViewTone }[] = [
-  { key: "all", label: "Tous les fichiers", tone: "neutral" },
+  { key: "all", label: "Tous", tone: "neutral" },
   { key: "ready", label: "Prêts", tone: "neutral" },
   { key: "queued", label: "En file", tone: "neutral" },
   { key: "encoding", label: "En cours", tone: "accent" },
@@ -31,7 +31,7 @@ const VIEWS: readonly { key: StatusFilter; label: string; tone: ViewTone }[] = [
   { key: "check", label: "À vérifier", tone: "warning" },
   { key: "skipped", label: "Ignorés", tone: "warning" },
   { key: "cancelled", label: "Annulés", tone: "warning" },
-  { key: "error", label: "Erreurs", tone: "danger" },
+  { key: "error", label: "Échecs", tone: "danger" },
 ];
 
 export function statusViews(counts: StatusCounts, active: StatusFilter): StatusView[] {
@@ -122,6 +122,9 @@ export interface WorkSummary {
   meta: string;
   /** « Saisons 1 à 3 · 24 épisodes · 18,2 Go » */
   content: string;
+  /** « Saison 1 », « Saisons 1 à 3 » ; vide pour un film ou une saison inconnue. */
+  season: string;
+  year: string;
   /** « 3 terminés · 1 en cours · 1 erreur » (vide si rien n'a commencé). */
   progress: string;
 }
@@ -138,10 +141,12 @@ export function workSummary(w: WorkView, files: readonly AppFile[], pending: Rea
   const meta = [kind, year, remote ? "TMDB" : "Non identifié"].filter(Boolean).join(" · ");
 
   const parts: string[] = [];
+  let season = "";
   if (w.kind === "series") {
     const seasons = [...new Set(files.map((f) => seriesInfo(f)?.season).filter((n): n is number => typeof n === "number"))].sort((a, b) => a - b);
-    if (seasons.length === 1) parts.push(`Saison ${seasons[0]}`);
-    else if (seasons.length > 1) parts.push(`Saisons ${seasons[0]} à ${seasons[seasons.length - 1]}`);
+    if (seasons.length === 1) season = `Saison ${seasons[0]}`;
+    else if (seasons.length > 1) season = `Saisons ${seasons[0]} à ${seasons[seasons.length - 1]}`;
+    if (season) parts.push(season);
     parts.push(plural(files.length, "épisode"));
   }
   const size = files.reduce((n, f) => n + (f.size_mb || 0), 0);
@@ -154,5 +159,5 @@ export function workSummary(w: WorkView, files: readonly AppFile[], pending: Rea
     p.errors > 0 ? plural(p.errors, "erreur") : "",
   ].filter(Boolean).join(" · ");
 
-  return { title: remote?.title?.trim() || w.title, meta, content: parts.join(" · "), progress };
+  return { title: remote?.title?.trim() || w.title, meta, content: parts.join(" · "), season, year, progress };
 }

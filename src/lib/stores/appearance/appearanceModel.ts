@@ -14,7 +14,7 @@ export type Density = "compact" | "normal" | "comfortable";
 /** Lignes de la liste de fichiers : « two » = nom + détails (56 px), « one » = nom seul, façon Explorateur (32 px). */
 export type ListLines = "two" | "one";
 /** Hauteur de base (px) d'une ligne de la liste, avant le facteur de densité. */
-export const LIST_ROW_BASE: Record<ListLines, number> = { two: 56, one: 32 };
+export const LIST_ROW_BASE: Record<ListLines, number> = { two: 52, one: 32 };
 export type FontScale = "small" | "normal" | "large" | "xlarge";
 
 export interface StatusColors {

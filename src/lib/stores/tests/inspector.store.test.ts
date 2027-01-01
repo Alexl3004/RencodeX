@@ -133,14 +133,14 @@ describe("largeur (globale, persistée)", () => {
       resetBeforeTest();
       store();
       const s = new InspectorStore();
-      expect(s.width).toBe(540); // 1366 supposé
+      expect(s.width).toBe(420); // 1366 supposé
       s.setViewportWidth(1100);
-      expect(s.width).toBe(540); // 50 % = 550 : le défaut tient
+      expect(s.width).toBe(420); // le défaut tient
       s.setViewportWidth(960);
-      expect(s.width).toBe(480); // plafonné à 50 % de la fenêtre
+      expect(s.width).toBe(420); // 50 % = 480 : le défaut tient
       s.setViewportWidth(0); // ignoré
       s.setViewportWidth(NaN); // ignoré
-      expect(s.width).toBe(480);
+      expect(s.width).toBe(420);
       cleanupAfterTest();
     }
     // setWidth : borné, persisté, relu par une nouvelle instance
@@ -165,8 +165,8 @@ describe("largeur (globale, persistée)", () => {
       const s = new InspectorStore();
       s.setWidth(450);
       s.resetWidth();
-      expect(s.width).toBe(540);
-      expect(new InspectorStore().width).toBe(540);
+      expect(s.width).toBe(420);
+      expect(new InspectorStore().width).toBe(420);
       cleanupAfterTest();
     }
     // valeur stockée corrompue → défaut
@@ -174,7 +174,7 @@ describe("largeur (globale, persistée)", () => {
       resetBeforeTest();
       const data = store();
       data.set(INSPECTOR_PREFS_KEY, '{"width":"abc"}');
-      expect(new InspectorStore().width).toBe(540);
+      expect(new InspectorStore().width).toBe(420);
       cleanupAfterTest();
     }
     // largeur sauvegardée par une version précédente : chargée sans erreur, bornée

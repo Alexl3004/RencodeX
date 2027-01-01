@@ -5,7 +5,14 @@ import type { AppFile } from "#lib/stores/types";
 import type { FileGroup } from "./sortFilter";
 
 export type GroupItem = { type: "group"; key: string; group: FileGroup; collapsed: boolean };
-export type FileItem = { type: "file"; key: string; file: AppFile; groupKey: string };
+export type FileItem = {
+  type: "file"; key: string; file: AppFile; groupKey: string;
+  /** Place dans le panneau du groupe (coins arrondis) : première ligne d'un groupe sans en-tête, dernière ligne. */
+  first?: boolean;
+  last?: boolean;
+  /** Fichier seul dans son panneau (film), à la hauteur d'un en-tête. */
+  solo?: boolean;
+};
 export type ListItem = GroupItem | FileItem;
 
 export const groupItemKey = (groupKey: string) => `g:${groupKey}`;
@@ -22,6 +29,30 @@ export function flattenGroups(groups: readonly FileGroup[], collapsed: ReadonlyS
     if (grouped) out.push({ type: "group", key: groupItemKey(g.key), group: g, collapsed: isCollapsed });
     if (isCollapsed) continue;
     for (const file of g.files) out.push({ type: "file", key: fileItemKey(file.path), file, groupKey: g.key });
+  }
+  return out;
+}
+
+/** Présentation d'un groupe dans la liste : en-tête + lignes, lignes sans en-tête, ou un panneau par fichier. */
+export type GroupLook = "panel" | "headless" | "solo";
+
+/**
+ * Comme `flattenGroups`, avec la place de chaque fichier dans son panneau. Un groupe « headless » ou « solo » n'a pas
+ * d'en-tête, donc rien pour le déplier : son repli est ignoré.
+ */
+export function panelItems(groups: readonly FileGroup[], collapsed: ReadonlySet<string>, look: (g: FileGroup) => GroupLook): ListItem[] {
+  const out: ListItem[] = [];
+  for (const g of groups) {
+    const l = look(g);
+    if (l === "panel") {
+      const isCollapsed = collapsed.has(g.key);
+      out.push({ type: "group", key: groupItemKey(g.key), group: g, collapsed: isCollapsed });
+      if (isCollapsed) continue;
+    }
+    g.files.forEach((file, i) => out.push({
+      type: "file", key: fileItemKey(file.path), file, groupKey: g.key,
+      first: l === "headless" && i === 0, last: l !== "solo" && i === g.files.length - 1, solo: l === "solo",
+    }));
   }
   return out;
 }

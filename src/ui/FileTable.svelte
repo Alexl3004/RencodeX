@@ -16,7 +16,7 @@
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import GroupContextMenu from "#components/menus/GroupContextMenu.svelte";
   import WorkContextMenu from "#components/menus/WorkContextMenu.svelte";
-  import { workKeyOf, type WorkView } from "#lib/fileTable/queueViewsModel";
+  import { filesOfWork, workKeyOf, workViews, type WorkView } from "#lib/fileTable/queueViewsModel";
   import QueueContextMenu from "#components/menus/QueueContextMenu.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
   import { notice } from "#lib/stores/app/notice.svelte";
@@ -36,12 +36,14 @@
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
   import GroupHeader from "#components/fileTable/GroupHeader.svelte";
   import QueueBar from "#components/fileTable/QueueBar.svelte";
+  import QueueChips from "#components/fileTable/QueueChips.svelte";
+  import WorkSheet from "#components/fileTable/WorkSheet.svelte";
   import { QueueFilters, STATUS_FILTER_LABELS, codecLabel, resolutionLabel } from "#lib/fileTable/queueFilters.svelte";
   import { GRID_STYLE_OPTIONS, GROUP_OPTIONS, SORT_OPTIONS, applySortChoice, sortChoiceOf } from "#lib/fileTable/queueBarOptions";
   import { onMount, onDestroy, tick, untrack } from "svelte";
   import { Upload } from "@lucide/svelte";
-  import { computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles, computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy, seriesInfo, type GroupBy, type SortKey } from "#lib/fileTable/sortFilter";
-  import { flattenGroups, visualFiles as toVisualFiles, collapsedFilePaths, countHiddenSelected, precedingGroupIndexes, itemIndexOfFile, type ListItem, type GroupItem } from "#lib/fileTable/listItems";
+  import { computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles, computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy, seriesInfo, isWorkGroupKey, isMovieGroupKey, type FileGroup, type GroupBy, type SortKey } from "#lib/fileTable/sortFilter";
+  import { flattenGroups, panelItems, visualFiles as toVisualFiles, collapsedFilePaths, countHiddenSelected, precedingGroupIndexes, itemIndexOfFile, type GroupLook, type ListItem, type GroupItem } from "#lib/fileTable/listItems";
   import { CUSTOM_LABEL, CUSTOM_PRESET, filePresetCell } from "#lib/stores/encoding/filePreset";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { describeActiveFilters } from "#lib/fileTable/activeFilters";
@@ -88,7 +90,7 @@
   let viewH = $state(600);
   // Formats affichés dans l'overlay de dépôt : même source que le filtre réel (VIDEO_EXTENSIONS).
   const DROP_FORMATS = VIDEO_EXTENSIONS.join(" · ");
-  let rowH = $state(56);
+  let rowH = $state(52);
   // Largeur de la barre de défilement de la liste : l'en-tête de colonnes (hors zone défilante) la compense pour rester aligné.
   let scrollGutter = $state(0);
   $effect(() => {
@@ -154,7 +156,7 @@
 
   // ── Filtres codec / résolution / préréglage ───────────────────────────────
 
-  // Le filtre de statut se choisit dans la colonne de vues (QueueViews), qui écrit le store : on le reprend ici.
+  // Le filtre de statut peut aussi être écrit dans le store (ailleurs que dans la barre) : on le reprend ici.
   $effect(() => {
     const st = tableView.filters.status;
     untrack(() => { if (st !== filters.status) filters.status = st; });
@@ -286,9 +288,16 @@
   let dropWorkTitle = $derived(queueLayout.rowTitle === "auto" ? workGrouped : queueLayout.rowTitle !== "work");
   let showEpisodeTitle = $derived(queueLayout.rowTitle === "episode");
   let groups = $derived(groupFiles(filteredFiles, groupBy, pendingPaths));
-  let collapsedKeys = $derived(new Set(tableView.collapsed));
+  // Présentation des groupes : œuvre affichée seule = sa fiche remplace l'en-tête ; liste : un film seul, ou un fichier « Sans série »,
+  // est un panneau à lui seul. Ces groupes n'ont pas d'en-tête, donc pas de repli.
+  const grid = $derived(queueLayout.value === "grid");
+  let soloWork = $derived(workFilter ? workViews(encoder.files).find((w) => w.key === workFilter) ?? null : null);
+  const lookOf = (g: FileGroup): GroupLook =>
+    !grouped || (soloWork && groups.length === 1) ? "headless" : !grid && workGrouped && (!isWorkGroupKey(g.key) || (isMovieGroupKey(g.key) && g.files.length === 1)) ? "solo" : "panel";
+  let foldable = $derived(groups.filter((g) => lookOf(g) === "panel"));
+  let collapsedKeys = $derived(new Set(tableView.collapsed.filter((k) => foldable.some((g) => g.key === k))));
   // Liste aplatie {group | file} : c'est ELLE qui est fenêtrée (les en-têtes comptent comme des lignes à part entière).
-  let items = $derived<ListItem[]>(flattenGroups(groups, collapsedKeys, grouped));
+  let items = $derived<ListItem[]>(panelItems(groups, collapsedKeys, lookOf));
   // Fichiers visibles dans l'ordre affiché : base de la plage Shift et de la navigation clavier (groupes repliés ignorés).
   let visualFiles = $derived(toVisualFiles(items));
   let hiddenPaths = $derived(collapsedFilePaths(groups, collapsedKeys, grouped));
@@ -323,16 +332,24 @@
   // côté) ; le `padding` haut / bas de la liste garde la hauteur totale, donc la barre de défilement reste juste.
   // Lignes de fichiers : hauteur fixe (`rowH`, mesurée) ; en-têtes de groupe : hauteur fixe aussi (`groupH`, mesurée).
   // Tri, filtres et sélections travaillent sur `filteredFiles` / `visualFiles` ; seul le DOM est fenêtré.
-  // En-têtes collants : tous `position: sticky; top: 0` dans la même liste ; le dernier qui a dépassé le haut recouvre les
+  // En-têtes (et films seuls) collants : tous `position: sticky; top: −écart` dans la même liste ; le dernier qui a dépassé le haut recouvre les
   // précédents (même hauteur, fond opaque). Si l'en-tête du groupe courant est sorti de la fenêtre montée, on le remonte
   // devant la fenêtre (`pinnedGroup`) pour qu'il reste collé.
-  let groupH = $state(32);
-  let offsets = $derived(buildOffsets(items.map((it) => it.type === "group"), rowH, groupH));
-  let win = $derived(computeItemWindow(offsets, scrollTop, viewH));
+  let groupH = $state(63);
+  /** En-têtes d'œuvre et films seuls : même hauteur, écart au-dessus du panneau compris. */
+  const isTall = (it: ListItem) => it.type === "group" || !!it.solo;
+  /** Écart au-dessus d'un panneau (--sp-4) : il défile, l'en-tête collant ne garde que le reste. */
+  const PANEL_GAP = 8;
+  const stickyH = $derived(foldable.length > 0 ? groupH - PANEL_GAP : 0);
+  /** Haut de la liste dans la zone défilante (fiche de l'œuvre au-dessus). */
+  let listTop = $state(0);
+  let offsets = $derived(buildOffsets(items.map(isTall), rowH, groupH));
+  let win = $derived(computeItemWindow(offsets, Math.max(0, scrollTop - listTop), viewH));
   let virtual = $derived(win.virtual);
   let groupOf = $derived(precedingGroupIndexes(items));
   let pinnedGroup = $derived.by((): ListItem | null => {
-    if (!win.virtual || win.start === 0 || items[win.start]?.type !== "file") return null;
+    const first = items[win.start];
+    if (!win.virtual || win.start === 0 || first?.type !== "file" || first.solo) return null;
     const gi = groupOf[win.start];
     return gi >= 0 && gi < win.start ? items[gi] : null;
   });
@@ -361,10 +378,14 @@
   // redimensionnement (voir le ResizeObserver plus haut). Toutes les lignes ont la même hauteur (hauteur fixe, bordure
   // comprise), tous les en-têtes aussi.
   function measureLayout() {
-    const row = listEl?.querySelector<HTMLElement>("[data-file-path]");
+    if (listEl && scrollEl) {
+      const top = listEl.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop;
+      if (Math.abs(top - listTop) > 0.5) listTop = top;
+    }
+    const row = listEl?.querySelector<HTMLElement>(".frow-wrap:not(.frow-wrap--solo) [data-file-path]");
     const h = row?.getBoundingClientRect().height ?? 0;
     if (h > 0 && Math.abs(h - rowH) > 0.5) rowH = h;
-    const head = listEl?.querySelector<HTMLElement>("[data-group-header]");
+    const head = listEl?.querySelector<HTMLElement>("[data-group-header], .frow-wrap--solo");
     const gh = head?.getBoundingClientRect().height ?? 0;
     if (gh > 0 && Math.abs(gh - groupH) > 0.5) groupH = gh;
   }
@@ -386,8 +407,8 @@
 
   /** Replie / déplie un groupe. Replier l'en-tête collant d'un long groupe ramène son en-tête en haut de la zone visible. */
   // Tout replier / tout déplier (liste groupée) : boutons à côté de « Grouper ».
-  const allCollapsed = $derived(grouped && groups.length > 0 && groups.every((g) => collapsedKeys.has(g.key)));
-  const noneCollapsed = $derived(groups.every((g) => !collapsedKeys.has(g.key)));
+  const allCollapsed = $derived(foldable.length > 0 && foldable.every((g) => collapsedKeys.has(g.key)));
+  const noneCollapsed = $derived(collapsedKeys.size === 0);
   // Repli / dépli en cours : la liste anime alors les lignes qui entrent / sortent (listAnimate, mode file). Hors de
   // cette fenêtre (ajout d'un lot, analyse), les nouvelles lignes apparaissent sans animation.
   let groupToggling = false;
@@ -422,7 +443,7 @@
   function toggleGroup(key: string) {
     const idx = items.findIndex((it) => it.type === "group" && it.group.key === key);
     const wasOpen = idx >= 0 && !(items[idx] as Extract<ListItem, { type: "group" }>).collapsed;
-    const top = idx >= 0 ? offsets[idx] : 0;
+    const top = idx >= 0 ? listTop + offsets[idx] + (grid ? 0 : PANEL_GAP) : 0;
     markGroupToggle();
     tableView.toggleCollapsed(key);
     if (wasOpen && scrollEl && top < scrollEl.scrollTop) {
@@ -455,7 +476,7 @@
       idx = f ? itemIndexOfFile(items, f.path) : -1;
     }
     if (idx < 0) return;
-    scrollEl.scrollTo({ top: offsets[idx], behavior: scrollBehavior() });
+    scrollEl.scrollTo({ top: listTop + offsets[idx], behavior: scrollBehavior() });
   }
 
   /** Colonne de vues › Œuvres › un film : déplie son groupe s'il est replié, le sélectionne et le fait apparaître. */
@@ -641,7 +662,6 @@
   // Position calculée depuis les hauteurs (lignes et en-têtes) : valable avec ou sans fenêtrage, y compris pour une ligne
   // hors fenêtre (donc absente du DOM). L'en-tête collant masque le haut de la zone visible : on le déduit.
   // ── Vue grille (direction Studio) : mêmes items (groupes, repli, filtres, tri) rangés en tuiles ──
-  let grid = $derived(queueLayout.value === "grid");
   let blocks = $derived(grid ? gridBlocks(items) : []);
   /** Rangées de la grille : les grandes œuvres ont leur rangée ; les petites (1 ou 2 fichiers) se suivent côte à côte
    *  sur la même rangée, pour une vraie grille. Leur titre passe sur deux lignes au lieu d'être coupé. */
@@ -671,7 +691,7 @@
     if (!el) return;
     const box = scrollEl.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    const sticky = grouped ? groupH : 0;
+    const sticky = grouped ? groupH - PANEL_GAP : 0;
     if (r.top < box.top + sticky) scrollEl.scrollTop -= box.top + sticky - r.top + 8;
     else if (r.bottom > box.bottom) scrollEl.scrollTop += r.bottom - box.bottom + 8;
   }
@@ -681,8 +701,8 @@
     if (grid) { scrollTileIntoView(path); return; }
     const idx = itemIndexOfFile(items, path);
     if (idx < 0) return;
-    const target = scrollTargetForSpan(offsets[idx], rowH, {
-      scrollTop: scrollEl.scrollTop, clientHeight: scrollEl.clientHeight, stickyH: grouped ? groupH : 0,
+    const target = scrollTargetForSpan(listTop + offsets[idx], isTall(items[idx]) ? groupH : rowH, {
+      scrollTop: scrollEl.scrollTop, clientHeight: scrollEl.clientHeight, stickyH: isTall(items[idx]) ? 0 : stickyH,
     });
     if (target !== null) scrollEl.scrollTo({ top: target, behavior: scrollBehavior() });
   }
@@ -848,6 +868,11 @@
     markGroupToggle();
     tableView.setCollapsed(groups.filter((g) => g.key !== key).map((g) => g.key));
   }
+  /** Affiche l'œuvre du fichier seule, depuis l'en-tête de son panneau. */
+  function isolate(f: AppFile) {
+    tableView.work = workKeyOf(f);
+    if (scrollEl) { scrollEl.scrollTop = 0; scrollTop = 0; }
+  }
   /** « Sélectionner les fichiers prêts » d'un groupe : remplace la sélection, comme Ctrl+A limité au groupe. */
   function selectPaths(paths: string[]) {
     if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
@@ -951,17 +976,36 @@
   />
 {/snippet}
 
+{#snippet workSheet()}
+  {#if soloWork}
+    {@const files = filesOfWork(encoder.files, soloWork)}
+    <WorkSheet work={soloWork} {files} pending={pendingPaths} preset={groupPresetLabel(files)} editable={editableOf(files).length}
+      onpreset={openPresetMenu} onselect={selectPaths}
+      oncontext={(e, work) => { e.preventDefault(); e.stopPropagation(); openWorkCtx({ ...menuPoint(e), work }); }} />
+  {/if}
+{/snippet}
+
 {#snippet groupHeader(item: GroupItem, compact = false)}
   <GroupHeader {item} {compact} {groupBy} preset={groupPresetLabel(item.group.files)} editable={editableOf(item.group.files).length}
-    ontoggle={toggleGroup} oncontext={openGroupCtx} onpreset={openPresetMenu} />
+    ontoggle={toggleGroup} oncontext={openGroupCtx} onpreset={openPresetMenu}
+    onisolate={workGrouped && isWorkGroupKey(item.group.key) && !soloWork && item.group.files.length > 0 ? () => isolate(item.group.files[0]) : undefined} />
 {/snippet}
+
+<!-- Tête de la file, sur toute la largeur de l'espace de travail (grille de +page) : QueueBar. -->
+<QueueBar
+  {filters} {facets} {presetOptionLabel} {statusCounts} solo={!!soloWork}
+  grouped={foldable.length > 0} {allCollapsed} oncollapseall={collapseAll} onexpandall={expandAll}
+  {selMode} selCount={selPaths.size} selFiles={encoder.files.filter((f) => selPaths.has(f.path))} {selSizeMb} {selHidden}
+  onselectall={selectAllReady} onclearselection={clearSelection} onexitselection={exitSelection} onremove={deleteFiles}
+  onclear={clearTable} {renameReady}
+/>
 
 <!-- Zone de dépôt : survol souris via l'action dropTarget (voir lib/actions/dropTarget.ts) ; le dépôt lui-même passe par Tauri. -->
 <div
   role="region"
   aria-label="Liste des fichiers — zone de dépôt"
   data-tour="queue"
-  class="flex flex-col h-full overflow-hidden relative {isDragOver && encoder.files.length > 0 ? 'outline-2 -outline-offset-2 outline-accent' : ''}"
+  class="filetable-slot {isDragOver && encoder.files.length > 0 ? 'outline-2 -outline-offset-2 outline-accent' : ''}"
   use:dropTarget={{
     onenter: () => {
       dragEnterCount++;
@@ -985,15 +1029,6 @@
     </div>
   {/if}
 
-  <!-- Barre de la file (filtres, tri, recherche, sélection) : QueueBar. -->
-  <QueueBar
-    {filters} {facets} {presetOptionLabel} filteredCount={filteredFiles.length}
-    {grouped} {allCollapsed} oncollapseall={collapseAll} onexpandall={expandAll}
-    {selMode} selCount={selPaths.size} {selSizeMb} {selHidden}
-    onselectall={selectAllReady} onclearselection={clearSelection} onexitselection={exitSelection}
-    onclear={clearTable} {renameReady}
-  />
-
   {#if presetMenu}
     {@const current = commonPresetId(presetMenu.files)}
     {@const files = presetMenu.files}
@@ -1015,18 +1050,22 @@
     <AnalysisState variant="banner" done={encoder.analysis.done} total={encoder.analysis.total} oncancel={() => encoder.cancelAnalysis()} />
   {/if}
 
+  {#if encoder.files.length > 0}
+    <QueueChips {filters} {presetOptionLabel} workTitle={soloWork?.title ?? null} shown={filteredFiles.length} total={encoder.files.length} />
+  {/if}
+
   <!-- En-tête de colonnes : tri au clic (hors zone défilante, donc hors virtualisation). Toujours affiché : c'est le squelette du
        tableau, l'état vide, l'analyse en cours et « aucun résultat » s'affichent DANS le tableau, sous l'en-tête (grisé si aucun fichier). -->
   <!-- File vide (maquette L1-01) : pas d'en-têtes de colonnes, seulement la zone de dépôt. -->
-  {#if !grid && encoder.files.length > 0}<ColumnHeader {sort} onsort={sortByColumn} gutter={scrollGutter} />{/if}
+  {#if !grid && encoder.files.length > 0 && !soloWork}<ColumnHeader {sort} onsort={sortByColumn} />{/if}
 
   <!-- Liste -->
   <!-- Un clic dans la liste ne doit pas retirer le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait.
        Le fichier focalisé, lui, reste : l'inspecteur montre toujours un fichier tant que la file en contient. -->
   <!-- Conteneur de défilement sans sémantique propre (role="presentation") : le clic sur le vide, qui retire le détail,
        est un simple raccourci souris. -->
-  <div bind:this={scrollEl} data-file-scroll role="presentation" class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} onfocusin={onListFocus} oncontextmenu={openQueueCtx} onclick={(e) => {
-      if ((e.target as Element).closest(`[${FILE_LIST_ATTR}]`)) return;
+  <div bind:this={scrollEl} data-file-scroll role="presentation" class="file-scroll" style:padding-right="calc(var(--sp-5) - {scrollGutter}px)" onscroll={onScroll} onfocusin={onListFocus} oncontextmenu={openQueueCtx} onclick={(e) => {
+      if ((e.target as Element).closest(`[${FILE_LIST_ATTR}], .sheet-wrap`)) return;
       encoder.setDetailFile(null);
     }}>
     {#if encoder.files.length === 0}
@@ -1038,6 +1077,7 @@
     {:else if filteredFiles.length === 0}
       <EmptyState variant="no-results" activeFilters={activeFilterLabels} onClearFilters={clearFilters} />
     {:else if grid}
+      {@render workSheet()}
       <!-- Grille de vignettes : mêmes en-têtes de groupe (collants), tuiles en rangées ; pas de virtualisation (seules les
            tuiles visibles chargent leur vignette), pas de réordonnancement par glisser-déposer (disponible en liste). -->
       <div class="file-grid file-grid--{queueLayout.gridStyle}" class:file-grid--fixed={fixedCols > 0}
@@ -1048,7 +1088,7 @@
             {#if b.group}{@render groupHeader(b.group)}{/if}
             {#if b.files.length > 0}
               <!-- Retrait, tri, filtre : les tuiles s'effacent et les voisines se replacent (réglage « Lignes du tableau »). -->
-              <div class="tile-grid" use:listAnimate={{ queue: true }} transition:gridFold>
+              <div class="tile-grid" class:tile-grid--alone={!b.group} use:listAnimate={{ queue: true }} transition:gridFold>
                 {#each b.files as file (file.path)}{@render tile(file)}{/each}
               </div>
             {/if}
@@ -1070,6 +1110,9 @@
         {/each}
       </div>
     {:else}
+      {@render workSheet()}
+      <!-- Œuvre seule : les titres de colonnes sont sous sa fiche, au-dessus de ses fichiers. -->
+      {#if soloWork}<ColumnHeader {sort} onsort={sortByColumn} />{/if}
       <!-- Lignes de hauteur fixe. Virtualisée au-delà de VIRTUAL_MIN : le padding haut / bas remplace les lignes non
            montées (la hauteur totale, donc la barre de défilement, reste juste). -->
       <div
@@ -1100,8 +1143,11 @@
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={canDragReorder()}
               editing={editingPath === file.path}
-              workGrouped={dropWorkTitle}
-              kindInGroup={groupBy === "season" || groupBy === "series"}
+              first={item.first}
+              last={item.last}
+              solo={item.solo}
+              workGrouped={dropWorkTitle && !item.solo}
+              kindInGroup={workGrouped && !item.solo}
               odd={oddPaths.has(file.path)}
               {showEpisodeTitle}
               onrowclick={handleRowClick}
@@ -1124,14 +1170,20 @@
   /* La barre au-dessus de la liste (titre, filtres, tri, recherche, « ⋯ ») est dans QueueBar. */
   /* Liste de fichiers : pleine largeur, ne rétrécit pas dans la colonne flex du conteneur de défilement. */
   .file-list { flex: none; width: 100%; box-sizing: border-box; }
+  /* Colonne centrale : marge de l'espace de travail à gauche et à droite ; la barre de défilement tient dans celle de droite. */
+  .filetable-slot { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--sp-5); overflow: hidden; }
+  .file-scroll { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; margin-right: calc(-1 * var(--sp-5)); }
+  .file-scroll::after { content: ""; flex: none; height: var(--sp-5); }
   /* Grille : trame de cellules jointives, sans filets (seule la cellule active a une bordure) ; autant de colonnes de
      --cell-min que la largeur en permet. */
-  .file-grid { flex: none; width: 100%; box-sizing: border-box; padding-bottom: var(--sp-6); }
+  .file-grid { flex: none; width: 100%; box-sizing: border-box; }
   .tile-grid {
     /* Densité (Apparence) : --cell-min et --cell-thumb suivent le même facteur que la hauteur des lignes. */
     display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--cell-min, 300px) * var(--grid-k)), 1fr));
-    padding: var(--sp-2) var(--sp-3);
+    padding: var(--sp-3);
+    border: 1px solid var(--color-border); border-top: 0; border-radius: 0 0 var(--r-card) var(--r-card); background: var(--color-layer-2);
   }
+  .tile-grid--alone { margin-top: var(--sp-4); border-top: 1px solid var(--color-border); border-radius: var(--r-card); }
   /* Taille des éléments (curseur, --grid-k = % / 100) : facteur appliqué à la largeur mini et à l'image. Vignettes
      (image au-dessus) : cellules plus étroites que les cartes, l'image prenant toute la largeur. */
   .file-grid { --grid-k: 1; --grid-shape: 1; }
@@ -1146,13 +1198,14 @@
   :global(html[data-qd~="tile-poster"]) .file-grid--tiles { --grid-shape: 0.42; }
   :global(html[data-qd~="tile-poster"]) .file-grid--fixed :global(.btn.tile:not(.tile--v)) { grid-template-columns: min(calc(var(--cell-thumb, 96px) * var(--grid-k) * 0.6), 40%) minmax(0, 1fr); }
   :global(html[data-qd~="tile-poster"]) .file-grid--fixed.file-grid--tiles :global(.tile-img) { aspect-ratio: 2 / calc(3 * (0.5 + var(--grid-k) / 2)); }
-  :global(html[data-qd~="gap-tight"]) .tile-grid { padding: var(--sp-1) var(--sp-2); }
-  :global(html[data-qd~="gap-loose"]) .tile-grid { gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); }
+  :global(html[data-qd~="gap-tight"]) .tile-grid { padding: var(--sp-3); }
+  :global(html[data-qd~="gap-loose"]) .tile-grid { gap: var(--sp-5); padding: var(--sp-5); }
   :global(html[data-qd~="gap-loose"]) .grp-blk-cells { gap: var(--sp-5); }
 
   /* En-têtes de groupe : GroupHeader. Bloc d'œuvre de la grille (petites œuvres côte à côte) : en-tête compact au-dessus de ses cellules. */
-  .grp-blk { display: flex; flex-direction: column; min-width: 0; }
-  .grp-blk-cells { display: grid; }
+  .tile-grid.tile-grid--packed { gap: var(--sp-4); margin-top: var(--sp-4); padding: 0; border: 0; border-radius: 0; background: none; }
+  .grp-blk { display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); }
+  .grp-blk-cells { display: grid; padding: var(--sp-3); }
 
   /* Pendant le réordonnancement d'une ligne (classe posée par RowDragController) : flèche normale, comme l'Explorateur
      (le trait d'insertion montre la destination ; pas de main « grabbing » de page web). */

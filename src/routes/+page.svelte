@@ -201,7 +201,7 @@
       {#if !startRecapUi.current}<SpaceView />{/if}
       <main class="main-content" class:main-content--hidden={!!spaceOf(windows.current?.id) && !startRecapUi.current} aria-label={mainLabel}>
         <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur repliable (inspectorPanel). -->
-        <div class="workspace">
+        <div class="workspace" class:workspace--queue={!syncView.current && !startRecapUi.current && !runShown && !endShown && !ficheShown}>
           <!-- Calage d'une piste (audio, sous-titre) : remplace la colonne centrale (vues + liste, restées montées) ;
                l'inspecteur reste visible à droite, sur le fichier calé. -->
           <!-- Revue en cours : le calage reste monté (réglages non perdus) mais passe derrière la revue. -->
@@ -214,11 +214,9 @@
           <!-- Fiche détaillée : remplace la file ET l'inspecteur (restés montés). Un calage ou le lecteur agrandi passent devant. -->
           {#if ficheShown}<div class="sync-slot"><FicheView /></div>{/if}
           <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || runShown || endShown || ficheShown}>
-            <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
-            {#if queueViews.shown}<QueueViews />{/if}
-            <section class="filetable-slot">
-              <div class="filetable-wrap"><FileTable /></div>
-            </section>
+            <!-- Colonne des œuvres : repliable, masquée sur une fenêtre étroite ou file vide. -->
+            {#if queueViews.shown && encoder.files.length > 0}<QueueViews />{/if}
+            <FileTable />
           </div>
           <!-- Studio (calage, ajout) : il prend toute la zone, l'inspecteur est masqué (resté monté) ; pas avec le lecteur agrandi. -->
           <!-- Inspecteur replié (bouton, Ctrl+I, fenêtre étroite) : masqué mais monté ; la file prend toute la largeur. -->
@@ -342,16 +340,17 @@
   .center { display: contents; }
   .sync-slot { display: contents; }
   .center--hidden { display: none; }
-  .filetable-slot {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .filetable-wrap {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: hidden;
+  /* File d'attente : tête sur toute la largeur, puis œuvres | liste | inspecteur en panneaux. Les revues, le calage et la
+     fiche gardent la ligne simple ci-dessus. */
+  .workspace--queue { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto minmax(0, 1fr); }
+  .workspace--queue :global(.q-head) { grid-column: 1 / -1; grid-row: 1; }
+  .workspace--queue :global(.views) { grid-column: 1; grid-row: 2; margin: var(--sp-5) 0 var(--sp-5) var(--sp-5); }
+  .workspace--queue :global(.filetable-slot) { grid-column: 2; grid-row: 2; }
+  .workspace--queue > .sync-slot > :global(.splitter) { grid-column: 3; grid-row: 2; margin: var(--sp-5) 0 var(--sp-5) calc(-1 * var(--sp-4) - var(--sp-1)); }
+  .workspace--queue > .sync-slot > :global(.splitter:not(:hover, :focus-visible, .splitter--drag) .splitter-line) { background: transparent; }
+  .workspace--queue > .sync-slot > :global(.inspector-aside) {
+    --inspector-bg: var(--color-layer-2); --bar-bg: var(--color-layer-2);
+    grid-column: 4; grid-row: 2; height: auto; box-sizing: border-box; margin: var(--sp-5) var(--sp-5) var(--sp-5) 0;
+    border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
 </style>

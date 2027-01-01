@@ -1,44 +1,38 @@
 <!--
-  QueueViews — colonne de vues de la file d'attente (direction « Studio », --views-w), entre le rail et la file.
-    Vues : les filtres de statut de la file (ex-boutons de la barre d'outils), compteur et pastille de couleur d'état.
-           Écrit `tableView.filters.status`, que FileTable lit : une seule source pour le filtre.
-    Œuvres : séries détectées dans les noms, puis les films. Un clic n'affiche QUE cette œuvre dans la file
-             (`tableView.work`, lu par FileTable) et la fait apparaître (`queue:reveal-series` / `queue:reveal-movie`) ;
-             un second clic sur la même œuvre, ou « Tous les fichiers », rend la vue complète.
-             Compteur « terminés / total » et pastille d'état (en cours, erreur, terminée) ; l'œuvre du fichier focalisé
-             est mise en évidence. Clic droit / Maj+F10 : menu de l'œuvre (évènement `queue:work-menu`, rendu par
-             FileTable avec ses actions de groupe). Clavier : un seul arrêt de tabulation, ↑ ↓ Début Fin, Entrée.
+  QueueViews — colonne des œuvres de la file d'attente (--views-w), panneau à gauche de la liste.
+    « Toute la file » puis les œuvres : séries détectées dans les noms, puis les films, avec affiche, type et avancement.
+             Un clic n'affiche QUE cette œuvre dans la file (`tableView.work`, lu par FileTable) et la fait apparaître
+             (`queue:reveal-series` / `queue:reveal-movie`) ; un second clic, ou « Toute la file », rend la vue complète.
+             L'œuvre du fichier focalisé est mise en évidence. Clic droit / Maj+F10 : menu de l'œuvre (évènement
+             `queue:work-menu`, rendu par FileTable). Clavier : un seul arrêt de tabulation, ↑ ↓ Début Fin, Entrée.
              Survol : infobulle de l'œuvre (affiche, type, année, saisons, taille, avancement).
-    Résumé : volume, durée, définitions et codecs des sources de la file (lecture seule).
-    Pied : dossier de sortie (Ctrl+clic l'ouvre dans l'Explorateur).
-  Repliable (en-tête, ou barre de la file) ; repliée d'office sur une fenêtre étroite (voir queueViews).
+    Pied : définitions, codecs et dossier de sortie (Ctrl+clic l'ouvre dans l'Explorateur).
+  Les états (Prêts, Terminés…) sont les onglets de QueueBar. Repliable ; affiches seules sur une fenêtre étroite (`narrow`),
+  repliée d'office en dessous (voir queueViews).
 -->
 <script lang="ts">
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { PanelLeftClose, Folder } from "@lucide/svelte";
+  import { Layers, PanelLeftClose } from "@lucide/svelte";
   import { Button, FolderLink } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { settingsConfig } from "#lib/stores/app/settingsConfig.svelte";
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
-  import { computePendingPaths, computeStatusCounts, type StatusFilter } from "#lib/fileTable/sortFilter";
-  import {
-    filesOfWork, statusViews, workKeyOf, workProgress, workSummary, workViews, type WorkView,
-  } from "#lib/fileTable/queueViewsModel";
+  import { computePendingPaths } from "#lib/fileTable/sortFilter";
+  import { filesOfWork, workKeyOf, workProgress, workSummary, workViews, type WorkView } from "#lib/fileTable/queueViewsModel";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { compactSize } from "#lib/fileTable/gridModel";
   import { queueSummary } from "#lib/fileTable/queueSummary";
 
   const pending = $derived(
     encoder.encoding ? computePendingPaths(encoder.files, encoder.progress?.file_index ?? -1) : new Set<string>(),
   );
-  const active = $derived(tableView.filters.status);
-  const views = $derived(statusViews(computeStatusCounts(encoder.files, pending), active));
   const works = $derived(
     workViews(encoder.files).map((w) => {
       const files = filesOfWork(encoder.files, w);
-      return { w, files, progress: workProgress(files, pending) };
+      return { w, files, progress: workProgress(files, pending), sum: workSummary(w, files, pending), mb: files.reduce((n, f) => n + (f.size_mb || 0), 0) };
     }),
   );
 
@@ -51,15 +45,8 @@
     return f ? workKeyOf(f) : null;
   });
 
-  function setStatus(key: StatusFilter) {
-    tableView.filters = { ...tableView.filters, status: key };
-    if (key === "all") tableView.work = null; // « Tous les fichiers » : vue complète, œuvre isolée comprise
-  }
   /** Œuvre isolée (filtre de la file) : c'est elle qui est en évidence ; sinon l'œuvre du fichier focalisé. */
   const isolated = $derived(tableView.work);
-  const onKey = $derived(isolated ?? currentKey);
-  /** « Tous les fichiers » n'est plus « actif » quand une œuvre est isolée : la file n'affiche pas tout. */
-  const statusOn = (key: StatusFilter) => active === key && !(key === "all" && isolated);
   /** Clic : isole l'œuvre (un second clic rend la vue complète), puis fait défiler la file jusqu'à elle. */
   function pickWork(w: WorkView) {
     tableView.toggleWork(w.key);
@@ -140,62 +127,48 @@
     p.done > 0 ? `${p.done} terminé${p.done > 1 ? "s" : ""} sur ${p.total}` : `${p.total} fichier${p.total > 1 ? "s" : ""}`;
 </script>
 
-<nav class="views" aria-label="Vues de la file d'attente">
+<nav class="views" class:views--narrow={queueViews.narrow} aria-label="Œuvres de la file d'attente">
   <div class="v-head">
-    <span class="v-title">Vues</span>
-    <Button variant="ghost" size="sm" class="v-toggle" title={withShortcut("Replier la colonne", "toggle-views")} aria-label="Replier la colonne de vues" onclick={() => queueViews.set(true)}>
+    <span class="v-title" id="v-works-title">Œuvres</span>
+    <Button variant="ghost" class="v-toggle" title={withShortcut("Replier la colonne", "toggle-views")} aria-label="Replier la colonne des œuvres" onclick={() => queueViews.set(true)}>
       <PanelLeftClose class="ico" aria-hidden="true" />
     </Button>
   </div>
-  <div class="v-list" role="group" aria-label="Filtrer par statut">
-    {#each views as v (v.key)}
+  <div bind:this={listEl} class="v-list" role="group" aria-labelledby="v-works-title" onscroll={hideTip}>
+    <Button variant="ghost" class="v-item {isolated ? '' : 'v-item--on'}" aria-pressed={!isolated} title={queueViews.narrow ? "Toute la file" : undefined}
+      aria-label="Toute la file, {encoder.files.length} fichier{encoder.files.length > 1 ? 's' : ''}" onclick={() => (tableView.work = null)}>
+      <span class="v-all"><Layers class="ico" aria-hidden="true" /></span>
+      <span class="v-text">
+        <span class="v-name">Toute la file</span>
+        <span class="v-line">{works.length > 0 ? `${works.length} œuvre${works.length > 1 ? "s" : ""} · ` : ""}{encoder.files.length} fichier{encoder.files.length > 1 ? "s" : ""}</span>
+      </span>
+    </Button>
+    {#each works as { w, files, progress, sum, mb } (w.key)}
       <Button
         variant="ghost"
-        class="v-item {statusOn(v.key) ? 'v-item--on' : ''}"
-        aria-pressed={statusOn(v.key)}
-        onclick={() => setStatus(v.key)}
+        class="v-item {isolated === w.key ? 'v-item--on' : ''} {!isolated && currentKey === w.key ? 'v-item--cur' : ''}"
+        tabindex={tabKey === w.key ? 0 : -1}
+        data-work-key={w.key}
+        aria-pressed={isolated === w.key}
+        aria-current={!isolated && currentKey === w.key ? "true" : undefined}
+        aria-label="{w.title}, {countLabel(progress)}{isolated === w.key ? ', affichée seule' : ''}"
+        onclick={() => { hideTip(); rovingKey = w.key; pickWork(w); }}
+        onfocus={() => (rovingKey = w.key)}
+        onkeydown={onListKey}
+        oncontextmenu={(e) => openMenu(e, w)}
+        onpointerenter={(e) => armTip(e, w.key)}
+        onpointerleave={hideTip}
+        onpointerdown={hideTip}
       >
-        {#if v.key !== "all"}<span class="v-dot v-dot--{v.tone}" aria-hidden="true"></span>{/if}
-        <span class="v-label">{v.label}</span>
-        <span class="v-count">{v.count}</span>
+        <WorkPoster title={w.title} {files} size="row" />
+        <span class="v-text">
+          <span class="v-name">{w.title}</span>
+          <span class="v-line">{[sum.season || (w.kind === "movie" && sum.year ? `Film ${sum.year}` : sum.meta.split(" · ")[0]), progress.done > 0 ? `${progress.done} / ${progress.total}` : progress.total > 1 ? `${progress.total} ép.` : "", mb > 0 ? compactSize(mb) : ""].filter(Boolean).join(" · ")}</span>
+        </span>
+        {#if progress.tone}<span class="v-dot v-dot--{progress.tone}" aria-hidden="true"></span>{/if}
       </Button>
     {/each}
   </div>
-
-  {#if works.length > 0}
-    <div class="v-head v-head--sub"><span class="v-title" id="v-works-title">Œuvres</span></div>
-    <div
-      bind:this={listEl}
-      class="v-list v-list--scroll"
-      role="group"
-      aria-labelledby="v-works-title"
-      onscroll={hideTip}
-    >
-      {#each works as { w, files, progress } (w.key)}
-        <Button
-          variant="ghost"
-          class="v-item {onKey === w.key ? 'v-item--on' : ''}"
-          tabindex={tabKey === w.key ? 0 : -1}
-          data-work-key={w.key}
-          aria-pressed={isolated === w.key}
-          aria-current={!isolated && currentKey === w.key ? "true" : undefined}
-          aria-label="{w.title}, {countLabel(progress)}{isolated === w.key ? ', affichée seule' : ''}"
-          onclick={() => { hideTip(); rovingKey = w.key; pickWork(w); }}
-          onfocus={() => (rovingKey = w.key)}
-          onkeydown={onListKey}
-          oncontextmenu={(e) => openMenu(e, w)}
-          onpointerenter={(e) => armTip(e, w.key)}
-          onpointerleave={hideTip}
-          onpointerdown={hideTip}
-        >
-          <WorkPoster title={w.title} {files} size="sm" />
-          <span class="v-label">{w.title}</span>
-          {#if progress.tone}<span class="v-dot v-dot--{progress.tone}" aria-hidden="true"></span>{/if}
-          <span class="v-count">{progress.countLabel}</span>
-        </Button>
-      {/each}
-    </div>
-  {/if}
 
   {#if tip && tipWork && tipSummary}
     <div bind:this={tipEl} class="w-tip" role="tooltip" style="left: {tip.x}px; top: {tip.y}px;">
@@ -210,61 +183,46 @@
     </div>
   {/if}
 
-  {#if encoder.files.length > 0}
-    <dl class="v-sum" aria-label="Résumé de la file">
-      <dt>Volume</dt><dd>{summary.size || "—"}</dd>
-      {#if summary.duration}<dt>Durée</dt><dd>{summary.duration}</dd>{/if}
-      {#if summary.resolutions}<dt>Définition</dt><dd title={summary.resolutions}>{summary.resolutions}</dd>{/if}
-      {#if summary.codecs}<dt>Codec</dt><dd title={summary.codecs}>{summary.codecs}</dd>{/if}
-    </dl>
-  {/if}
-
-  <div class="v-foot">
-    <span class="v-foot-label">Sortie</span>
-    <span class="v-foot-path">
-      <Folder class="ico-sm" aria-hidden="true" />
+  <dl class="v-sum" aria-label="Résumé de la file">
+    {#if summary.resolutions}<dt>Définition</dt><dd title={summary.resolutions}>{summary.resolutions}</dd>{/if}
+    {#if summary.codecs}<dt>Codec</dt><dd title={summary.codecs}>{summary.codecs}</dd>{/if}
+    {#if summary.duration}<dt>Durée</dt><dd>{summary.duration}</dd>{/if}
+    <dt>Sortie</dt>
+    <dd>
       {#if encoder.outputDir}
         <FolderLink path={encoder.outputDir} class="v-foot-link" items={[{ label: "Changer…", onclick: () => void settingsConfig.pickOutputDir() }]}>{encoder.outputDir}</FolderLink>
-      {:else}
-        <span class="v-foot-link">À côté de chaque source</span>
-      {/if}
-    </span>
-  </div>
+      {:else}À côté de chaque source{/if}
+    </dd>
+  </dl>
 </nav>
 
 <style>
   .views {
-    flex: none;
-    width: var(--views-w);
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--color-layer-1);
-    border-right: 1px solid var(--color-border);
+    flex: none; box-sizing: border-box; width: var(--views-w); min-height: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+    border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2);
     user-select: none;
   }
-  .v-head {
-    flex: none; display: flex; align-items: center; justify-content: space-between;
-    height: var(--bar-h); padding: 0 var(--sp-3) 0 var(--sp-6);
-    border-bottom: 1px solid var(--color-border);
-  }
-  .v-head--sub { height: 32px; border-bottom: 0; margin-top: var(--sp-4); }
-  .v-title { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .views :global(.btn.v-toggle) { padding: var(--sp-2); min-width: 0; color: var(--color-subtext); }
+  .v-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-5); }
+  .v-title { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .views :global(.btn.v-toggle) { padding: 0 var(--sp-4); min-width: 0; color: var(--color-subtext); }
   .views :global(.btn.v-toggle:hover) { color: var(--color-text); }
 
-  .v-list { flex: none; display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4) 0; }
-  .v-list--scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-top: 0; }
+  .v-list { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: 0 var(--sp-2) var(--sp-2); }
   .views :global(.btn.v-item) {
-    flex: none; display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
-    width: 100%; height: 28px; min-height: 0; padding: 0 var(--sp-4);
-    border: 0; font-size: var(--fs-sm); font-weight: 400; color: var(--color-subtext); text-align: left;
+    position: relative; flex: none; display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
+    width: 100%; height: auto; min-height: 0; padding: var(--sp-2) var(--sp-4);
+    border: 0; font-weight: 400; color: var(--color-text); text-align: left;
   }
-  .views :global(.btn.v-item:hover) { color: var(--color-text); }
-  .views :global(.btn.v-item--on) { color: var(--color-text); background-color: var(--pressed-veil); }
-  .v-label { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .v-count { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  .v-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--color-subtext2); }
+  .views :global(.btn.v-item--on) { background-color: var(--pressed-veil); }
+  /* Œuvre du fichier montré dans l'inspecteur : un trait, pas un fond (elle n'est pas affichée seule). */
+  .views :global(.btn.v-item--cur)::before { content: ""; position: absolute; inset: var(--sp-4) auto var(--sp-4) 0; width: 3px; border-radius: var(--radius-full); background: var(--color-accent); }
+  .v-all { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-ctl); background: var(--color-layer-3); color: var(--color-text); }
+  .views :global(.v-item .wp) { width: 28px; height: 40px; font-size: var(--fs-2xs); }
+  .v-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .v-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; line-height: 1.4; }
+  .v-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: 1.4; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .v-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-subtext2); }
   .v-dot--accent { background: var(--color-accent); }
   .v-dot--success { background: var(--color-success); }
   .v-dot--warning { background: var(--color-warning); }
@@ -285,20 +243,20 @@
   .w-tip-line--strong { color: var(--color-text); }
   .w-tip-hint { margin-top: auto; padding-top: var(--sp-3); font-size: var(--fs-2xs); color: var(--color-subtext2); }
 
-  /* Résumé : paires libellé / valeur alignées, filet au-dessus, au bas de la colonne (au-dessus du pied). */
+  /* Pied : paires libellé / valeur alignées, filet au-dessus. */
   .v-sum {
-    flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-2) var(--sp-5); margin: auto 0 0;
-    padding: var(--sp-4) var(--sp-6); border-top: 1px solid var(--color-border); font-size: var(--fs-xs);
+    flex: none; display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--sp-1) var(--sp-4); margin: 0;
+    padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); font-size: var(--fs-xs);
   }
   .v-sum dt { color: var(--color-subtext); }
   .v-sum dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); font-variant-numeric: tabular-nums; }
-  .v-sum + .v-foot { margin-top: 0; }
-  .v-foot {
-    flex: none; margin-top: auto; display: flex; flex-direction: column; gap: var(--sp-1);
-    padding: var(--sp-4) var(--sp-6) var(--sp-5);
-    border-top: 1px solid var(--color-border);
-  }
-  .v-foot-label { font-size: var(--fs-2xs); color: var(--color-subtext); }
-  .v-foot-path { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; font-size: var(--fs-xs); color: var(--color-text); }
-  .v-foot-path :global(.v-foot-link) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v-sum :global(.v-foot-link) { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Fenêtre étroite : les affiches seules, le reste est dans l'infobulle. */
+  .views--narrow { width: var(--views-w-narrow); }
+  .views--narrow :is(.v-title, .v-text, .v-sum) { display: none; }
+  .views--narrow .v-head { justify-content: center; padding-inline: 0; }
+  .views--narrow .v-list { align-items: center; padding-inline: 0; scrollbar-width: none; }
+  .views--narrow :global(.btn.v-item) { width: auto; }
+  .views--narrow .v-dot { position: absolute; top: var(--sp-2); right: var(--sp-2); }
 </style>

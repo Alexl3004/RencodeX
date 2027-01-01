@@ -129,9 +129,9 @@
 <style>
   .space { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; background: var(--color-layer-0); }
 
-  /* Navigation de l'espace : même colonne que les vues de la file (--views-w, layer-1). */
+  /* Navigation de l'espace : colonne de --space-nav-w, layer-1. */
   .sp-nav {
-    flex: none; width: var(--views-w); min-height: 0; display: flex; flex-direction: column;
+    flex: none; width: var(--space-nav-w); min-height: 0; display: flex; flex-direction: column;
     background: var(--color-layer-1); border-right: 1px solid var(--color-border);
   }
   .sp-nav-head {
