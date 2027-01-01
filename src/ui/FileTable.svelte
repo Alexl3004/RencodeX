@@ -26,7 +26,7 @@
   import FileModals from "#components/fileTable/FileModals.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
-  import { gridBlocks, packGridBlocks, TILE_SHAPE, tileColumns, tileStretch, type GridBlock } from "#lib/fileTable/gridModel";
+  import { gridBlocks, packGridBlocks, CARD_WIDTH, TILE_SHAPE, tileColumns, tileStretch, type GridBlock } from "#lib/fileTable/gridModel";
   import { cssVars, DEFAULT_APPEARANCE } from "#lib/stores/appearance/appearanceModel";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
@@ -728,14 +728,17 @@
   let gridK = $derived(queueLayout.gridScale / 100);
   /** Colonnes occupées par un bloc d'œuvre rangé côte à côte : ses fichiers, sans dépasser le nombre fixé. */
   const blockSpan = (n: number) => Math.max(1, fixedCols > 0 ? Math.min(n, fixedCols) : n);
-  // Vignettes, nombre automatique : colonnes calculées par rangée (gridModel.tileColumns) pour ne pas laisser de trou évitable ;
+  // Taille fixe (défaut) : tous les éléments ont la largeur du curseur, quelle que soit l'œuvre ; la place restante est à droite.
+  const exact = $derived(fixedCols === 0 && queueLayout.gridFit === "fixed");
+  // Vignettes en « Auto » : colonnes calculées par rangée (gridModel.tileColumns) pour ne pas laisser de trou évitable ;
   // l'image d'une rangée élargie grandit d'autant. La hauteur suit toujours chaque cran du curseur.
   let gridW = $state(0);
-  const tilesAuto = $derived(queueLayout.gridStyle === "tiles" && fixedCols === 0);
+  const tilesAuto = $derived(queueLayout.gridStyle === "tiles" && fixedCols === 0 && queueLayout.gridFit === "auto");
   const tileGap = $derived(({ tight: 4, normal: 8, loose: 12 })[queueLayout.display.gridGap]);
   const tileLook = $derived.by(() => {
     const shape = TILE_SHAPE[queueLayout.display.tileImage === "poster" ? "poster" : "capture"];
-    const min = parseFloat(cssVars({ ...DEFAULT_APPEARANCE, density: appearance.density })["--cell-min"] ?? "300") * gridK * shape.width;
+    const min = parseFloat(cssVars({ ...DEFAULT_APPEARANCE, density: appearance.density })["--cell-min"] ?? "300") * gridK
+      * (queueLayout.gridStyle === "cards" ? CARD_WIDTH : shape.width);
     return { min, height: min * shape.ratio };
   });
   /** Style d'une rangée de `count` vignettes ; `inset` : marges et filets du panneau. Rien hors du mode automatique. */
@@ -757,11 +760,16 @@
   }
   /** Tuiles par rangée, lues sur la grille du fichier courant (repli : 1). Sert à ↑ / ↓. */
   function gridCols(): number {
-    // Le nombre de colonnes dépend de l'œuvre : celui de la grille où se trouve le curseur.
+    // Comptées à l'écran, dans le bloc du fichier courant : leur nombre dépend de l'œuvre et du réglage.
     const at = focusedPath ? scrollEl?.querySelector<HTMLElement>(`[data-file-path="${CSS.escape(focusedPath)}"]`) : null;
     const g = at?.closest<HTMLElement>(".tile-grid") ?? scrollEl?.querySelector<HTMLElement>(".tile-grid");
     if (!g) return 1;
-    return Math.max(1, getComputedStyle(g).gridTemplateColumns.split(" ").filter((c) => c && c !== "0px").length);
+    const perRow = new Map<number, number>();
+    for (const t of g.querySelectorAll<HTMLElement>("[data-file-path]")) {
+      const top = Math.round(t.getBoundingClientRect().top);
+      perRow.set(top, (perRow.get(top) ?? 0) + 1);
+    }
+    return Math.max(1, ...perRow.values());
   }
   /** Fait apparaître la tuile `path` dans la zone visible (seul le conteneur de la file défile). */
   function scrollTileIntoView(path: string) {
@@ -1159,6 +1167,7 @@
       <!-- Grille de vignettes : mêmes en-têtes de groupe (collants), tuiles en rangées ; pas de virtualisation (seules les
            tuiles visibles chargent leur vignette), pas de réordonnancement par glisser-déposer (disponible en liste). -->
       <div class="file-grid file-grid--{queueLayout.gridStyle}" class:file-grid--fixed={fixedCols > 0} bind:clientWidth={gridW}
+        class:file-grid--exact={exact} style:--tile-w={exact ? `${Math.round(tileLook.min)}px` : null} style:--tile-img-h={exact ? `${Math.round(tileLook.height)}px` : null}
         style:--grid-k={gridK} style:--grid-cols={fixedCols > 0 ? fixedCols : null} role="group" aria-label="Fichiers (grille)" data-file-list>
         {#each gridRows as row (row.kind === "single" ? (row.block.group?.key ?? "all") : `pack:${row.blocks[0].group?.key}`)}
           {#if row.kind === "single"}
@@ -1174,10 +1183,10 @@
             <!-- Petites œuvres côte à côte : chaque bloc (en-tête compact + ses cellules) occupe une colonne par fichier. -->
             <div class="tile-grid tile-grid--packed" class:tile-grid--wide={tilesAuto && packedCount(row.blocks) === 1} style={tileRow(packedCount(row.blocks), 0)}>
               {#each row.blocks as b (b.group?.key)}
-                <div class="grp-blk" style:grid-column="span {blockSpan(b.files.length)}">
+                <div class="grp-blk" style:grid-column="span {blockSpan(b.files.length)}" style:--blk-n={blockSpan(b.files.length)}>
                   {#if b.group}{@render groupHeader(b.group, true)}{/if}
                   {#if b.files.length > 0}
-                    <div class="grp-blk-cells" transition:gridFold style:grid-template-columns="repeat({blockSpan(b.files.length)}, minmax(0, 1fr))">
+                    <div class="grp-blk-cells" transition:gridFold style:grid-template-columns={exact ? null : `repeat(${blockSpan(b.files.length)}, minmax(0, 1fr))`}>
                       {#each b.files as file (file.path)}{@render tile(file)}{/each}
                     </div>
                   {/if}
@@ -1277,6 +1286,13 @@
   .tile-grid--wide :global(.tile-img) { grid-row: 1 / 3; grid-column: 1; }
   .tile-grid--wide :global(.tile-bar) { grid-row: 2; grid-column: 2; }
   .tile-grid--wide :global(.btn.tile.tile--v .tile-body) { grid-row: 1; grid-column: 2; justify-content: center; gap: var(--sp-5); padding: var(--sp-5) var(--sp-6); }
+  /* Taille fixe : colonnes de la largeur du curseur, alignées à gauche ; un bloc d'œuvre ajoute ses marges autour de ses éléments. */
+  .file-grid--exact { --tile-gap: var(--sp-4); }
+  :global(html[data-qd~="gap-tight"]) .file-grid--exact { --tile-gap: var(--sp-2); }
+  :global(html[data-qd~="gap-loose"]) .file-grid--exact { --tile-gap: var(--sp-5); }
+  .file-grid--exact .tile-grid, .file-grid--exact .grp-blk-cells { grid-template-columns: repeat(auto-fill, min(100%, var(--tile-w))); }
+  .file-grid--exact .tile-grid.tile-grid--packed { display: flex; flex-wrap: wrap; align-items: flex-start; }
+  .file-grid--exact .grp-blk { flex: none; max-width: 100%; width: calc(var(--tile-w) * var(--blk-n) + var(--tile-gap) * (var(--blk-n) + 1) + 2px); }
   /* Éléments par ligne fixés : exactement N colonnes ; la taille règle alors la hauteur (de la bande, ou de
      l'image en vignettes). */
   .file-grid--fixed .tile-grid { grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr)); }

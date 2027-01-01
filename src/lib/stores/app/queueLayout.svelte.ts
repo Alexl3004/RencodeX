@@ -7,7 +7,9 @@ import { DEFAULT_QUEUE_DISPLAY, displayTokens, sanitizeQueueDisplay, type QueueD
 
 export type QueueLayout = "list" | "grid";
 export type GridStyle = "cards" | "tiles";
-/** Éléments par ligne en grille : 0 = automatique (selon la taille), sinon un nombre fixe. */
+/** Sans nombre fixe par ligne : `fixed`, tous les éléments ont la taille du curseur (défaut) ; `auto`, chaque œuvre remplit sa ligne. */
+export type GridFit = "fixed" | "auto";
+/** Éléments par ligne en grille : 0 = selon la taille (voir GridFit), sinon un nombre fixe. */
 export const GRID_COLS_MIN = 2;
 export const GRID_COLS_MAX = 10;
 /** Taille des éléments en grille, en % de la taille de base (curseur). */
@@ -34,6 +36,7 @@ export const GRID_STYLE_STORAGE_KEY = "rencodex.gridStyle";
 export const GRID_SIZE_STORAGE_KEY = "rencodex.gridSize";
 export const GRID_SCALE_STORAGE_KEY = "rencodex.gridScale";
 export const GRID_COLS_STORAGE_KEY = "rencodex.gridCols";
+export const GRID_FIT_STORAGE_KEY = "rencodex.gridFit";
 export const ROW_TITLE_STORAGE_KEY = "rencodex.rowTitle";
 /** Affichage de la file (colonnes, sous-ligne, miniature, infos et badges de la grille…) : un objet JSON. */
 export const QUEUE_DISPLAY_STORAGE_KEY = "rencodex.queueDisplay";
@@ -109,6 +112,7 @@ class QueueLayoutStore {
   gridStyle = $state<GridStyle>(read(GRID_STYLE_STORAGE_KEY, ["cards", "tiles"], "cards"));
   gridScale = $state<number>(initialScale());
   gridCols = $state<number>(readInt(GRID_COLS_STORAGE_KEY, GRID_COLS_MIN, GRID_COLS_MAX, 0, true));
+  gridFit = $state<GridFit>(read(GRID_FIT_STORAGE_KEY, ["fixed", "auto"], "fixed"));
   rowTitle = $state<RowTitle>(read(ROW_TITLE_STORAGE_KEY, ["auto", "work", "episode", "none"], "auto"));
   display = $state<QueueDisplay>(readDisplay());
 
@@ -150,6 +154,13 @@ class QueueLayoutStore {
   setGridCols(v: number) {
     this.gridCols = clampGridCols(v);
     write(GRID_COLS_STORAGE_KEY, String(this.gridCols));
+  }
+
+  /** Largeur des éléments : taille du curseur ou ligne remplie. Annule un nombre fixe par ligne. */
+  setGridFit(v: GridFit) {
+    this.gridFit = v;
+    write(GRID_FIT_STORAGE_KEY, v);
+    this.setGridCols(0);
   }
 
   setRowTitle(v: RowTitle) {

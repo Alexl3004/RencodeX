@@ -54,8 +54,11 @@ export function packGridBlocks(blocks: readonly GridBlock[], max = PACK_MAX_FILE
   return rows;
 }
 
-/** Largeur minimale d'une vignette, en part de --cell-min, et hauteur de son image (en part de cette largeur). */
-export const TILE_SHAPE = { capture: { width: 0.76, ratio: 0.5625 }, poster: { width: 0.6, ratio: 1.5 } } as const;
+/** Largeur d'une bande (mode Cartes), en part de --cell-min. */
+export const CARD_WIDTH = 0.93;
+
+/** Largeur d'une vignette (minimale en « Auto »), en part de --cell-min, et hauteur de son image (en part de cette largeur). */
+export const TILE_SHAPE = { capture: { width: 0.76, ratio: 0.5625 }, poster: { width: 0.66, ratio: 1.5 } } as const;
 
 /**
  * Colonnes d'une rangée de vignettes : autant que la largeur le permet (`base`), sauf si moins de colonnes remplissent

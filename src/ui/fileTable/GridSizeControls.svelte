@@ -1,4 +1,4 @@
-<!-- GridSizeControls.svelte — réglages de la grille de la file : éléments par ligne (automatique ou fixe) et taille des
+<!-- GridSizeControls.svelte — réglages de la grille de la file : éléments par ligne (taille fixe, auto ou nombre) et taille des
      éléments (curseur, en %). Partagé par le menu « Disposition de la grille » de la file et par Paramètres › Apparence.
      `part` choisit le contrôle affiché (chaque appelant le pose dans sa propre ligne, avec son propre libellé). -->
 <script lang="ts">
@@ -9,8 +9,10 @@
 
   let { part, size = "sm" }: { part: "cols" | "scale"; size?: "sm" | "md" } = $props();
 
+  const AUTO = -1;
   const COLS_OPTIONS = [
-    { value: 0, label: "Automatique" },
+    { value: 0, label: "Taille fixe" },
+    { value: AUTO, label: "Auto (remplir)" },
     ...Array.from({ length: GRID_COLS_MAX - GRID_COLS_MIN + 1 }, (_, i) => {
       const n = GRID_COLS_MIN + i;
       return { value: n, label: `${n} par ligne` };
@@ -19,8 +21,8 @@
 </script>
 
 {#if part === "cols"}
-  <Select {size} class="gsc-select" options={COLS_OPTIONS} value={queueLayout.gridCols}
-    onchange={(v: number) => queueLayout.setGridCols(v)} aria-label="Éléments par ligne" />
+  <Select {size} class="gsc-select" options={COLS_OPTIONS} value={queueLayout.gridCols === 0 && queueLayout.gridFit === "auto" ? AUTO : queueLayout.gridCols}
+    onchange={(v: number) => (v > 0 ? queueLayout.setGridCols(v) : queueLayout.setGridFit(v === AUTO ? "auto" : "fixed"))} aria-label="Éléments par ligne" />
 {:else}
   <div class="gsc-slider">
     <input

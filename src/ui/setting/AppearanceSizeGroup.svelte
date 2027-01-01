@@ -74,8 +74,8 @@
     <ServiceRow label="Lignes de la liste" detail="Une ligne : le nom seul, le reste dans l'infobulle. Deux lignes : nom et détails." wrap>
       <Segmented label="Lignes de la liste" options={LIST_LINES} value={appearance.listLines} onchange={(v) => appearance.setListLines(v)} />
     </ServiceRow>
-    <ServiceRow label="Éléments par ligne" detail="File en grille : automatique, ou un nombre fixe de vignettes" wrap><GridSizeControls part="cols" size="md" /></ServiceRow>
-    <ServiceRow label="Taille des éléments" detail="File en grille : largeur des vignettes, ou taille de l'image avec un nombre fixe" wrap><GridSizeControls part="scale" /></ServiceRow>
+    <ServiceRow label="Éléments par ligne" detail="File en grille. Taille fixe : tous les éléments ont la taille choisie. Auto : chaque œuvre remplit sa ligne." wrap><GridSizeControls part="cols" size="md" /></ServiceRow>
+    <ServiceRow label="Taille des éléments" detail="File en grille : taille des éléments, ou de leur image avec un nombre par ligne" wrap><GridSizeControls part="scale" /></ServiceRow>
     <ServiceRow label="Page Calendrier" detail="Les sorties à venir, dans la barre de gauche. Masquée, elle reste accessible par la recherche." wrap>
       <Switch checked={calendarPage.shown} onchange={(v) => calendarPage.set(v)} label="Afficher la page Calendrier" />
     </ServiceRow>

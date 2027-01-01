@@ -366,6 +366,8 @@
   :global(.btn.tile.tile--v) .tile-img { border-radius: 0; }
   :global(.btn.tile.tile--v) .tile-body { padding: var(--sp-4) var(--sp-5); gap: var(--sp-2); }
   :global(.btn.tile.tile--v) .tile-langs { flex: none; margin-left: auto; gap: var(--sp-4); }
+  /* Même hauteur avec ou sans gain affiché (le gain est écrit plus grand). */
+  :global(.btn.tile.tile--v) .tile-meta--size { min-height: calc(var(--fs-body) * 1.6); }
   :global(.btn.tile.tile--v) .tile-meta--size .tile-info { color: var(--color-text); }
   .tile-bar { display: block; height: 4px; overflow: hidden; background: var(--color-track); }
   /* Place gardée avant le lancement : rien ne bouge quand la barre apparaît. */
