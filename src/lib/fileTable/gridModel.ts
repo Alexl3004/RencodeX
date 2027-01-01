@@ -54,6 +54,25 @@ export function packGridBlocks(blocks: readonly GridBlock[], max = PACK_MAX_FILE
   return rows;
 }
 
+/** Largeur minimale d'une vignette, en part de --cell-min, et hauteur de son image (en part de cette largeur). */
+export const TILE_SHAPE = { capture: { width: 0.76, ratio: 0.5625 }, poster: { width: 0.6, ratio: 1.5 } } as const;
+
+/**
+ * Colonnes d'une rangée de vignettes : autant que la largeur le permet (`base`), sauf si moins de colonnes remplissent
+ * la rangée : œuvre plus courte que la rangée, ou une colonne de moins qui évite un trou en bas (6 fichiers : 3 + 3, pas 4 + 2).
+ */
+export function tileColumns(count: number, width: number, min: number, gap: number): { base: number; cols: number } {
+  const base = Math.max(1, Math.floor((width + gap) / (min + gap)));
+  if (count <= 0) return { base, cols: base };
+  if (count <= base) return { base, cols: count };
+  return { base, cols: count % base !== 0 && base > 2 && count % (base - 1) === 0 ? base - 1 : base };
+}
+
+/** Hauteur d'image d'une rangée élargie : elle suit la largeur des cases, sans dépasser la moitié en plus. */
+export function tileStretch({ base, cols }: { base: number; cols: number }): number {
+  return Math.min(1.5, base / cols);
+}
+
 export type GridKey ="ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
 
 export function isGridKey(k: string): k is GridKey {

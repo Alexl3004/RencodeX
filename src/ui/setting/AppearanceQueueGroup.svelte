@@ -147,5 +147,5 @@
 
   .qd-prev-box { flex: 1 0 auto; align-content: start; min-width: 0; margin-top: var(--sp-5); overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-0); }
   /* Grille : deux cellules, à la largeur qu'elles auraient dans la file (taille 100 %). */
-  .qd-prev-box--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--sp-2); }
+  .qd-prev-box--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); padding: var(--sp-4); }
 </style>
