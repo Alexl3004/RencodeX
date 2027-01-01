@@ -1,8 +1,8 @@
 <!--
   SubtitleFinderModal — fenêtre « Rechercher des sous-titres » (OpenSubtitles), pour un fichier ou une saison entière.
-  Haut : œuvre recherchée, langue et filtres. Plusieurs fichiers : la liste à gauche, les résultats du fichier choisi à
-  droite. Saison et épisode corrigeables, et la correction s'étend aux autres épisodes. Rien n'est téléchargé avant
-  « Ajouter » ; le pied annonce ce que cela prend sur le quota du jour. « Changer… » cherche une autre œuvre dans la même
+  Haut : œuvre recherchée, langue et filtres. Plusieurs fichiers : la liste à gauche, les résultats du fichier au centre ;
+  à droite, le détail du sous-titre choisi. Saison et épisode corrigeables, et la correction s'étend aux autres épisodes. Rien n'est téléchargé avant
+  « Ajouter » ; le pied annonce ce que cela prend sur le quota du jour. « Changer l'œuvre… » cherche une autre œuvre dans la même
   fenêtre, sans toucher à la détection. État : subtitleFinder (testé). Une seule instance, dans la page.
 -->
 <script lang="ts">
@@ -10,6 +10,7 @@
   import { Button, EmptyState, Field, Modal, Segmented } from "#components/base";
   import WorkOptions from "#components/inspector/WorkOptions.svelte";
   import ReleasePoster from "#components/releases/ReleasePoster.svelte";
+  import SubtitleDetail from "#components/sync/SubtitleDetail.svelte";
   import SubtitleFileList from "#components/sync/SubtitleFileList.svelte";
   import SubtitleResultList from "#components/sync/SubtitleResultList.svelte";
   import { workFacts, workKey } from "#lib/inspector/workChoice";
@@ -84,7 +85,7 @@
     input.value = String(row?.target[field] ?? "");
   }
 
-  /** Aperçu sur la vidéo et calage, où le sous-titre s'ajoute ensuite au fichier. */
+  /** Aperçu sur la vidéo et calage, où le sous-titre s'ajoute ensuite au fichier. Les choix des autres fichiers sont gardés. */
   async function preview() {
     if (!row || !chosen) return;
     const { path } = row.file;
@@ -102,8 +103,8 @@
 
 {#if f.isOpen && row}
   <Modal
-    title={f.pickingWork ? "Changer l'œuvre recherchée" : "Rechercher des sous-titres"} subtitle={multi ? `${f.rows.length} fichiers` : row.file.filename}
-    width={multi ? 960 : 640} height={multi ? 640 : 600} dim flush busy={!!f.progress} initialFocus="[data-finder-change]" onclose={close}
+    title={f.pickingWork ? "Changer l'œuvre recherchée" : "Rechercher des sous-titres"} subtitle={multi ? `${f.rows.length} fichiers · OpenSubtitles` : row.file.filename}
+    width={1000} height={620} lead dim flush busy={!!f.progress} initialFocus="[data-finder-change]" onclose={close}
   >
     <div class="sfm" bind:this={bodyEl}>
       {#if f.pickingWork}
@@ -115,7 +116,7 @@
         </div>
         <div class={["sfm-works", works.searching && "sfm-works--old"]} aria-busy={works.searching}>
           {#if works.results.length > 0}
-            <WorkOptions options={works.results} selected={works.selected} current={work && `${work.type}:${work.id}`} nearest={null} onpick={(p) => works.pick(p)} onchoose={useWork} />
+            <WorkOptions framed options={works.results} selected={works.selected} current={work && `${work.type}:${work.id}`} nearest={null} onpick={(p) => works.pick(p)} onchoose={useWork} />
           {:else if works.searching}
             <EmptyState title="Recherche sur TMDB…" busy delay={200} />
           {:else}
@@ -130,7 +131,7 @@
             {#if !work}<span class="sfm-warn">Recherche faite avec le nom du fichier, donc peu fiable.</span>
             {:else}<span>{[facts, scope].filter(Boolean).join(" · ")}</span>{/if}
           </div>
-          <Button data-finder-change disabled={!!f.progress} onclick={() => void changeWork()}>{work ? "Changer…" : "Choisir l'œuvre…"}</Button>
+          <Button data-finder-change disabled={!!f.progress} onclick={() => void changeWork()}>{work ? "Changer l'œuvre…" : "Choisir l'œuvre…"}</Button>
         </div>
 
         <div class="sfm-filters">
@@ -159,8 +160,7 @@
                 <EmptyState title="Recherche sur OpenSubtitles…" busy delay={200} />
               {:else if row.results.length > 0}
                 <SubtitleResultList
-                  results={row.results} selected={chosen} target={row.target} fps={row.file.fps} saveHint={blocked}
-                  onpick={(r) => f.pick(r)} onsave={(r) => f.saveAs(r)}
+                  results={row.results} selected={chosen} target={row.target} onpick={(r) => f.pick(r)}
                 />
               {:else if row.error}
                 <EmptyState title={row.error} action={{ label: "Réessayer", onClick: () => f.retry() }} variant="zone" />
@@ -172,6 +172,10 @@
               {/if}
             </div>
           </div>
+          <SubtitleDetail
+            result={chosen} target={row.target} fps={row.file.fps} {blocked} locked={row.state === "locked"} busy={!!f.progress} {opening} {resumable}
+            remaining={f.remaining} onpreview={() => void preview()} onsave={(r) => f.saveAs(r)}
+          />
         </div>
       {/if}
     </div>
@@ -187,10 +191,6 @@
         <div class="sfm-actions">
           {#if multi}
             {#if row.state === "picked" && !f.progress}<Button variant="ghost" onclick={() => f.pickNone()}>{row.target.episode !== null && !isMovie ? `Rien pour É${String(row.target.episode).padStart(2, "0")}` : "Rien pour ce fichier"}</Button>{/if}
-          {:else}
-            <Button busy={opening} disabled={!chosen || row.state === "locked" || !!blocked || !!f.progress} title={blocked ?? "Voir le sous-titre sur la vidéo et le caler avant de l'ajouter (compte dans le quota la première fois)"} onclick={() => void preview()}>
-              {resumable ? "Reprendre le calage" : "Prévisualiser et caler…"}
-            </Button>
           {/if}
           {#if f.progress}<Button onclick={() => f.stop()}>Arrêter</Button>{:else}<Button onclick={() => f.close()}>{f.rows.some((r) => r.state === "added") ? "Fermer" : "Annuler"}</Button>{/if}
           <Button variant="primary" busy={!!f.progress} disabled={f.toAdd.length === 0 || opening} onclick={() => void f.validate()}>
@@ -204,28 +204,27 @@
 
 <style>
   .sfm { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .sfm-query { flex: none; padding: var(--sp-5) var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .sfm-query { flex: none; padding: var(--sp-5) var(--sp-7); border-bottom: 1px solid var(--color-border); }
   .sfm-query :global(.sfm-search) { width: 100%; }
-  .sfm-works { flex: 1; min-height: 0; overflow-y: auto; background: var(--color-layer-0); transition: opacity calc(0.12s * var(--motion-scale, 1)) ease-out; }
+  .sfm-works { flex: 1; min-height: 0; padding: var(--sp-5) var(--sp-7) var(--sp-6); overflow-y: auto; transition: opacity calc(0.12s * var(--motion-scale, 1)) ease-out; }
   .sfm-works--old { opacity: 0.6; }
-  .sfm-work { --poster-w: 32px; --poster-h: 48px; flex: none; display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-5) var(--sp-6); }
+  .sfm-work { --poster-w: 32px; --poster-h: 48px; flex: none; display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-5) var(--sp-7); }
   .sfm-id { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.42; }
   .sfm-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .sfm-warn { color: var(--color-warning); }
-  .sfm-filters { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); padding: var(--sp-4) var(--sp-6); border-block: 1px solid var(--color-border); color: var(--color-text); }
+  .sfm-filters { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); padding: var(--sp-4) var(--sp-7); border-block: 1px solid var(--color-border); color: var(--color-text); }
   .sfm-filters label { display: inline-flex; align-items: center; gap: var(--sp-3); }
-  /* Sur le fond d'une fenêtre, le gris des options non choisies passe sous 4,5:1 avec certains thèmes. */
-  .sfm-filters :global(.segmented-btn) { color: var(--color-text); }
-  .sfm-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-  .sfm-cols--multi { grid-template-columns: 300px minmax(0, 1fr); }
-  .sfm-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-0); }
-  .sfm-ep { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .sfm-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 18rem; }
+  .sfm-cols--multi { grid-template-columns: 15rem minmax(0, 1fr) 18rem; }
+  .sfm-cols:not(.sfm-cols--multi) .sfm-main { padding-left: var(--sp-7); }
+  .sfm-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5); }
+  .sfm-ep { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); }
   .sfm-ep label { display: inline-flex; align-items: center; gap: var(--sp-3); color: var(--color-text); }
   .sfm-ep :global(.sfm-num) { width: 56px; font-variant-numeric: tabular-nums; }
   .sfm-file { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
   .sfm-results { flex: 1; min-height: 0; overflow-y: auto; }
-  .sfm-note { margin: 0; padding: var(--sp-6); font-size: var(--fs-sm); line-height: 1.42; }
-  .sfm-foot { min-width: 0; padding-left: var(--sp-2); font-size: var(--fs-xs); }
+  .sfm-note { margin: 0; font-size: var(--fs-sm); line-height: 1.42; }
+  .sfm-foot { min-width: 0; font-size: var(--fs-xs); }
   .sfm-foot:not(.sfm-warn) { color: var(--color-subtext); }
   .sfm-actions { flex: none; display: flex; align-items: center; gap: var(--sp-4); }
 </style>

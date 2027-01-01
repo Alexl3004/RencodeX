@@ -50,9 +50,9 @@
 </div>
 
 <style>
-  .sfl { overflow-y: auto; border-right: 1px solid var(--color-border); }
-  .sfl :global(.btn-bare.sf) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); width: 100%; padding: var(--sp-4) var(--sp-6); text-align: left; }
-  .sfl :global(.btn-bare.sf--ep) { grid-template-columns: 40px minmax(0, 1fr); }
+  .sfl { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-4); overflow-y: auto; background: var(--color-layer-2); border-right: 1px solid var(--color-border); }
+  .sfl :global(.btn-bare.sf) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); flex: none; width: 100%; padding: var(--sp-4); text-align: left; border-radius: var(--r-ctl); }
+  .sfl :global(.btn-bare.sf--ep) { grid-template-columns: 32px minmax(0, 1fr); }
   .sfl :global(.btn-bare.sf:hover) { background: var(--hover-veil); }
   .sfl :global(.btn-bare.sf:active) { background: var(--press-veil); }
   .sfl :global(.btn-bare.sf--on), .sfl :global(.btn-bare.sf--on:hover) { background: var(--row-selected); box-shadow: var(--sh-row-bar-strong); }

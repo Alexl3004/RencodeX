@@ -10,8 +10,7 @@
   Paramètres : même colonne, rangée par familles (Interface, Encodage, Services en ligne, Médiathèque et données) sous
   « Vue d'ensemble » ; la barre de tête affiche « Famille › Section ». Chaque page montre toutes ses sections à la suite
   (SettingPage `nav`), avec un sommaire « Sur cette page » à droite.
-  Sorties : une seule section ; la colonne porte ses semaines et ses filtres (ReleasesNav), la barre de tête sa semaine
-  (ReleasesHead).
+  Sorties : une seule section ; la colonne porte ses semaines et ses filtres (ReleasesNav) ; la page a son propre en-tête (ReleasesHead).
   Retour à la file : bouton, ou Échap hors champ de saisie / menu / modale (garde de fermeture consultée).
   Ancres (`windows.pendingAnchor`) : appliquées au contenu une fois monté, comme dans l'ancienne fenêtre d'outil.
   Changement de page (section, espace) : la nouvelle page arrive en fondu seul (100 ms × --motion-scale), l'ancienne
@@ -31,7 +30,6 @@
   import { COMPONENTS } from "#components/windows/windowComponents";
   import { lastInputWasKeyboard } from "#lib/motion";
   import ReleasesNav from "#components/releases/ReleasesNav.svelte";
-  import ReleasesHead from "#components/releases/ReleasesHead.svelte";
 
   const cur = $derived(windows.current);
   const space = $derived(spaceOf(cur?.id));
@@ -110,7 +108,7 @@
           <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
         </Button>
         <span class="sp-sep" aria-hidden="true"></span>
-        {#if space.id === "releases"}<ReleasesHead />{:else}<h1 class="sp-title">{sectionLabel(id) ?? space.label}</h1>{/if}
+        <h1 class="sp-title">{sectionLabel(id) ?? space.label}</h1>
       </header>
       <div class="sp-scroll">
         <div class="sp-host" role="region" aria-label={sectionLabel(id) ?? space.label} data-app-window={id} data-surface="window" bind:this={hostEl}>
@@ -131,9 +129,9 @@
 <style>
   .space { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; background: var(--color-layer-0); }
 
-  /* Navigation de l'espace : même colonne que les vues de la file (--views-w, layer-1). */
+  /* Navigation de l'espace : colonne de --space-nav-w, layer-1. */
   .sp-nav {
-    flex: none; width: var(--views-w); min-height: 0; display: flex; flex-direction: column;
+    flex: none; width: var(--space-nav-w); min-height: 0; display: flex; flex-direction: column;
     background: var(--color-layer-1); border-right: 1px solid var(--color-border);
   }
   .sp-nav-head {

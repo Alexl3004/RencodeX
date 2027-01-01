@@ -1,8 +1,8 @@
 <!--
-  AutoPresetRules — règles d'attribution en liste + fiche (direction « Liste et fiche ») :
+  AutoPresetRules — règles d'attribution, en deux panneaux :
     · à gauche, les règles par priorité (la première qui correspond gagne) : critères posés, préréglage attribué,
       nombre de fichiers chargés pris ; glisser ou Alt+↑/↓ pour réordonner ; la ligne « Sinon » en bas ;
-    · à droite, la fiche de la règle choisie : active, ordre, suppression, les 4 critères (« Tous » = ignoré), le
+    · à droite, la fiche de la règle choisie : ordre, suppression, les 4 critères (« Tous » = ignoré), le
       préréglage, puis les fichiers qu'elle prend (valeurs détectées) et ceux qu'une règle plus haute prend avant.
   `active` = false : mode « un seul préréglage » (les règles restent modifiables mais ne s'appliquent pas).
   `rows` : fichiers chargés avec ce qui a été détecté et ce qu'ils recevraient (calcul pur, fait par la page).
@@ -17,11 +17,14 @@
 </script>
 
 <script lang="ts">
-  import { Button, EmptyState, Note, Select, SettingRow, Switch } from "#components/base";
+  import { Button, Note, Select, Switch } from "#components/base";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import { tick } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
-  import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, TriangleAlert } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, GripVertical, TriangleAlert } from "@lucide/svelte";
   import { PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import {
     RESOLUTION_BUCKETS, RESOLUTION_LABELS, CODEC_BUCKETS, CODEC_LABELS,
@@ -249,14 +252,11 @@
   </ul>
 {/snippet}
 
-<div class="ar" class:rl-wait={!active}>
-  <!-- Liste des règles, par priorité -->
-  <div class="ar-list">
-    <div class="ar-list-head">
-      <span class="section-title">Règles · par priorité</span>
-      <span class="rl-hint">Glisser ou Alt+↑/↓ pour changer la priorité.</span>
-    </div>
+{#snippet count(n: number)}{n} fichier{n > 1 ? "s" : ""} chargé{n > 1 ? "s" : ""}{/snippet}
 
+<ServiceGrid>
+  <ServicePanel title="Règles" note="La première qui correspond gagne. Glissez, ou Alt+↑ ↓, pour changer l'ordre.">
+    {#snippet actions()}<Button variant="primary" disabled={presets.length === 0} onclick={add}>Ajouter une règle</Button>{/snippet}
     <ol class="rl" use:listAnimate={{ add: false }} aria-label="Règles, par ordre de priorité">
       {#each rules as rule, i (rule.id)}
         {@const warn = !presetExists(rule.presetId) || shadowedBy(rules, i, presets) >= 0}
@@ -277,9 +277,8 @@
             draggable="true"
             ondragstart={() => (dragFrom = i)}
             ondragend={() => { dragFrom = null; dragOver = null; }}
-          ><GripVertical class="ico-sm" /></span>
+          ><GripVertical class="ico-sm" />{i + 1}</span>
           <Switch checked={rule.enabled} label={`Règle ${i + 1} active`} onchange={(v) => patch(rule.id, { enabled: v })} />
-          <!-- Maquette L4-03 : « Si le fichier… » puis ses critères en pastilles ; clic = ouvrir la règle à droite. -->
           <Button
             variant="ghost"
             class="rl-main"
@@ -291,269 +290,174 @@
             onkeydown={(e: KeyboardEvent) => onItemKey(e, i, rule.id)}
           >
             <span class="rl-text">
-              <span class="rl-if">Si le fichier…</span>
-              <span class="rl-chips">
-                {#each rule.conditions as c (c.kind)}<span class="rl-chip">{KIND_LABELS[c.kind]} : {valueLabel(c)}</span>{:else}<span class="rl-chip">Aucun critère</span>{/each}
+              <span class="rl-when">{describe(rule)}</span>
+              <span class={["rl-sub", warn && "rl-sub--warn"]}>
+                {#if warn}<TriangleAlert class="ico-sm" aria-hidden="true" />Règle à vérifier{:else if !rule.enabled}Inactive{:else}{@render count(counts[i])}{/if}
               </span>
             </span>
           </Button>
           <Select size="md" class="rl-preset-sel" aria-label={`Préréglage de la règle ${i + 1}`} disabled={!rule.enabled}
             value={rule.presetId} onchange={(v) => patch(rule.id, { presetId: v })}
             options={presetExists(rule.presetId) ? presets.map((p) => ({ value: p.id, label: p.label })) : [{ value: rule.presetId, label: "Préréglage introuvable" }, ...presets.map((p) => ({ value: p.id, label: p.label }))]} />
-          <span class="rl-count" class:rl-count--warn={warn} title={warn ? "Règle à vérifier (préréglage introuvable ou règle masquée par une autre)" : undefined}>
-            <span class="rl-n">{#if warn}<TriangleAlert class="ico-sm" aria-label="Règle à vérifier" />{/if}{rule.enabled ? counts[i] : 0}</span>
-            <span class="rl-pris">{!rule.enabled ? "inactive" : active ? "pris" : counts[i] > 1 ? "correspondent" : "correspond"}</span>
-          </span>
         </li>
-      {/each}
-      {#if rules.length === 0}
+      {:else}
         <li class="rl-empty">Aucune règle : tous les fichiers suivent « Sinon ».</li>
-      {/if}
+      {/each}
     </ol>
-    <div class="rl-add"><Button variant="secondary" size="md" disabled={presets.length === 0} onclick={add}><Plus class="ico" aria-hidden="true" />Ajouter une règle</Button></div>
-
-    <div class="rl-row rl-row--fallback" class:rl-row--on={selId === FALLBACK}>
-      <Button
-        variant="ghost"
-        class="rl-main"
-        data-item={FALLBACK}
-        aria-pressed={selId === FALLBACK}
-        onclick={() => (selectedId = FALLBACK)}
-        onkeydown={onFallbackKey}
-      >
-        <span class="rl-text">
-          <span class="rl-when">Sinon</span>
-          <span class="rl-preset">Ce que reçoit un fichier qu'aucune règle ne prend : {fallbackLabel}</span>
-        </span>
-        <span class="rl-count"><span class="rl-n">{fallbackRows.length}</span><span class="rl-pris">{active ? "pris" : fallbackRows.length > 1 ? "autres" : "autre"}</span></span>
+    <div class="rl-row" class:rl-row--on={selId === FALLBACK}>
+      <Button variant="ghost" class="rl-main" data-item={FALLBACK} aria-pressed={selId === FALLBACK} onclick={() => (selectedId = FALLBACK)} onkeydown={onFallbackKey}>
+        <span class="rl-text"><span class="rl-when">Sinon</span><span class="rl-sub">{@render count(fallbackRows.length)}</span></span>
+        <span class="rl-sub">{fallbackLabel}</span>
       </Button>
     </div>
-
     <div class="rl-foot">
       {#if confirmReset}
-        <span class="confirm" role="alert">
-          Remplacer vos règles par celles par défaut ?
-          <Button variant="danger" size="sm" onclick={doReset}>Remplacer</Button>
-          <Button variant="secondary" size="sm" onclick={() => (confirmReset = false)}>Annuler</Button>
-        </span>
-      {:else}
-        {#if !isDefault}<Button variant="ghost" size="sm" onclick={() => (confirmReset = true)}>Rétablir par défaut</Button>{/if}
-      {/if}
+        <span role="alert">Remplacer vos règles par celles par défaut ?</span>
+        <Button variant="danger" size="sm" onclick={doReset}>Remplacer</Button>
+        <Button variant="secondary" size="sm" onclick={() => (confirmReset = false)}>Annuler</Button>
+      {:else if !isDefault}<Button variant="ghost" size="sm" onclick={() => (confirmReset = true)}>Rétablir par défaut</Button>{/if}
     </div>
-  </div>
+  </ServicePanel>
 
-  <!-- Fiche de la sélection -->
-  <div class="ar-edit">
-    {#if sel}
-      {@const i = selIndex}
-      {@const missing = !presetExists(sel.presetId)}
-      {@const shadow = shadowedBy(rules, i, presets)}
-      <header class="ed-head">
-        <div class="ed-title">
-          <h3>Règle {i + 1}</h3>
-          <p>Le fichier doit remplir tous les critères posés ; un critère sur « Tous » est ignoré.</p>
-        </div>
-        <Switch checked={sel.enabled} label="Règle active" onchange={(v) => patch(sel.id, { enabled: v })} />
-        <span class="ed-on">Active</span>
-        <Button variant="ghost" size="sm" disabled={i === 0} data-up={sel.id} onclick={() => move(i, -1, sel.id, "data-up")}
-          aria-label="Monter la règle {i + 1}" title="Monter (priorité plus haute)"><ArrowUp class="ico-sm" /></Button>
-        <Button variant="ghost" size="sm" disabled={i === rules.length - 1} data-down={sel.id} onclick={() => move(i, 1, sel.id, "data-down")}
-          aria-label="Descendre la règle {i + 1}" title="Descendre (priorité plus basse)"><ArrowDown class="ico-sm" /></Button>
-        <Button variant="secondary" size="sm" onclick={() => remove(sel.id)}><Trash2 class="ico-sm" aria-hidden="true" />Supprimer</Button>
-      </header>
-
-      {#if !active}<Note>Mode « un seul préréglage » : la règle est prête mais ne s'applique pas.</Note>
-      {:else if !sel.enabled}<Note>Règle inactive : elle est ignorée tant que son interrupteur est coupé.</Note>{/if}
-      {#if missing}<Note tone="warn">Ce préréglage n'existe plus : la règle est ignorée. Choisissez-en un autre.</Note>{/if}
-      {#if shadow >= 0}
-        <div class="ed-warn">
-          <Note tone="warn">Jamais appliquée : la règle {shadow + 1} couvre déjà ces cas et passe avant.</Note>
-          <Button variant="secondary" size="sm" onclick={() => (selectedId = rules[shadow].id)}>Voir la règle {shadow + 1}</Button>
+  {#if sel}
+    {@const i = selIndex}
+    {@const missing = !presetExists(sel.presetId)}
+    {@const shadow = shadowedBy(rules, i, presets)}
+    <ServicePanel title="Règle {i + 1}" note="Le fichier doit remplir tous les critères. « Tous » : critère ignoré.">
+      {#snippet actions()}
+        <Button variant="ghost" disabled={i === 0} data-up={sel.id} onclick={() => move(i, -1, sel.id, "data-up")}
+          aria-label="Monter la règle {i + 1}" title="Monter (priorité plus haute)"><ArrowUp class="ico" /></Button>
+        <Button variant="ghost" disabled={i === rules.length - 1} data-down={sel.id} onclick={() => move(i, 1, sel.id, "data-down")}
+          aria-label="Descendre la règle {i + 1}" title="Descendre (priorité plus basse)"><ArrowDown class="ico" /></Button>
+        <Button variant="danger" onclick={() => remove(sel.id)}>Supprimer</Button>
+      {/snippet}
+      {#if !active || !sel.enabled || missing || shadow >= 0}
+        <div class="ed-notes">
+          {#if !active}<Note>Mode « un seul préréglage » : la règle est prête mais ne s'applique pas.</Note>
+          {:else if !sel.enabled}<Note>Règle inactive : elle est ignorée tant que son interrupteur est coupé.</Note>{/if}
+          {#if missing}<Note tone="warn">Ce préréglage n'existe plus : la règle est ignorée. Choisissez-en un autre.</Note>{/if}
+          {#if shadow >= 0}
+            <div class="ed-warn">
+              <Note tone="warn">Jamais appliquée : la règle {shadow + 1} couvre déjà ces cas et passe avant.</Note>
+              <Button variant="secondary" size="sm" onclick={() => (selectedId = rules[shadow].id)}>Voir la règle {shadow + 1}</Button>
+            </div>
+          {/if}
         </div>
       {/if}
-
-      <div class="ed-cols">
-        <section class="ed-sec" aria-label="Critères de la règle {i + 1}">
-          <h4 class="section-title">Si le fichier…</h4>
-          {#each AUTO_RULE_KINDS as k (k)}
-            {@const c = condOf(sel, k)}
-            <SettingRow title={KIND_LABELS[k]} description={CRIT_HINTS[k]} class={c ? "" : "crit--any"}>
-              <Select
-                size="sm"
-                class="w-48"
-                value={c ? shownValue(c) : ANY}
-                onchange={(v) => setCriterion(sel, k, v)}
-                aria-label="{KIND_LABELS[k]} — règle {i + 1}"
-                options={cellOptions(sel, k)}
-              />
-            </SettingRow>
-          {/each}
-          <SettingRow title="… il reçoit" description="Préréglage attribué au fichier.">
-            <Select
-              size="sm"
-              class="w-48"
-              value={sel.presetId}
-              invalid={missing}
-              onchange={(v) => patch(sel.id, { presetId: v })}
-              aria-label="Préréglage attribué par la règle {i + 1}"
-              options={[
-                ...(missing ? [{ value: sel.presetId, label: "⚠ Préréglage introuvable" }] : []),
-                ...presets.map((p) => ({ value: p.id, label: p.label })),
-              ]}
-            />
-          </SettingRow>
-        </section>
-
-        <section class="ed-sec" aria-label="Fichiers de la règle {i + 1}">
-          {#if rows.length === 0}
-            <EmptyState title="Aucun fichier chargé" description="Ajoutez des fichiers à la file : ceux que cette règle prend s'affichent ici." />
-          {:else}
-            <h4 class="section-title">{active ? "Fichiers pris" : "Fichiers qui correspondent"} <span class="ed-n">· {takenRows.length} sur {rows.length}</span></h4>
-            {#if takenRows.length > 0}{@render fileList(takenRows, sel)}
-            {:else}<p class="ed-none">Aucun fichier chargé ne remplit tous ses critères.</p>{/if}
-            {#if otherRows.length > 0}
-              <h4 class="section-title ed-sub">Correspondent aussi, mais ne sont pas pris ici</h4>
-              {@render fileList(otherRows, sel, whyNot)}
-            {/if}
+      {#each AUTO_RULE_KINDS as k (k)}
+        {@const c = condOf(sel, k)}
+        <ServiceRow label={KIND_LABELS[k]} detail={CRIT_HINTS[k]} wrap>
+          <Select class="w-48" value={c ? shownValue(c) : ANY} onchange={(v) => setCriterion(sel, k, v)}
+            aria-label="{KIND_LABELS[k]} — règle {i + 1}" options={cellOptions(sel, k)} />
+        </ServiceRow>
+      {/each}
+      <ServiceRow label="Il reçoit" detail="Préréglage attribué au fichier">
+        <Select
+          class="w-48"
+          value={sel.presetId}
+          invalid={missing}
+          onchange={(v) => patch(sel.id, { presetId: v })}
+          aria-label="Préréglage attribué par la règle {i + 1}"
+          options={[
+            ...(missing ? [{ value: sel.presetId, label: "⚠ Préréglage introuvable" }] : []),
+            ...presets.map((p) => ({ value: p.id, label: p.label })),
+          ]}
+        />
+      </ServiceRow>
+      {#if rows.length > 0}
+        <section class="ed-files" aria-label="Fichiers de la règle {i + 1}">
+          <h3>{active ? "Fichiers pris" : "Fichiers qui correspondent"} : {takenRows.length} sur {rows.length}</h3>
+          {#if takenRows.length > 0}{@render fileList(takenRows, sel)}
+          {:else}<p>Aucun fichier chargé ne remplit tous ses critères.</p>{/if}
+          {#if otherRows.length > 0}
+            <h3>Correspondent aussi, mais ne sont pas pris ici</h3>
+            {@render fileList(otherRows, sel, whyNot)}
           {/if}
         </section>
-      </div>
-    {:else}
-      <header class="ed-head">
-        <div class="ed-title">
-          <h3>Sinon</h3>
-          <p>Ce que reçoit un fichier qu'aucune règle ne prend.</p>
-        </div>
-      </header>
-      {#if fallbackMissing}<Note tone="warn">Le préréglage choisi n'existe plus : ces fichiers suivent le préréglage global.</Note>{/if}
-      <div class="ed-cols">
-      <section class="ed-sec" aria-label="Préréglage de « Sinon »">
-        <h4 class="section-title">Si aucune règle ne correspond…</h4>
-        <SettingRow
-          title="… le fichier reçoit"
-          description={fallbackId && !fallbackMissing
-            ? "Ce préréglage, marqué « Auto » comme ceux des règles."
-            : `Le préréglage global, celui de la barre d'outils (actuellement ${globalLabel}). Il suit ses changements.`}
-        >
-          <Select
-            size="sm"
-            class="w-48"
-            value={fallbackId ?? GLOBAL}
-            invalid={fallbackMissing}
-            onchange={(v) => encoder.setAutoFallbackPreset(v || null)}
-            aria-label="Préréglage reçu quand aucune règle ne correspond"
-            options={[
-              { value: GLOBAL, label: "Préréglage global" },
-              ...(fallbackMissing && fallbackId ? [{ value: fallbackId, label: "⚠ Préréglage introuvable" }] : []),
-              ...presets.map((p) => ({ value: p.id, label: p.label })),
-            ]}
-          />
-        </SettingRow>
-      </section>
-      <section class="ed-sec" aria-label="Fichiers sans règle">
-        {#if rows.length === 0}
-          <EmptyState title="Aucun fichier chargé" description="Ajoutez des fichiers à la file : ceux qu'aucune règle ne prend s'affichent ici, avec ce qui a été détecté." />
-        {:else}
-          <h4 class="section-title">Aucune règle ne les prend <span class="ed-n">· {fallbackRows.length} sur {rows.length}</span></h4>
+      {/if}
+    </ServicePanel>
+  {:else}
+    <ServicePanel title="Sinon" note="Ce que reçoit un fichier qu'aucune règle ne prend">
+      {#if fallbackMissing}<div class="ed-notes"><Note tone="warn">Le préréglage choisi n'existe plus : ces fichiers suivent le préréglage global.</Note></div>{/if}
+      <ServiceRow
+        wrap
+        label="Il reçoit"
+        detail={fallbackId && !fallbackMissing
+          ? "Ce préréglage, marqué « Auto » comme ceux des règles."
+          : `Le préréglage global, celui de la barre d'outils (actuellement ${globalLabel}). Il suit ses changements.`}
+      >
+        <Select
+          class="w-48"
+          value={fallbackId ?? GLOBAL}
+          invalid={fallbackMissing}
+          onchange={(v) => encoder.setAutoFallbackPreset(v || null)}
+          aria-label="Préréglage reçu quand aucune règle ne correspond"
+          options={[
+            { value: GLOBAL, label: "Préréglage global" },
+            ...(fallbackMissing && fallbackId ? [{ value: fallbackId, label: "⚠ Préréglage introuvable" }] : []),
+            ...presets.map((p) => ({ value: p.id, label: p.label })),
+          ]}
+        />
+      </ServiceRow>
+      {#if rows.length > 0}
+        <section class="ed-files" aria-label="Fichiers sans règle">
+          <h3>Aucune règle ne les prend : {fallbackRows.length} sur {rows.length}</h3>
           {#if fallbackRows.length > 0}
             {@render fileList(fallbackRows, null)}
-            <p class="ed-none">Comparez ce qui a été détecté avec les critères des règles. Un type de contenu faux se corrige par clic droit sur le fichier › Type de contenu.</p>
-          {:else}<p class="ed-none">Chaque fichier chargé est pris par une règle ou choisi à la main.</p>{/if}
+            <p>Comparez ce qui a été détecté avec les critères des règles. Un type de contenu faux se corrige par clic droit sur le fichier › Type de contenu.</p>
+          {:else}<p>Chaque fichier chargé est pris par une règle ou choisi à la main.</p>{/if}
           {#if manualRows.length > 0}
-            <h4 class="section-title ed-sub">Choisis à la main <span class="ed-n">· jamais remplacés</span></h4>
+            <h3>Choisis à la main, jamais remplacés</h3>
             {@render fileList(manualRows, null, (r) => (r.outcome.kind === "manual" ? presetLabel(r.outcome.presetId) : ""), true)}
           {/if}
-        {/if}
-      </section>
-      </div>
-    {/if}
-  </div>
-</div>
+        </section>
+      {/if}
+    </ServicePanel>
+  {/if}
+</ServiceGrid>
 
 <style>
-  /* Direction B : deux cartes de même hauteur (liste des règles | fiche), une colonne si la fenêtre est étroite. */
-  .ar { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--sp-5); }
-  @media (max-width: 1100px) { .ar { grid-template-columns: minmax(0, 1fr); } }
-
   /* ── Liste ─────────────────────────────────────────────────────────────── */
-  /* Maquette L4-03 : règles en cartes (couche 1, filet, rayon), « Ajouter une règle », carte « Sinon ». */
-  .ar-list {
-    min-width: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden;
-    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
-  }
-  .ar-list-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
-  .ar-list-head :global(.btn) { gap: var(--sp-2); }
-  /* Règles à plat dans la carte, séparées par des filets ; la sélection prend le fond de ligne choisie. */
-  .rl { flex: 0 1 auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+  .rl { flex: none; list-style: none; margin: var(--sp-5) 0 0; padding: 0; border-top: 1px solid var(--color-border); }
   .rl-row {
-    position: relative; display: flex; align-items: center; gap: var(--sp-4); min-height: 60px; padding: 0 var(--sp-5) 0 var(--sp-4);
-    background: none; border: 0; border-bottom: 1px solid var(--row-line); border-radius: 0;
-    transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
+    display: flex; align-items: center; gap: var(--sp-4); min-height: 60px; padding: 0 var(--sp-4);
+    border-bottom: 1px solid var(--color-border); transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .rl-row:hover { background: var(--row-hover); }
-  .rl-row--on, .rl-row--on:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
-  .rl-row--off .rl-text { opacity: 0.5; }
-  /* Mode « un seul préréglage » : règles en attente, texte atténué mais lisible (pas d'opacité), toujours modifiables. */
-  .rl-wait .rl-chip, .rl-wait .rl-n, .rl-wait .rl-when { color: var(--color-subtext); }
-  .rl-wait .rl-count { min-width: 5.5rem; }
+  .rl-row--on, .rl-row--on:hover { background: var(--row-selected); }
+  .rl-row--off .rl-text { opacity: 0.6; }
   .rl-row--dragging { opacity: 0.4; }
   .rl-row--over { box-shadow: var(--sh-drop-before); }
-  .rl-row--fallback { flex: none; padding-left: var(--sp-5); border-top: 1px solid var(--color-border); }
-  .rl-add { flex: none; padding: var(--sp-4) var(--sp-5); }
-  .rl-add :global(.btn) { gap: var(--sp-3); }
-  .rl-if { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .rl-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  .rl-chip { padding: var(--sp-1) var(--sp-4); border-radius: var(--radius-full); background: var(--color-layer-3); font-size: var(--fs-xs); color: var(--color-text); white-space: nowrap; }
   .rl-row :global(.rl-preset-sel) { flex: 0 0 10rem; width: 10rem; }
-  .rl-n { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .rl-pris { font-size: var(--fs-xs); color: var(--color-subtext); }
   .rl-row :global(.btn.rl-main) {
-    flex: 1 1 auto; min-width: 0; height: auto; min-height: var(--ctl-h-lg);
-    display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
-    padding: var(--sp-3) var(--sp-2); border: 0; background: transparent; box-shadow: none;
-    font-weight: 400; text-align: left; white-space: normal;
+    flex: 1 1 0; min-width: 0; height: auto; min-height: var(--ctl-h-lg); display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
+    padding: var(--sp-3) var(--sp-2); border: 0; background: transparent; box-shadow: none; font-weight: 400; text-align: left; white-space: normal;
   }
-  .rl-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .rl-when { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
-  .rl-preset { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .rl-count { flex: none; min-width: 2.5rem; display: inline-flex; flex-direction: column; align-items: flex-start; font-variant-numeric: tabular-nums; }
-  .rl-count--warn .rl-n { color: var(--color-warning); }
-  .rl-empty { padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .grip { display: inline-flex; cursor: grab; color: var(--color-subtext); opacity: 0.6; }
-  .grip:hover { opacity: 1; }
+  .rl-text { flex: 1 1 0; min-width: 0; }
+  .rl-when { display: block; font-size: var(--fs-body-lg); line-height: 1.42; color: var(--color-text); }
+  .rl-sub { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); line-height: 1.42; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .rl-sub--warn { color: var(--color-warning); }
+  .rl-empty { padding: var(--sp-5) 0; border-bottom: 1px solid var(--color-border); font-size: var(--fs-sm); color: var(--color-subtext); }
+  .grip { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: grab; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .grip:hover { color: var(--color-text); }
   .grip:active { cursor: grabbing; }
-  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); }
-  .rl-foot:empty { display: none; }
-  .rl-hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .confirm { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .rl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); min-height: var(--ctl-h-sm); margin-top: auto; padding-top: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
 
   /* ── Fiche ─────────────────────────────────────────────────────────────── */
-  .ar-edit { --sr-pad-x: 0px; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
-  .ed-head { flex: none; display: flex; align-items: center; gap: var(--sp-3); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }
-  .ed-head :global(.btn) { gap: var(--sp-2); }
-  .ed-title { flex: 1 1 auto; min-width: 0; }
-  .ed-title h3 { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .ed-title p { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  .ed-on { margin-right: var(--sp-4); font-size: var(--fs-sm); color: var(--color-subtext); }
+  .ed-notes { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) 0; }
   .ed-warn { display: flex; align-items: center; gap: var(--sp-4); }
   .ed-warn :global(.note) { flex: 1; min-width: 0; margin: 0; }
-
-  .ed-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(var(--ctl-h-md) * 11), 1fr)); gap: var(--sp-6) var(--sp-7); align-items: start; }
-  .ed-sec { min-width: 0; display: flex; flex-direction: column; }
-  .ed-sec > :global(.setting-row) { border-top: 1px solid var(--row-line); }
-  .ed-sec h4 { margin: 0 0 var(--sp-2); }
-  .ed-sec h4.ed-sub { margin-top: var(--sp-6); }
-  .ed-n { font-weight: 400; text-transform: none; letter-spacing: 0; }
-  .ed-none { margin: 0; padding: var(--sp-3) 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  /* Critère ignoré : la liste se fait discrète tant qu'on ne la survole pas. */
-  .ed-sec :global(.crit--any .select-value) { color: var(--color-subtext2); }
+  .ed-files { padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  h3 { margin: 0 0 var(--sp-3); font-size: var(--fs-body); font-weight: 600; color: var(--color-text); }
+  .fl + h3, p + h3 { margin-top: var(--sp-6); }
+  p { margin: 0; padding: var(--sp-3) 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
 
   /* Fichiers et valeurs détectées */
   .fl { list-style: none; margin: 0; padding: 0; }
-  .fl-row { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) 0; border-top: 1px solid var(--row-line); }
+  .fl-row { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) 0; border-top: 1px solid var(--color-border); }
   .fl-row :global(.btn.fl-act) { align-self: flex-start; margin-top: var(--sp-1); }
   .fl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
-  .fl-meta { display: flex; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .fl-meta { display: flex; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
   .fl-tags { min-width: 0; }
   .fl-sep { padding: 0 var(--sp-2); }
   .fl-hit { color: var(--color-text); font-weight: 600; }

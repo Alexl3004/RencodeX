@@ -15,6 +15,8 @@ export function inspectorPanelShown(collapsed: boolean, viewportWidth: number): 
 
 class InspectorPanelStore {
   collapsed = $state(false);
+  /** Écrans du lot (revue, lot en cours, synthèse) : onglet du panneau de droite, celui de l'écran ou l'inspecteur. Non enregistré. */
+  lotTab = $state<"lot" | "file">("lot");
   /** Largeur de la fenêtre (px), déclarée par la page. */
   viewportWidth = $state(1366);
 
@@ -49,6 +51,7 @@ class InspectorPanelStore {
    * l'inspecteur replié par l'utilisateur : sinon elle n'aurait aucun effet visible. Fenêtre trop étroite : rien.
    */
   reveal() {
+    this.lotTab = "file";
     if (this.collapsed && this.roomy) this.set(false);
   }
 

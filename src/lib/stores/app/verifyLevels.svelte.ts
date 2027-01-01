@@ -8,7 +8,6 @@ import { VERIFY_OVERRIDE_VALUES, sanitizeCheckOverrides } from "#lib/stores/enco
 import { ESSENTIAL_OVERRIDES, matchVerifyLevel, type VerifyLevelId } from "#lib/stores/encoding/verifyLevels";
 
 export const SAVED_CHECKS_STORAGE_KEY = "rencodex.verifyLevel.custom";
-export const CHECK_TABLE_STORAGE_KEY = "rencodex.verifyLevel.tableOpen";
 
 const read = (key: string): string | null => {
   try { return typeof localStorage === "undefined" ? null : localStorage.getItem(key); } catch { return null; }
@@ -32,14 +31,6 @@ export function parseSavedChecks(raw: string | null): VerifyCheckOverrides | nul
 class VerifyLevels {
   /** Critères personnalisés mis de côté quand on choisit un niveau prêt : « Personnalisée » les rétablit. */
   savedCustom = $state<VerifyCheckOverrides | null>(parseSavedChecks(read(SAVED_CHECKS_STORAGE_KEY)));
-  /** « Tous les critères » déplié. */
-  tableOpen = $state(read(CHECK_TABLE_STORAGE_KEY) === "1");
-
-  setTableOpen(open: boolean) {
-    if (open === this.tableOpen) return;
-    this.tableOpen = open;
-    write(CHECK_TABLE_STORAGE_KEY, open ? "1" : "0");
-  }
 
   pick(id: VerifyLevelId) {
     // « Aucune » ne touche pas aux critères : réactiver la vérification (menu, revue) les retrouve.

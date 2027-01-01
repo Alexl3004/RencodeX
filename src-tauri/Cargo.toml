@@ -78,8 +78,12 @@ twilight-util             = { version = "0.16", features = ["builder"] }
 # tokio-websockets est tiré par twilight-gateway ; on force rustls pour éviter openssl-sys
 tokio-websockets          = { version = "0.11", default-features = false, features = ["client", "rustls-webpki-roots", "sha1_smol"] }
 
+# Lecture et écriture sur la connexion du relais (services/discord_relay.rs) ; déjà tiré par twilight.
+futures-util              = { version = "0.3", default-features = false, features = ["sink"] }
+
 # Crypto provider pour rustls — doit être installé avant toute connexion TLS.
 # ring est léger et ne nécessite pas de dépendance système (pas d'OpenSSL, pas d'aws-lc-rs).
+# Cargo.lock reste en 0.23.47 : à partir de 0.23.48, `ring::default_provider` est déprécié et Clippy échoue.
 rustls                    = { version = "0.23", features = ["ring"] }
 tauri-plugin-updater = "2.11.0"
 tauri-plugin-process = "2.3.1"
@@ -87,7 +91,7 @@ tauri-plugin-window-state = "2"
 tauri-plugin-single-instance = "2"
 # Pistes de sous-titres compressées dans les MKV (services/media/mkv_subs.rs) ; déjà tiré par `zip`
 flate2 = "1"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile = "3"

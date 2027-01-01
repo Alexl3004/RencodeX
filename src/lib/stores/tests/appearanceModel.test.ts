@@ -37,7 +37,7 @@ describe("listLines (lignes de la liste de fichiers)", () => {
     {
       const two = cssVars({ ...DEFAULT_APPEARANCE, listLines: "two" });
       const one = cssVars({ ...DEFAULT_APPEARANCE, listLines: "one" });
-      expect(two["--row-h-done"]).toBe("56px");
+      expect(two["--row-h-done"]).toBe("52px");
       expect(one["--row-h-done"]).toBe("32px");
       expect(cssVars({ ...DEFAULT_APPEARANCE, listLines: "one", density: "compact" })["--row-h-done"]).toBe("27.2px");
     }

@@ -1,11 +1,12 @@
-// Aperçu du calendrier dans le terminal, avec les vraies données. Ne publie rien sur Discord.
+// Aperçu du calendrier dans le terminal, avec les vraies séries et les vrais films. Ne publie rien sur Discord.
+// Les animes n'y sont pas : ils viennent de l'application.
 // Clé TMDB lue dans .dev.vars.
 //   npm run apercu               → message du jour
 //   npm run apercu 2027-01-05    → page de ce jour
 
 import { existsSync } from "node:fs";
 import { calendarDays, dayKey, renderDaily, renderPage } from "./calendar.js";
-import { animeEntries, readAnime, readMovies, readSeasons, readShows, seriesEntries } from "./sources.js";
+import { readMovies, readSeasons, readShows, seriesEntries } from "./sources.js";
 
 const vars = new URL(".dev.vars", import.meta.url);
 if (existsSync(vars)) process.loadEnvFile(vars);
@@ -26,18 +27,6 @@ async function read(name, reader) {
 }
 
 if (key) {
-  await read("animes", async () => {
-    // Le Worker lit quelques fiches par passage : ici, quatorze passages à la suite, plus chargés, au rythme qu'accepte TVmaze.
-    console.log("animes : lecture en cours, environ 1 min 30…");
-    // Une heure sur six, le Worker ne relit que les catalogues : on se place alors à la suivante.
-    const now = Date.now() + (new Date().getUTCHours() % 6 === 0 ? 3_600_000 : 0);
-    let shows = [];
-    for (let turn = 0; turn < 14; turn++) {
-      const [read] = await Promise.all([readAnime(days, key, shows, now + turn, 40), new Promise((done) => setTimeout(done, 6000))]);
-      shows = read;
-    }
-    return animeEntries(shows, days);
-  });
   await read("films", () => readMovies(days, key));
   await read("séries", async () => {
     const shows = await readShows(days, key, await readShows(days, key, [], 0), 1);

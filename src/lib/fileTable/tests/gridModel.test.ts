@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AppFile } from "#lib/stores/types";
 import type { ListItem } from "#lib/fileTable/listItems";
 import type { FileGroup } from "#lib/fileTable/sortFilter";
-import { compactDuration, compactSize, gridBlocks, gridStep, packGridBlocks, thumbAt, tileMeta } from "#lib/fileTable/gridModel";
+import { compactDuration, compactSize, gridBlocks, gridStep, packGridBlocks, thumbAt, tileColumns, tileMeta, tileStretch } from "#lib/fileTable/gridModel";
 
 const f = (path: string) => ({ path }) as AppFile;
 const g = (key: string, collapsed = false): ListItem =>
@@ -70,6 +70,19 @@ describe("gridStep", () => {
       expect(gridStep(-1, 10, "ArrowUp", 3)).toBe(9);
       expect(gridStep(0, 0, "ArrowRight", 3)).toBe(-1);
     }
+  });
+});
+
+describe("tileColumns", () => {
+  // 4 colonnes de 228 px tiennent dans 960 px.
+  const cols = (n: number) => tileColumns(n, 960, 228, 8).cols;
+  it("remplit la rangée d'une œuvre courte", () => { expect([1, 2, 3, 4].map(cols)).toEqual([1, 2, 3, 4]); });
+  it("retire une colonne seulement si cela évite un trou", () => { expect([6, 7, 8, 9].map(cols)).toEqual([3, 4, 4, 3]); });
+  it("garde au moins une colonne en fenêtre étroite", () => { expect(tileColumns(3, 100, 228, 8)).toEqual({ base: 1, cols: 1 }); });
+  it("agrandit l'image avec la case, dans une limite", () => {
+    expect(tileStretch({ base: 4, cols: 4 })).toBe(1);
+    expect(tileStretch({ base: 4, cols: 3 })).toBeCloseTo(4 / 3);
+    expect(tileStretch({ base: 4, cols: 1 })).toBe(1.5);
   });
 });
 

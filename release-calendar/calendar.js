@@ -1,19 +1,19 @@
 // Calendrier des sorties : dates, fusion et rendu Discord. Fonctions PURES, sans réseau.
 //
 // Une sortie : { id, source, day, title, detail, platforms, pop, ts?, poster?, mark? }
-//   id     : « anime:123 », « series:123 » ou « movies:123 » (identifiant TMDB)
+//   id     : « anime:123 » (identifiant AniList), « series:123 » ou « movies:123 » (identifiant TMDB)
 //   day    : « AAAA-MM-JJ » (heure de Paris)
 //   pop    : popularité, comparable seulement au sein d'une même source
 //   ts     : heure de diffusion en secondes Unix (animes uniquement)
-//   poster : adresse de l'affiche (TMDB), pour l'onglet Sorties de l'application
+//   poster : adresse de l'affiche (TMDB ou AniList), pour l'onglet Sorties de l'application
 //   mark   : « start », « end » ou « all » (début, fin ou saison entière), pour l'application
-// L'application lit cette forme (`src/lib/stores/app/releasesModel.ts`) : ne pas renommer un champ sans elle. Elle
-// ignore les animes de cette liste et les lit chez AniList.
+// L'application lit cette forme (`src/lib/stores/app/releasesModel.ts`) : ne pas renommer un champ sans elle. Les
+// animes font le chemin inverse : l'application les lit chez AniList et les envoie sous cette même forme.
 
 export const TIME_ZONE = "Europe/Paris";
 
 export const SOURCES = {
-  anime: { label: "Animes", icon: "🌸", url: (id) => `https://www.themoviedb.org/tv/${id}?language=fr-FR` },
+  anime: { label: "Animes", icon: "🌸", url: (id) => `https://anilist.co/anime/${id}` },
   series: { label: "Séries", icon: "📺", url: (id) => `https://www.themoviedb.org/tv/${id}?language=fr-FR` },
   movies: { label: "Films", icon: "🎬", url: (id) => `https://www.themoviedb.org/movie/${id}?language=fr-FR` },
 };
@@ -28,9 +28,8 @@ const DAILY_MAX = 10;
 /** Discord limite la description d'un embed à 4096 caractères ; on garde une marge pour l'en-tête et « + N autres ». */
 const LIST_BUDGET = 3700;
 const TITLE_MAX = 80;
-const CREDITS = "TMDB, JustWatch et TVmaze";
-/** Lien exigé par la licence de TVmaze (CC BY-SA) ; un pied de message Discord n'accepte pas de lien. */
-const TIME_CREDIT = "-# Heure des animes : diffusion d'origine, d'après [TVmaze](https://www.tvmaze.com)";
+const CREDITS = "TMDB, JustWatch et AniList";
+const TIME_CREDIT = "-# Heure des animes : diffusion d'origine, d'après [AniList](https://anilist.co)";
 
 const dayKeyFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
@@ -43,6 +42,10 @@ const frenchDate = (format, day) => format.format(new Date(day)).replace(/(^| )1
 
 /** Jour à Paris d'un instant (Date ou millisecondes) : « 2026-12-28 ». */
 export const dayKey = (instant) => dayKeyFormat.format(instant);
+
+const hourFormat = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", hourCycle: "h23" });
+/** Heure à Paris d'un instant (0 à 23). */
+export const parisHour = (instant) => Number(hourFormat.format(instant));
 
 export function addDays(day, n) {
   const d = new Date(`${day}T00:00:00Z`);
@@ -68,11 +71,74 @@ export function mergeEntries(stored, fresh, source, today, days) {
   return [...kept, ...fresh];
 }
 
+const MAX_ANIME = 1000;
+const POSTER_HOST = "https://s4.anilist.co/";
+const isText = (v, max) => typeof v === "string" && v.trim() !== "" && v.length <= max;
+
+/**
+ * Relit les animes envoyés par l'application, champ par champ : rien d'autre n'entre dans le stockage. `null` si la
+ * liste est vide ou si une sortie est illisible : l'appelant garde alors la liste précédente.
+ */
+export function parseAnime(raw) {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_ANIME) return null;
+  const list = [];
+  for (const e of raw) {
+    const valid = e && typeof e === "object" && typeof e.id === "string" && /^anime:\d{1,10}$/.test(e.id)
+      && typeof e.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.day) && isText(e.title, 500) && isText(e.detail, 100)
+      && Array.isArray(e.platforms) && e.platforms.length <= 10 && e.platforms.every((p) => isText(p, 50)) && Number.isFinite(e.pop);
+    if (!valid) return null;
+    list.push({
+      id: e.id, source: "anime", day: e.day, title: e.title, detail: e.detail, platforms: e.platforms, pop: e.pop,
+      ...(Number.isSafeInteger(e.ts) && { ts: e.ts }),
+      ...(typeof e.poster === "string" && e.poster.startsWith(POSTER_HOST) && { poster: e.poster }),
+      ...(["start", "end", "all"].includes(e.mark) && { mark: e.mark }),
+    });
+  }
+  return list;
+}
+
 /** Titre sur une ligne, tronqué, sans mise en forme Discord involontaire. */
 export function cleanTitle(raw) {
   const chars = [...raw.replace(/\s+/g, " ").trim()];
   const cut = chars.length > TITLE_MAX ? `${chars.slice(0, TITLE_MAX - 1).join("").trimEnd()}…` : chars.join("");
   return cut.replace(/[\\*_~`|<>[\]]/g, "\\$&");
+}
+
+/** Titre et texte d'historique des messages de « Ma liste ». */
+export const LIST_KINDS = {
+  release: { icon: "🔔", title: (n) => (n > 1 ? `${n} sorties de votre liste` : "Une sortie de votre liste") },
+  postpone: { icon: "📅", title: (n) => (n > 1 ? `${n} dates modifiées dans votre liste` : "Une date modifiée dans votre liste") },
+  weekly: { icon: "🗓️", title: (n) => `Votre semaine : ${n} sortie${n > 1 ? "s" : ""}` },
+};
+
+/** « lundi 4 janvier 2027 à 17:30 » : l'heure s'affiche dans le fuseau de chacun. */
+const when = ({ day, ts }) => `${frenchDate(longDay, day)}${ts ? ` à <t:${ts}:t>` : ""}`;
+
+/** Message de « Ma liste » : sorties, reports (`was` : ancienne date) ou semaine, par date. `userId` : personne à mentionner. */
+export function renderList(kind, entries, emojis, userId) {
+  const sorted = [...entries].sort((a, b) => a.day.localeCompare(b.day) || (a.ts ?? 0) - (b.ts ?? 0) || a.id.localeCompare(b.id));
+  const lines = [];
+  let budget = LIST_BUDGET;
+  let day = "";
+  for (const e of sorted) {
+    const head = kind === "weekly" && e.day !== day ? `**${frenchDate(longDay, e.day)}**\n` : "";
+    const line = head + (kind === "postpone"
+      ? `${entryBlock({ ...e, ts: undefined }, emojis)}\n~~${when(e.was)}~~\n➡️ ${when(e)}`
+      : entryBlock(e, emojis));
+    if (line.length + 2 > budget) break;
+    budget -= line.length + 2;
+    day = e.day;
+    lines.push(line);
+  }
+  const hidden = sorted.length - lines.length;
+  if (hidden) lines.push(`-# + ${hidden} autre${hidden > 1 ? "s" : ""}`);
+  if (sorted.some((e) => e.ts)) lines.push(TIME_CREDIT);
+  const { icon, title } = LIST_KINDS[kind];
+  return {
+    ...(userId && { content: `<@${userId}>` }),
+    embeds: [{ title: `${icon} ${title(sorted.length)}`, description: lines.join("\n\n"), color: COLOR, footer: { text: CREDITS } }],
+    allowed_mentions: { parse: [], ...(userId && { users: [userId] }) },
+  };
 }
 
 /** Nom d'emoji d'une plateforme : « Disney+ » → « disney_plus » (Discord n'accepte que lettres, chiffres et _). */

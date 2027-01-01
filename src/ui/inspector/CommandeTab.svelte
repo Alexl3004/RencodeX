@@ -6,7 +6,8 @@
 -->
 <script lang="ts">
   import { Check, TriangleAlert } from "@lucide/svelte";
-  import { Button } from "#components/base";
+  import { Modal, Button } from "#components/base";
+  import { inFiche } from "#components/fiche/ficheContext";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { liveCommand } from "#lib/inspector/liveModel";
@@ -75,6 +76,10 @@
       exporting = false;
     }
   }
+
+  const fiche = inFiche();
+  /** Fiche détaillée : commande entière, dans une fenêtre. */
+  let whole = $state(false);
 </script>
 
 {#snippet body(e: CommandEntry)}
@@ -82,27 +87,32 @@
     <p class="cn cn--danger"><TriangleAlert class="ico-sm" aria-hidden="true" /> {e.error}</p>
   {:else}
     {#if e.warning}<p class="cn cn--warn"><TriangleAlert class="ico-sm" aria-hidden="true" /> {e.warning}</p>{/if}
-    <pre class="code">{liveRunning ? e.command : (e.multiline || e.command)}</pre>
+    <pre class={["code", fiche && !whole && "code--clip"]}>{liveRunning ? e.command : (e.multiline || e.command)}</pre>
   {/if}
 {/snippet}
 
 {#if entries.length > 0}
   <div class="cbar">
-    <Button size="md" variant="secondary" onclick={copyAll} disabled={loading || usable.length === 0}
+    <Button size={fiche ? "sm" : "md"} variant="secondary" onclick={copyAll} disabled={loading || usable.length === 0}
       title={multi ? "Copier toutes les commandes" : "Copier la commande sur une seule ligne"}>
       {#if copied}<span class="swap-in"><Check class="ico" aria-hidden="true" /> Copié</span>{:else}{multi ? "Tout copier" : "Copier"}{/if}
     </Button>
-    <Button size="md" variant="ghost" onclick={exportBat} disabled={loading || exporting || usable.length === 0}>Enregistrer un script .bat</Button>
+    <Button size={fiche ? "sm" : "md"} variant="ghost" title="Enregistrer la commande dans un script .bat" onclick={exportBat} disabled={loading || exporting || usable.length === 0}>{fiche ? "Script .bat…" : "Enregistrer un script .bat"}</Button>
+    {#if fiche}<Button size="sm" variant="ghost" aria-haspopup="dialog" disabled={usable.length === 0} onclick={() => (whole = true)}>Voir en entier…</Button>{/if}
   </div>
   {#if multi}
     {#each entries as e (e.path)}<DetailsFold title={e.file} aside={e.error ? "erreur" : undefined}>{@render body(e)}</DetailsFold>{/each}
   {:else}
     {#if liveRunning}<p class="cn">Encodage en cours : voici la commande lancée.</p>{/if}
     {@render body(entries[0])}
+    {#if whole}<Modal title="Commande FFmpeg" size="lg" onclose={() => (whole = false)}><div class="cwin">{@render body(entries[0])}</div></Modal>{/if}
   {/if}
 {/if}
 
 <style>
+  /* Fiche détaillée : la commande prend la hauteur qui reste et s'arrête là ; le reste s'ouvre en fenêtre. */
+  .code.code--clip { flex: 0 1 auto; min-height: 0; max-height: none; overflow: hidden; mask-image: linear-gradient(to bottom, black calc(100% - var(--sp-7)), transparent); }
+  .cwin { margin-inline: calc(-1 * var(--sp-6)); }
   .cbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-6) var(--sp-5); }
   .cbar :global(.btn) { font-weight: 400; }
   .cn { display: flex; align-items: flex-start; gap: var(--sp-3); margin: 0; padding: 0 var(--sp-6) var(--sp-4); font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }

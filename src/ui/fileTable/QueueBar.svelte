@@ -1,12 +1,21 @@
 <!--
-  QueueBar — barre au-dessus de la file (FileTable) : titre, nombre et poids du lot, filtres (statut, codec, résolution,
-  préréglage), disposition liste / grille, tri, groupement, recherche, menu « ⋯ » des actions du lot. Pendant le mode
-  sélection, elle devient la barre de sélection. Les filtres sont partagés avec la file (`QueueFilters`) ; tri, groupement
-  et disposition vivent dans leurs stores. Liste vide : les contrôles sans objet sont estompés et inertes.
+  QueueBar — tête de la file (FileTable), sur toute la largeur de l'espace de travail (au-dessus des œuvres, de la liste et
+  de l'inspecteur) : état de la file en clair (queueHead), recherche, Ajouter et « ⋯ » ; dessous, une ligne d'onglets (les
+  états, avec leur compteur) et les outils d'affichage (filtres, tri, groupement, disposition). En mode sélection, la ligne
+  d'onglets devient la barre de sélection. Filtres partagés avec la file (`QueueFilters`) ; les filtres actifs, retirables,
+  sont au-dessus de la liste (QueueChips). File vide : seul l'en-tête reste.
 -->
 <script lang="ts">
   import { renameOnly } from "#lib/stores/app/renameOnly.svelte";
-  import { Button, FoldAllButton, Segmented, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
+  import { Button, FoldAllButton, Segmented, Menu, MenuItem, MenuSeparator, SearchField, Select, Tabs } from "#components/base";
+  import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
+  import { queueHead } from "#lib/fileTable/queueHead";
+  import { statusViews } from "#lib/fileTable/queueViewsModel";
+  import { useBatchEstimate } from "#lib/stores/encoding/useBatchEstimate.svelte";
+  import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
+  import { workChooser } from "#lib/inspector/workChooser.svelte";
+  import { refreshableFiles } from "#lib/inspector/detectionView";
+  import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import type { ListLines } from "#lib/stores/appearance/appearanceModel";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
@@ -15,19 +24,19 @@
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { queueLayout, ROW_TITLE_OPTIONS, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
+  import { queueLayout, ROW_TITLE_OPTIONS, type GridStyle, type RowTitle } from "#lib/stores/app/queueLayout.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { GRID_GAP_OPTIONS, LIST_THUMB_OPTIONS, TILE_IMAGE_OPTIONS, type GridGap, type ListThumb, type TileImage } from "#lib/stores/app/queueDisplayModel";
   import GridSizeControls from "#components/fileTable/GridSizeControls.svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
-  import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
+  import ShowInspectorButton from "#components/inspector/ShowInspectorButton.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
-  import { X, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, PanelRightOpen, Ellipsis, List, LayoutGrid, Plus } from "@lucide/svelte";
-  import { FACET_ALL, PRESET_GLOBAL, type GroupBy, computeFacets } from "#lib/fileTable/sortFilter";
-  import { groupCountLabel } from "#lib/fileTable/listItems";
+  import { Captions, Check, ListFilter, Search, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, Ellipsis, List, LayoutGrid, Plus, SlidersHorizontal, Trash2 } from "@lucide/svelte";
+  import { FACET_ALL, PRESET_GLOBAL, type GroupBy, type StatusCounts, type StatusFilter, computeFacets } from "#lib/fileTable/sortFilter";
   import { formatSize } from "#lib/utils";
+  import type { AppFile } from "#lib/stores/types";
   import { SORT_KEY_LABELS } from "#lib/fileTable/columns";
-  import { STATUS_FILTER_LABELS, codecLabel, resolutionLabel, type FacetKey, type QueueFilters } from "#lib/fileTable/queueFilters.svelte";
+  import { codecLabel, resolutionLabel, type FacetKey, type QueueFilters } from "#lib/fileTable/queueFilters.svelte";
   import { GRID_STYLE_OPTIONS, GROUP_OPTIONS, LIST_LINES_OPTIONS, SORT_OPTIONS, applySortChoice, sortChoiceOf } from "#lib/fileTable/queueBarOptions";
 
   type Props = {
@@ -35,27 +44,31 @@
     /** Valeurs présentes dans la liste (codec, résolution, préréglage). */
     facets: ReturnType<typeof computeFacets>;
     presetOptionLabel: (id: string) => string;
-    /** Nombre de fichiers affichés après filtres. */
-    filteredCount: number;
+    statusCounts: StatusCounts;
+    /** Une œuvre est affichée seule : le groupement n'a plus d'objet. */
+    solo: boolean;
     grouped: boolean;
     allCollapsed: boolean;
     oncollapseall: () => void;
     onexpandall: () => void;
     selMode: boolean;
     selCount: number;
+    /** Fichiers sélectionnés. */
+    selFiles: AppFile[];
     selSizeMb: number;
     selHidden: number;
     onselectall: () => void;
     onclearselection: () => void;
     onexitselection: () => void;
+    onremove: (paths: string[]) => void;
     /** « Vider la liste » (avec confirmation). */
     onclear: () => Promise<void> | void;
     /** Fichiers que « Renommer sans encoder » traiterait. */
     renameReady: string[];
   };
   let {
-    filters, facets, presetOptionLabel, filteredCount, grouped, allCollapsed, oncollapseall, onexpandall,
-    selMode, selCount, selSizeMb, selHidden, onselectall, onclearselection, onexitselection, onclear, renameReady,
+    filters, facets, presetOptionLabel, statusCounts, solo, grouped, allCollapsed, oncollapseall, onexpandall,
+    selMode, selCount, selFiles, selSizeMb, selHidden, onselectall, onclearselection, onexitselection, onremove, onclear, renameReady,
   }: Props = $props();
 
   const grid = $derived(queueLayout.value === "grid");
@@ -63,7 +76,7 @@
   const groupByPref = $derived(tableView.groupBy);
   const sortChoice = $derived(sortChoiceOf(sort.key));
   const sortTriggerLabel = $derived(sort.key ? (SORT_KEY_LABELS[sort.key] ?? "Ordre d'ajout") : "Ordre d'ajout");
-  const groupTriggerLabel = $derived(GROUP_OPTIONS.find((o) => o.id === groupByPref)?.label ?? "Aucun");
+  const groupTriggerLabel = $derived(groupByPref === "none" ? "Sans groupe" : `Par ${(GROUP_OPTIONS.find((o) => o.id === groupByPref)?.label ?? "").toLowerCase()}`);
   function toggleSortDir() {
     if (sort.key) tableView.sort = { key: sort.key, dir: sort.dir === "asc" ? "desc" : "asc" };
   }
@@ -74,7 +87,28 @@
   const doneCount = $derived(donePaths(encoder.files).length);
   let searchInput = $state<HTMLInputElement | null>(null);
 
-  const presetFilterLabel = (id: string) => (id === PRESET_GLOBAL ? "Réglages globaux" : presetOptionLabel(id));
+  // ── En-tête : ce qui est prêt, ce que le lot fera gagner, ce qui demande un regard ──
+  const estimate = useBatchEstimate(() => encoder.files);
+  const head = $derived(queueHead({
+    counts: statusCounts,
+    analysing: Math.max(encoder.files.filter((f) => f.status === "analysing" || f.status === "pending").length, encoder.files.length === 0 && encoder.analysis.active ? 1 : 0),
+    totalMb: totalSizeMb, estimate: estimate.raw, timeLabel: estimate.view?.timeLabel ?? null,
+  }));
+
+  // ── Onglets : les filtres d'état, avec leur compteur (un état vide est masqué) ──
+  const TABS_PREFIX = "queue-status";
+  const tabs = $derived(statusViews(statusCounts, filters.status).map((v) => ({ id: v.key, label: v.label, count: v.count })));
+
+  // ── Sélection : réglages communs et retrait ──
+  const settingsBlocked = $derived(selFiles.length === 0 ? "Aucun fichier sélectionné" : fileSettingsUi.blockedReason(selFiles));
+  // ── Choix de l'œuvre : mêmes fichiers et mêmes garde-fous que le menu du clic droit ──
+  const choosable = $derived(refreshableFiles(selFiles, encoder.canSetContentKind).filter((f) => !encoder.isKindRefreshing(f.path)));
+  const chooseBlocked = $derived(
+    selFiles.length === 0 ? "Aucun fichier sélectionné" : encoder.encoding ? "Indisponible pendant un encodage"
+      : choosable.length === 0 ? "Aucun fichier modifiable (en file, terminé, ou recherche en cours)"
+      : !detectionSettings.hasKey ? "Il faut une clé API TMDB (Paramètres › Détection)"
+      : null,
+  );
   /** Groupes proposés dans le menu « Filtres » (uniquement ceux qui ont un vrai choix, ou déjà actifs). */
   const facetGroups = $derived.by(() => {
     const groups: { key: FacetKey; title: string; value: string; options: { value: string; label: string }[] }[] = [];
@@ -91,14 +125,13 @@
   });
 
   function openDisplaySettings() {
-    void windows.open({ id: "settings-appearance", anchor: "Affichage de la file" });
+    void windows.open({ id: "settings-appearance", anchor: "Contenu de la file" });
   }
 
   // ── Menu « ⋯ » : actions du lot (extraire, renommer, réessayer, retirer les terminés, vider la liste) ──
   // (Ouvrir des fichiers / un dossier : menu Fichier, en haut à gauche.)
   // Mêmes chemins que le clavier (évènement app:run-shortcut → ShortcutManager) : mêmes gardes, un seul code.
   let barMenu = $state<{ id: "more"; x: number; y: number } | null>(null);
-  let barSub = $state<string | null>(null);
   function openBarMenu(id: "more", e: MouseEvent) {
     if (barMenu?.id === id) { barMenu = null; return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -110,243 +143,19 @@
   }
 </script>
 
-<div class="table-bar" class:table-bar--empty={encoder.files.length === 0} class:table-bar--sel={selMode}>
-  {#if selMode}
-    <!-- Barre de sélection : remplace la barre de la file tant que le mode sélection est actif. -->
-    <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title="Quitter la sélection (Échap)" aria-label="Quitter la sélection" onclick={onexitselection}>
-      <X class="ico" aria-hidden="true" />
-    </Button>
-    <h2 class="bar-title" aria-live="polite">{selCount === 0 ? "Aucun fichier sélectionné" : `${selCount} fichier${selCount > 1 ? "s" : ""} sélectionné${selCount > 1 ? "s" : ""}`}</h2>
-    {#if selCount > 0}<span class="bar-meta">{formatSize(selSizeMb)}</span>{/if}
-    {#if selHidden > 0}
-      <span class="sel-hidden" title="La sélection inclut les fichiers des groupes repliés (Ctrl+A, Tout…)">dont {selHidden} dans des groupes repliés</span>
-    {/if}
-    <div class="flex-1"></div>
-    <Button variant="ghost" size="sm" class="bar-btn" onclick={onselectall} title={withShortcut("Tout sélectionner", "select-all")}>Tout</Button>
-    <Button variant="ghost" size="sm" class="bar-btn" onclick={onclearselection} disabled={selCount === 0} title={withShortcut("Tout désélectionner", "deselect-all")}>Aucun</Button>
-  {:else}
-    <!-- Colonne de vues repliée (choix de l'utilisateur) : ce bouton la rouvre. Fenêtre trop étroite : rien. -->
-    {#if !queueViews.shown && queueViews.roomy}
-      <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon bar-keep" title={withShortcut("Afficher la colonne de vues", "toggle-views")} aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
-        <PanelLeftOpen class="ico" aria-hidden="true" />
-      </Button>
-    {/if}
-    <!-- Titre de la file (direction Studio) : la barre se lit comme un en-tête, nombre et poids du lot à côté. -->
-    <h2 class="bar-title">File d'attente</h2>
-    <span class="bar-meta">{encoder.files.length === 0 ? "Aucun fichier" : `${groupCountLabel(encoder.files.length)} · ${formatSize(totalSizeMb)}`}</span>
-    <div class="bar-sep" aria-hidden="true"></div>
-
-    <div class="bar-dim" inert={encoder.files.length === 0}>
-    <!-- Filtres par statut : dans la colonne de vues (QueueViews). Ici, seulement le filtre actif, retirable, quand
-         la colonne est masquée. -->
-    {#if filters.status !== "all" && !queueViews.shown}
-      <Button variant="ghost" size="sm" class="bar-btn btn--on facet-chip" onclick={() => (filters.status = "all")} aria-label="Retirer le filtre {STATUS_FILTER_LABELS[filters.status] ?? filters.status}" title="Retirer le filtre">
-        <span class="facet-chip-label">{STATUS_FILTER_LABELS[filters.status] ?? filters.status}</span> <X class="ico-sm" aria-hidden="true" />
-      </Button>
-    {/if}
-
-    <!-- Filtres codec / résolution / préréglage : un seul menu, valeurs présentes dans la liste -->
-    {#if facetGroups.length > 0}
-      <Popover positioning={{ placement: "bottom-start" }}>
-        <Popover.Trigger class="btn btn-ghost btn-sm bar-btn {filters.facetCount > 0 ? 'btn--on' : ''}" title="Filtrer par codec, résolution ou préréglage">
-          <ListFilter class="ico" aria-hidden="true" />
-          <span>Filtres</span>
-          {#if filters.facetCount > 0}<span class="bar-count">{filters.facetCount}</span>{/if}
-        </Popover.Trigger>
-        <Portal>
-          <Popover.Positioner>
-            <Popover.Content class="facet-popover">
-              {#each facetGroups as g (g.key)}
-                <div class="facet-group" role="radiogroup" aria-label={g.title}>
-                  <p class="facet-title">{g.title}</p>
-                  <div class="facet-options">
-                    {#each g.options as o (o.value)}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        role="radio"
-                        aria-checked={g.value === o.value}
-                        class="facet-opt {g.value === o.value ? 'btn--on' : ''}"
-                        onclick={() => filters.setFacet(g.key, o.value)}
-                        title={o.label}
-                      >
-                        {#if g.value === o.value}<Check class="ico-sm" aria-hidden="true" />{/if}
-                        <span class="facet-opt-label">{o.label}</span>
-                      </Button>
-                    {/each}
-                  </div>
-                </div>
-              {/each}
-              {#if filters.facetActive}
-                <div class="facet-foot">
-                  <Button variant="ghost" size="sm" class="facet-clear" onclick={() => filters.resetFacets()}>Effacer les filtres</Button>
-                </div>
-              {/if}
-            </Popover.Content>
-          </Popover.Positioner>
-        </Portal>
-      </Popover>
-
-      <!-- Filtres actifs : pastilles retirables -->
-      {#if filters.codec !== FACET_ALL}
-        <Button variant="ghost" size="sm" class="bar-btn btn--on facet-chip" onclick={() => (filters.codec = FACET_ALL)} aria-label="Retirer le filtre codec {codecLabel(filters.codec)}" title="Retirer le filtre">
-          <span class="facet-chip-label">{codecLabel(filters.codec)}</span> <X class="ico-sm" aria-hidden="true" />
-        </Button>
-      {/if}
-      {#if filters.resolution !== FACET_ALL}
-        <Button variant="ghost" size="sm" class="bar-btn btn--on facet-chip" onclick={() => (filters.resolution = FACET_ALL)} aria-label="Retirer le filtre résolution {resolutionLabel(filters.resolution)}" title="Retirer le filtre">
-          <span class="facet-chip-label">{resolutionLabel(filters.resolution)}</span> <X class="ico-sm" aria-hidden="true" />
-        </Button>
-      {/if}
-      {#if filters.preset !== FACET_ALL}
-        <Button variant="ghost" size="sm" class="bar-btn btn--on facet-chip" onclick={() => (filters.preset = FACET_ALL)} aria-label="Retirer le filtre préréglage {presetFilterLabel(filters.preset)}" title="Retirer le filtre">
-          <span class="facet-chip-label">{presetFilterLabel(filters.preset)}</span> <X class="ico-sm" aria-hidden="true" />
-        </Button>
-      {/if}
-    {/if}
-
-    </div>
-
-    <!-- Disposition : liste (défaut) ou grille de vignettes -->
-    <div class="layout-switch" role="group" aria-label="Disposition de la file">
-      <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title={withShortcut("Liste", "queue-toggle-layout")} aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
-      <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title={withShortcut("Grille", "queue-toggle-layout")} aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
-      {#if !grid}
-        <!-- Disposition de la liste : une ligne (32 px, nom seul) ou deux lignes (nom et détails). Même réglage que
-             Paramètres › Apparence, mis à portée de main : il dépend du lot en cours (5 fichiers ou 80). -->
-        <Popover positioning={{ placement: "bottom-end" }}>
-          <Popover.Trigger class="btn btn-ghost btn-sm bar-btn bar-btn--caret" title="Disposition de la liste" aria-label="Disposition de la liste">
-            <ChevronDown class="ico-sm" aria-hidden="true" />
-          </Popover.Trigger>
-          <Portal>
-            <Popover.Positioner>
-              <Popover.Content class="facet-popover">
-                <div class="facet-group">
-                  <p class="facet-title">Lignes</p>
-                  <Segmented label="Lignes de la liste" options={LIST_LINES_OPTIONS} value={appearance.listLines} onchange={(v: ListLines) => appearance.setListLines(v)} />
-                </div>
-                <div class="facet-group">
-                  <p class="facet-title">Miniature</p>
-                  <Segmented label="Miniature dans la liste" options={LIST_THUMB_OPTIONS} value={queueLayout.display.listThumb} onchange={(v: ListThumb) => queueLayout.setDisplay({ listThumb: v })} />
-                </div>
-                <div class="facet-foot">
-                  <Button variant="ghost" size="sm" class="facet-clear" onclick={openDisplaySettings}>Plus d'options d'affichage…</Button>
-                </div>
-              </Popover.Content>
-            </Popover.Positioner>
-          </Portal>
-        </Popover>
-      {:else}
-        <!-- Disposition de la grille : cartes (image à gauche) ou vignettes (image au-dessus), et taille des cellules. -->
-        <Popover positioning={{ placement: "bottom-end" }}>
-          <Popover.Trigger class="btn btn-ghost btn-sm bar-btn bar-btn--caret" title="Disposition de la grille" aria-label="Disposition de la grille">
-            <ChevronDown class="ico-sm" aria-hidden="true" />
-          </Popover.Trigger>
-          <Portal>
-            <Popover.Positioner>
-              <Popover.Content class="facet-popover">
-                <div class="facet-group">
-                  <p class="facet-title">Disposition</p>
-                  <Segmented label="Disposition de la grille" options={GRID_STYLE_OPTIONS} value={queueLayout.gridStyle} onchange={(v: GridStyle) => queueLayout.setGridStyle(v)} />
-                </div>
-                <div class="facet-group">
-                  <p class="facet-title">Éléments par ligne</p>
-                  <GridSizeControls part="cols" />
-                </div>
-                <div class="facet-group">
-                  <p class="facet-title">Taille des éléments</p>
-                  <GridSizeControls part="scale" />
-                </div>
-                <div class="facet-group">
-                  <p class="facet-title">Image</p>
-                  <Segmented label="Image de la grille" options={TILE_IMAGE_OPTIONS} value={queueLayout.display.tileImage} onchange={(v: TileImage) => queueLayout.setDisplay({ tileImage: v })} />
-                </div>
-                <div class="facet-group">
-                  <p class="facet-title">Espacement</p>
-                  <Segmented label="Espacement de la grille" options={GRID_GAP_OPTIONS} value={queueLayout.display.gridGap} onchange={(v: GridGap) => queueLayout.setDisplay({ gridGap: v })} />
-                </div>
-                <div class="facet-foot">
-                  <Button variant="ghost" size="sm" class="facet-clear" onclick={openDisplaySettings}>Plus d'options d'affichage…</Button>
-                </div>
-              </Popover.Content>
-            </Popover.Positioner>
-          </Portal>
-        </Popover>
-      {/if}
-    </div>
-
-    <div class="bar-dim" inert={encoder.files.length === 0}>
-    <!-- Menus Trier / Grouper : même Popover que « Filtres » -->
-    <Popover positioning={{ placement: "bottom-start" }}>
-      <Popover.Trigger class="btn btn-ghost btn-sm bar-btn {sort.key ? 'btn--on' : ''}" title="Trier la liste">
-        <ArrowUpDown class="ico" aria-hidden="true" />
-        <span>Trier : {sortTriggerLabel}</span>
-        {#if sort.key}
-          {#if sort.dir === "asc"}<ArrowUp class="ico-sm" aria-hidden="true" />{:else}<ArrowDown class="ico-sm" aria-hidden="true" />{/if}
-        {/if}
-      </Popover.Trigger>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content class="facet-popover">
-            <div class="facet-group">
-              <p class="facet-title">Trier par</p>
-              <Segmented label="Trier par" options={SORT_OPTIONS} value={sortChoice} onchange={applySortChoice} />
-            </div>
-            <div class="facet-group">
-              <p class="facet-title">Sens</p>
-              <Button size="sm" disabled={!sort.key} onclick={toggleSortDir}
-                aria-label={sort.dir === "asc" ? "Croissant : passer en décroissant" : "Décroissant : passer en croissant"}>
-                {#if sort.dir === "asc"}<ArrowUp class="ico-sm" aria-hidden="true" /> Croissant{:else}<ArrowDown class="ico-sm" aria-hidden="true" /> Décroissant{/if}
-              </Button>
-            </div>
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover>
-
-    <Popover positioning={{ placement: "bottom-start" }}>
-      <Popover.Trigger class="btn btn-ghost btn-sm bar-btn {groupByPref !== 'none' ? 'btn--on' : ''}" title="Grouper la liste">
-        <Layers class="ico" aria-hidden="true" />
-        <span>Grouper : {groupTriggerLabel}</span>
-      </Popover.Trigger>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content class="facet-popover">
-            <div class="facet-group">
-              <p class="facet-title">Grouper par</p>
-              <Segmented label="Grouper par" options={GROUP_OPTIONS} value={groupByPref} onchange={setGroupBy} />
-            </div>
-            {#if groupByPref !== "none" && !grouped}
-              <p class="facet-note">Aucune série ni saison détectée : la liste reste à plat.</p>
-            {:else if grouped}
-              <p class="facet-note">Le glisser-déposer est désactivé quand la liste est groupée.</p>
-            {/if}
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover>
-
-    {#if grouped}
-      <FoldAllButton class="bar-btn bar-btn--icon" anyOpen={!allCollapsed} oncollapse={oncollapseall} onexpand={onexpandall}
-        collapseTitle={withShortcut("Tout replier", "queue-collapse-all")} expandTitle={withShortcut("Tout déplier", "queue-expand-all")} />
-    {/if}
-
-    {#if filters.text || filters.status !== "all" || filters.facetActive}
-      <span class="tabular-nums text-meta text-subtext">
-        {filteredCount}/{encoder.files.length}
-      </span>
-    {/if}
-
-    </div>
-
-    <!-- Spacer -->
-    <div class="flex-1"></div>
-
-    <div class="bar-dim" inert={encoder.files.length === 0}>
-    <!-- Recherche -->
+<!-- Titre dans les lignes (liste et grille) : le nom écrit sur le disque n'en dépend pas. -->
+{#snippet rowTitleChoice()}
+  <div class="facet-group">
+    <p class="facet-title" title="Ce que montre chaque ligne : le nom sur le disque ne change pas">Titre dans les lignes</p>
+    <Select size="sm" class="q-row-title" aria-label="Titre dans les lignes" value={queueLayout.rowTitle}
+      options={ROW_TITLE_OPTIONS.map((o) => ({ value: o.id, label: o.hint ? `${o.label} (${o.hint})` : o.label }))}
+      onchange={(v: RowTitle) => queueLayout.setRowTitle(v)} />
+  </div>
+{/snippet}
+{#snippet headActions()}
+  {#if encoder.files.length > 0}
     <SearchField
       class="ft-search"
-      size="sm"
       hotkey
       bind:el={searchInput}
       bind:value={filters.text}
@@ -358,33 +167,224 @@
       placeholder="Rechercher…"
       label="Rechercher dans la liste"
     />
-    <Button variant="secondary" size="sm" disabled={encoder.encoding} title={withShortcut("Ajouter des fichiers", "add-files")}
-      onclick={() => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "add-files" }))}>
+    <Button variant="secondary" disabled={encoder.encoding} title={withShortcut("Ajouter des fichiers", "add-files")} onclick={() => runShortcut("add-files")}>
       <Plus class="ico" aria-hidden="true" />Ajouter
     </Button>
-
-
-    </div>
-  {/if}
-
     <!-- Autres actions du lot (ex-menu Fichier) -->
-    <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={barMenu?.id === "more"}
+    <Button variant="ghost" class="q-more" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={barMenu?.id === "more"}
       onclick={(e) => openBarMenu("more", e)}>
       <Ellipsis class="ico" aria-hidden="true" />
     </Button>
-    <!-- Inspecteur replié (choix de l'utilisateur) : ce bouton le rouvre. Fenêtre trop étroite : rien. -->
-    {#if !inspectorPanel.shown && inspectorPanel.roomy}
-      <div class="bar-sep" aria-hidden="true"></div>
-      <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon bar-keep" title={withShortcut("Afficher l'inspecteur", "toggle-inspector")}
-        aria-label="Afficher l'inspecteur" onclick={() => inspectorPanel.set(false)}>
-        <PanelRightOpen class="ico" aria-hidden="true" />
-      </Button>
-    {/if}
-</div>
+  {/if}
+{/snippet}
+
+<header class="q-head" aria-label="File d'attente">
+  <ServiceHeader title={head.title} detail={head.detail} actions={headActions} />
+  {#if encoder.files.length === 0}
+    <div class="q-line" aria-hidden="true"></div>
+  {:else if selMode}
+    <!-- Barre de sélection : remplace les onglets tant que le mode sélection est actif. -->
+    <div class="q-bar q-bar--sel" role="toolbar" aria-label="Sélection">
+      <strong class="sel-title" aria-live="polite">{selCount === 0 ? "Aucun fichier sélectionné" : `${selCount} fichier${selCount > 1 ? "s" : ""} sélectionné${selCount > 1 ? "s" : ""}`}</strong>
+      {#if selCount > 0}<span class="sel-meta">{formatSize(selSizeMb)}</span>{/if}
+      {#if selHidden > 0}
+        <span class="sel-meta" title="La sélection inclut les fichiers des groupes repliés (Ctrl+A, Tout…)">dont {selHidden} dans des groupes repliés</span>
+      {/if}
+      <div class="q-tools">
+        <Button variant="ghost" size="sm" class="bar-btn" onclick={onselectall} title={withShortcut("Tout sélectionner", "select-all")}>Tout</Button>
+        <Button variant="ghost" size="sm" class="bar-btn" onclick={onclearselection} disabled={selCount === 0} title={withShortcut("Tout désélectionner", "deselect-all")}>Aucun</Button>
+        <span class="bar-sep" aria-hidden="true"></span>
+        <Button variant="ghost" size="sm" class="bar-btn" disabled={encoder.encoding || selCount === 0} title={withShortcut("Extraire les sous-titres", "extract-subs")} onclick={() => runShortcut("extract-subs")}><Captions class="ico" aria-hidden="true" /><span class="q-lbl">Extraire les sous-titres…</span></Button>
+        <Button variant="ghost" size="sm" class="bar-btn" disabled={!!chooseBlocked} title={chooseBlocked ?? "Choisir l'œuvre de ces fichiers sur TMDB ; rien ne change avant votre validation"} onclick={() => workChooser.open(choosable)}><Search class="ico" aria-hidden="true" /><span class="q-lbl">Choisir l'œuvre…</span></Button>
+        <Button variant="ghost" size="sm" class="bar-btn" disabled={!!settingsBlocked} title={settingsBlocked ?? "Réglages d'encodage de ces fichiers"} onclick={() => fileSettingsUi.open(selFiles)}><SlidersHorizontal class="ico" aria-hidden="true" /><span class="q-lbl">Réglages…</span></Button>
+        <Button variant="ghost" size="sm" class="bar-btn" disabled={encoder.encoding || selCount === 0} title={withShortcut("Retirer de la file", "delete-selected")} onclick={() => onremove(selFiles.map((f) => f.path))}><Trash2 class="ico" aria-hidden="true" /><span class="q-lbl">Retirer de la file</span></Button>
+        <Button variant="secondary" size="sm" title="Quitter la sélection (Échap)" onclick={onexitselection}>Terminer</Button>
+        <ShowInspectorButton class="bar-btn bar-btn--icon" />
+      </div>
+    </div>
+  {:else}
+    <div class="q-bar">
+      <!-- Colonne des œuvres repliée (choix de l'utilisateur) : ce bouton la rouvre. Fenêtre trop étroite : rien. -->
+      {#if !queueViews.shown && queueViews.roomy}
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title={withShortcut("Afficher les œuvres", "toggle-views")} aria-label="Afficher les œuvres" onclick={() => queueViews.set(false)}>
+          <PanelLeftOpen class="ico" aria-hidden="true" />
+        </Button>
+      {/if}
+      <Tabs label="Filtrer par état" idPrefix={TABS_PREFIX} {tabs} activeId={filters.status} onChange={(id) => (filters.status = id as StatusFilter)} />
+      <div class="q-tools">
+        <!-- Filtres codec / résolution / préréglage : un seul menu, valeurs présentes dans la liste -->
+        {#if facetGroups.length > 0}
+          <Popover positioning={{ placement: "bottom-start" }}>
+            <Popover.Trigger class="btn btn-ghost btn-sm bar-btn {filters.facetCount > 0 ? 'btn--on' : ''}" title="Filtrer par codec, résolution ou préréglage" aria-label="Filtres">
+              <ListFilter class="ico" aria-hidden="true" />
+              <span class="q-lbl">Filtres</span>
+              {#if filters.facetCount > 0}<span class="bar-count">{filters.facetCount}</span>{/if}
+            </Popover.Trigger>
+            <Portal>
+              <Popover.Positioner>
+                <Popover.Content class="facet-popover">
+                  {#each facetGroups as g (g.key)}
+                    <div class="facet-group" role="radiogroup" aria-label={g.title}>
+                      <p class="facet-title">{g.title}</p>
+                      <div class="facet-options">
+                        {#each g.options as o (o.value)}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            role="radio"
+                            aria-checked={g.value === o.value}
+                            class="facet-opt {g.value === o.value ? 'btn--on' : ''}"
+                            onclick={() => filters.setFacet(g.key, o.value)}
+                            title={o.label}
+                          >
+                            {#if g.value === o.value}<Check class="ico-sm" aria-hidden="true" />{/if}
+                            <span class="facet-opt-label">{o.label}</span>
+                          </Button>
+                        {/each}
+                      </div>
+                    </div>
+                  {/each}
+                  {#if filters.facetActive}
+                    <div class="facet-foot">
+                      <Button variant="ghost" size="sm" class="facet-clear" onclick={() => filters.resetFacets()}>Effacer les filtres</Button>
+                    </div>
+                  {/if}
+                </Popover.Content>
+              </Popover.Positioner>
+            </Portal>
+          </Popover>
+        {/if}
+        <Popover positioning={{ placement: "bottom-start" }}>
+          <Popover.Trigger class="btn btn-ghost btn-sm bar-btn {sort.key ? 'btn--on' : ''}" title="Trier la liste : {sortTriggerLabel}">
+            <ArrowUpDown class="ico" aria-hidden="true" />
+            <span class="q-lbl">{sortTriggerLabel}</span>
+            {#if sort.key}
+              {#if sort.dir === "asc"}<ArrowUp class="ico-sm" aria-hidden="true" />{:else}<ArrowDown class="ico-sm" aria-hidden="true" />{/if}
+            {/if}
+          </Popover.Trigger>
+          <Portal>
+            <Popover.Positioner>
+              <Popover.Content class="facet-popover">
+                <div class="facet-group">
+                  <p class="facet-title">Trier par</p>
+                  <Segmented label="Trier par" options={SORT_OPTIONS} value={sortChoice} onchange={applySortChoice} />
+                </div>
+                <div class="facet-group">
+                  <p class="facet-title">Sens</p>
+                  <Button size="sm" disabled={!sort.key} onclick={toggleSortDir}
+                    aria-label={sort.dir === "asc" ? "Croissant : passer en décroissant" : "Décroissant : passer en croissant"}>
+                    {#if sort.dir === "asc"}<ArrowUp class="ico-sm" aria-hidden="true" /> Croissant{:else}<ArrowDown class="ico-sm" aria-hidden="true" /> Décroissant{/if}
+                  </Button>
+                </div>
+              </Popover.Content>
+            </Popover.Positioner>
+          </Portal>
+        </Popover>
+        {#if !solo}
+          <Popover positioning={{ placement: "bottom-start" }}>
+            <Popover.Trigger class="btn btn-ghost btn-sm bar-btn " title="Grouper la liste : {groupTriggerLabel}">
+              <Layers class="ico" aria-hidden="true" />
+              <span class="q-lbl">{groupTriggerLabel}</span>
+            </Popover.Trigger>
+            <Portal>
+              <Popover.Positioner>
+                <Popover.Content class="facet-popover">
+                  <div class="facet-group">
+                    <p class="facet-title">Grouper par</p>
+                    <Segmented label="Grouper par" options={GROUP_OPTIONS} value={groupByPref} onchange={setGroupBy} />
+                  </div>
+                  {#if groupByPref !== "none" && !grouped}
+                    <p class="facet-note">Aucune série ni saison détectée : la liste reste à plat.</p>
+                  {:else if grouped}
+                    <p class="facet-note">Le glisser-déposer est désactivé quand la liste est groupée.</p>
+                  {/if}
+                </Popover.Content>
+              </Popover.Positioner>
+            </Portal>
+          </Popover>
+        {/if}
+        {#if grouped}
+          <FoldAllButton class="bar-btn bar-btn--icon" anyOpen={!allCollapsed} oncollapse={oncollapseall} onexpand={onexpandall}
+            collapseTitle={withShortcut("Tout replier", "queue-collapse-all")} expandTitle={withShortcut("Tout déplier", "queue-expand-all")} />
+        {/if}
+        <!-- Disposition : liste (défaut) ou grille de vignettes -->
+        <div class="layout-switch" role="group" aria-label="Disposition de la file">
+          <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title={withShortcut("Liste", "queue-toggle-layout")} aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
+          <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title={withShortcut("Grille", "queue-toggle-layout")} aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
+          {#if !grid}
+            <!-- Disposition de la liste : une ligne (32 px, nom seul) ou deux lignes (nom et détails). Même réglage que
+                 Paramètres › Apparence, mis à portée de main : il dépend du lot en cours (5 fichiers ou 80). -->
+            <Popover positioning={{ placement: "bottom-end" }}>
+              <Popover.Trigger class="btn btn-ghost btn-sm bar-btn bar-btn--caret" title="Disposition de la liste" aria-label="Disposition de la liste">
+                <ChevronDown class="ico-sm" aria-hidden="true" />
+              </Popover.Trigger>
+              <Portal>
+                <Popover.Positioner>
+                  <Popover.Content class="facet-popover">
+                    <div class="facet-group">
+                      <p class="facet-title">Lignes</p>
+                      <Segmented label="Lignes de la liste" options={LIST_LINES_OPTIONS} value={appearance.listLines} onchange={(v: ListLines) => appearance.setListLines(v)} />
+                    </div>
+                    <div class="facet-group">
+                      <p class="facet-title">Miniature</p>
+                      <Segmented label="Miniature dans la liste" options={LIST_THUMB_OPTIONS} value={queueLayout.display.listThumb} onchange={(v: ListThumb) => queueLayout.setDisplay({ listThumb: v })} />
+                    </div>
+                    {@render rowTitleChoice()}
+                    <div class="facet-foot">
+                      <Button variant="ghost" size="sm" class="facet-clear" onclick={openDisplaySettings}>Plus d'options d'affichage…</Button>
+                    </div>
+                  </Popover.Content>
+                </Popover.Positioner>
+              </Portal>
+            </Popover>
+          {:else}
+            <!-- Disposition de la grille : cartes (image à gauche) ou vignettes (image au-dessus), et taille des cellules. -->
+            <Popover positioning={{ placement: "bottom-end" }}>
+              <Popover.Trigger class="btn btn-ghost btn-sm bar-btn bar-btn--caret" title="Disposition de la grille" aria-label="Disposition de la grille">
+                <ChevronDown class="ico-sm" aria-hidden="true" />
+              </Popover.Trigger>
+              <Portal>
+                <Popover.Positioner>
+                  <Popover.Content class="facet-popover">
+                    <div class="facet-group">
+                      <p class="facet-title">Disposition</p>
+                      <Segmented label="Disposition de la grille" options={GRID_STYLE_OPTIONS} value={queueLayout.gridStyle} onchange={(v: GridStyle) => queueLayout.setGridStyle(v)} />
+                    </div>
+                    <div class="facet-group">
+                      <p class="facet-title">Éléments par ligne</p>
+                      <GridSizeControls part="cols" />
+                    </div>
+                    <div class="facet-group">
+                      <p class="facet-title">Taille des éléments</p>
+                      <GridSizeControls part="scale" />
+                    </div>
+                    <div class="facet-group">
+                      <p class="facet-title">Image</p>
+                      <Segmented label="Image de la grille" options={TILE_IMAGE_OPTIONS} value={queueLayout.display.tileImage} onchange={(v: TileImage) => queueLayout.setDisplay({ tileImage: v })} />
+                    </div>
+                    <div class="facet-group">
+                      <p class="facet-title">Espacement</p>
+                      <Segmented label="Espacement de la grille" options={GRID_GAP_OPTIONS} value={queueLayout.display.gridGap} onchange={(v: GridGap) => queueLayout.setDisplay({ gridGap: v })} />
+                    </div>
+                    {@render rowTitleChoice()}
+                    <div class="facet-foot">
+                      <Button variant="ghost" size="sm" class="facet-clear" onclick={openDisplaySettings}>Plus d'options d'affichage…</Button>
+                    </div>
+                  </Popover.Content>
+                </Popover.Positioner>
+              </Portal>
+            </Popover>
+          {/if}
+        </div>
+        <!-- Inspecteur replié (choix de l'utilisateur) : ce bouton le rouvre. Fenêtre trop étroite : rien. -->
+        <ShowInspectorButton class="bar-btn bar-btn--icon" />
+      </div>
+    </div>
+  {/if}
+</header>
 
 {#if barMenu?.id === "more"}
-  <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" bind:sub={barSub} flyLabel="Titre dans les lignes"
-    onclose={() => { barMenu = null; barSub = null; }}>
+  <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" onclose={() => (barMenu = null)}>
     <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => runShortcut("extract-subs")}>Extraire les sous-titres…</MenuItem>
     <MenuItem disabled={encoder.encoding || renameReady.length === 0}
       title="Donne aux sources (sélection, sinon tous les fichiers prêts) leur nom de sortie, sur place : aucune copie, aucun encodage"
@@ -393,60 +393,43 @@
     <MenuSeparator />
     <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
     <MenuItem disabled={encoder.files.length === 0 || encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => { barMenu = null; void onclear(); }}>Vider la liste</MenuItem>
-    <MenuSeparator />
-    <!-- Affichage : titre dans les lignes (liste et grille). Le nom écrit sur le disque n'en dépend pas. -->
-    <MenuItem sub="row-title" expanded={barSub === "row-title"} value={ROW_TITLE_OPTIONS.find((o) => o.id === queueLayout.rowTitle)?.label}
-      title="Ce que montre chaque ligne : le nom sur le disque ne change pas" onclick={() => (barSub = "row-title")}>Titre dans les lignes</MenuItem>
-    {#snippet fly()}
-      {#each ROW_TITLE_OPTIONS as o (o.id)}
-        <MenuItem checked={queueLayout.rowTitle === o.id} hint={o.hint} onclick={() => { queueLayout.setRowTitle(o.id); barMenu = null; barSub = null; }}>{o.label}</MenuItem>
-      {/each}
-    {/snippet}
   </Menu>
 {/if}
 
 <style>
-  /* ── Barre au-dessus de la liste ── */
-  /* Liste vide : barre visible (squelette) mais grisée ; `inert` côté balise la rend non interactive. */
-  /* Groupes de contrôles sans objet quand la liste est vide : transparents pour la mise en page (display: contents),
-     estompés et inertes (attribut `inert`) tant qu'il n'y a aucun fichier. */
-  .bar-dim { display: contents; }
-  /* File vide (maquette L1-01) : seuls le titre et « Aucun fichier » restent, plus les boutons qui rouvrent la colonne de
-     vues et l'inspecteur ; filtres, tri, recherche, Liste / Grille et « ⋯ » n'ont pas d'objet. */
-  .table-bar--empty > :global(:not(.bar-title, .bar-meta, .bar-keep, .flex-1)) { display: none; }
-  .table-bar {
-    display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: var(--sp-4);
-    /* Marge verticale réduite (2 px) : contrôle 32 + 2 × 2 + filet 1 = 37 ≤ 40, la barre garde exactement --bar-h
-       (avec 4 px, elle montait à 41 px et son filet passait 1 px sous ceux des Vues et de l'inspecteur). */
-    box-sizing: border-box;
-    padding: var(--sp-1) var(--sp-5);
-    min-height: var(--bar-h);  /* même hauteur que l'en-tête du fichier actif (inspecteur) : les filets se prolongent de part et d'autre de la poignée */
-    background: var(--bar-bg);
-    border-bottom: 1px solid var(--color-border);
+  .q-head { flex: none; min-width: 0; }
+  .q-head :global(.svh) { padding-block: var(--sp-4); }
+  :global(.q-row-title) { width: calc(var(--ctl-h-lg) * 6); }
+  .q-head :global(.ft-search) { flex: 0 1 260px; min-width: 140px; }
+  .q-head :global(.btn.q-more) { padding: 0 var(--sp-4); }
+  .q-line { height: 1px; background: var(--color-border); }
+
+  /* ── Ligne d'onglets : même recette que les pages de réglages (ServicePage) ── */
+  .q-bar {
+    display: flex; align-items: center; gap: var(--sp-2); box-sizing: border-box; min-height: calc(var(--ctl-h-lg) + 1px);
+    padding: 0 var(--sp-6); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border);
   }
+  .q-bar :global(.tabs) { flex: 0 1 auto; border-bottom: 0; }
+  .q-bar :global(.tab) { height: var(--ctl-h-lg); font-size: var(--fs-body-lg); }
+  .q-tools { flex: none; display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
+  /* Sélection en cours : teinte de sélection des lignes, mêmes boutons. */
+  .q-bar--sel { gap: var(--sp-4); background-image: linear-gradient(var(--row-selected), var(--row-selected)); padding-left: var(--sp-7); }
+  .sel-title { flex: none; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .sel-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); white-space: nowrap; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .bar-sep { width: 1px; height: var(--sp-6); flex-shrink: 0; background: var(--color-border); }
-  .bar-title { margin: 0; flex-shrink: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); white-space: nowrap; }
-  .bar-meta { flex-shrink: 0; margin-right: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-  /* ── Contrôles de la barre : UNE recette ──
+  /* ── Outils : UNE recette ──
      <Button variant="ghost" size="sm"> (ou un déclencheur de Popover habillé des mêmes classes .btn) : texte atténué au repos,
-     clair au survol, voile neutre à l'état actif (.btn[aria-pressed] / .btn--on, app.css). Ni bordure ni accent : l'accent reste
-     au focus clavier, à la sélection de lignes et à l'action principale (Encoder). */
-  .table-bar :global(.bar-btn) { flex-shrink: 0; gap: var(--sp-2); padding: 0 var(--sp-3); font-weight: 400; color: var(--color-subtext); }
-  .table-bar :global(.bar-btn:hover:not(:disabled)),
-  .table-bar :global(.bar-btn:is([aria-pressed="true"], .btn--on)) { color: var(--color-text); }
-  .table-bar :global(.bar-btn[data-state="open"]) { background-color: var(--pressed-veil); color: var(--color-text); }
-  /* « Vider » : seule l'intention destructive se signale au survol, par la couleur du texte (la bordure ne bouge pas). */
+     clair au survol, voile neutre à l'état actif (.btn[aria-pressed] / .btn--on, app.css). */
+  .q-bar :global(.bar-btn) { flex-shrink: 0; gap: var(--sp-3); height: var(--ctl-h-md); padding: 0 var(--sp-4); font-weight: 400; color: var(--color-subtext); }
+  .q-bar :global(.bar-btn:hover:not(:disabled)),
+  .q-bar :global(.bar-btn:is([aria-pressed="true"], .btn--on)) { color: var(--color-text); }
+  .q-bar :global(.bar-btn[data-state="open"]) { background-color: var(--pressed-veil); color: var(--color-text); }
   .bar-count { font-variant-numeric: tabular-nums; }
-  .table-bar :global(.bar-btn--icon) { padding: 0 var(--sp-2); }
   /* Flèche du choix de disposition, collée au bouton Grille. */
-  .table-bar :global(.bar-btn--caret) { padding: 0 var(--sp-1); }
-  /* Filtre actif retirable : même bouton à l'état actif, libellé tronqué. */
-  .table-bar :global(.facet-chip) { max-width: 160px; }
-  .facet-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-  /* Recherche. */
-  .bar-dim :global(.ft-search) { flex: 0 1 200px; min-width: 120px; }
+  .q-bar :global(.bar-btn--caret) { padding: 0 var(--sp-1); }
+  /* Fenêtre étroite : les outils gardent leur icône, le libellé reste dans l'infobulle. */
+  @media (width < 1320px) { .q-tools :global(.bar-btn > .q-lbl) { display: none; } }
 
   :global(.facet-popover) {
     /* Gabarit des volets (<Flyout>) : marges --sp-5, coins --r-card. */
@@ -467,7 +450,4 @@
   :global(.facet-popover .btn.facet-clear) { font-weight: 400; color: var(--color-subtext); }
   :global(.facet-popover .btn.facet-clear:hover) { color: var(--color-text); }
   .layout-switch { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
-  /* Barre de sélection (mode sélection actif) : teinte de sélection des lignes, mêmes boutons que la barre (.bar-btn). */
-  .table-bar.table-bar--sel { background: var(--row-selected); }
-  .sel-hidden { padding: 0 var(--sp-2); font-size: var(--fs-xs); white-space: nowrap; color: var(--color-subtext); }
 </style>

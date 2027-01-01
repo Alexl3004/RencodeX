@@ -1,19 +1,17 @@
 <!--
-  HistoryTab.svelte — Statistiques › Historique des encodages (direction Studio, comme Statistiques › Encodage) :
-  bandeau des chiffres principaux (sessions, dernière session, les deux records), ligne compacte des cumuls, puis le
-  tableau de toutes les sessions, qui prend toute la hauteur restante et défile dans son bloc (tri par colonne conservé).
-  Cases à cocher (Maj + clic : plage) puis « Supprimer… » dans l'en-tête du bloc : suppression définitive après confirmation.
+  HistoryTab.svelte — Statistiques › Historique des encodages : quatre chiffres (sessions, dernière session, les deux
+  records), puis le tableau de toutes les sessions, qui prend la hauteur libre et défile dans son panneau.
+  Cases à cocher (Maj + clic : plage) puis « Supprimer… » : suppression définitive après confirmation.
 -->
 <script lang="ts">
   import type { EncodeSession, FileRecord } from "#lib/stores/app/stats.svelte";
   import { stats } from "#lib/stores/app/stats.svelte";
-  import { statsView as v } from "#lib/stores/app/statsView.svelte";
   import { deleteCopy, pruneSelection, selectionState, toggleAll, toggleRow } from "#lib/stores/app/historyDelete";
   import { formatDateTimeFr, formatSize, formatTime, formatVariation, frNum, frPct } from "#lib/utils";
   import { noGainSessions } from "#lib/stores/app/noGainSessions.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import SortButton from "./parts/SortButton.svelte";
-  import StatsPage from "./parts/StatsPage.svelte";
+  import StatsFrame from "./parts/StatsFrame.svelte";
   import KpiCard from "./charts/KpiCard.svelte";
   import StatPanel from "./charts/StatPanel.svelte";
   import BarCell from "./charts/BarCell.svelte";
@@ -132,10 +130,12 @@
   }
 </script>
 
+<StatsFrame section="historique" label="Historique des encodages"
+  title={hasData ? `${plural(encodeSessions.length, "session")} d'encodage` : "Aucun encodage enregistré"}
+  detail={hasData ? [plural(totals.files, "fichier"), `${formatSize(totals.saved)} économisés`, totals.secs > 0 ? `${formatTime(totals.secs)} d'encodage` : "", lastSession ? `dernière session le ${formatDateTimeFr(lastSession.date)}` : ""].filter(Boolean).join(" · ") : ""}>
 {#if !hasData}
-  <DashEmpty label="Aucun historique disponible" sub="L'historique se remplit à chaque encodage terminé." />
+  <DashEmpty sub="L'historique se remplit à chaque encodage terminé." />
 {:else}
-  <StatsPage label="Historique des encodages">
     <div class="spg-kpis">
       <KpiCard hero label="Sessions" value={String(encodeSessions.length)} num={{ value: encodeSessions.length }} note={plural(totals.files, "fichier")} spark={chrono.slice(-30).map((s) => s.ratio_pct)} />
       <KpiCard
@@ -161,15 +161,8 @@
       />
     </div>
 
-    <div class="spg-minor">
-      <span class="mi"><span class="mi-l">Fichiers encodés</span><span class="mi-v">{totals.files}</span></span>
-      <span class="mi"><span class="mi-l">Économisé</span><span class="mi-v">{formatSize(totals.saved)}</span></span>
-      <span class="mi"><span class="mi-l">Temps d'encodage</span><span class="mi-v">{totals.secs > 0 ? formatTime(totals.secs) : "—"}</span></span>
-      <span class="mi-foot">{v.isFiltered ? v.filterLabel : "tout l'historique"} · courbe : compression des 30 dernières sessions</span>
-    </div>
-
-    <div class="spg-row spg-grow">
-      <StatPanel fill title="Toutes les sessions">
+    <div class="spg-row">
+      <StatPanel title="Toutes les sessions">
         {#snippet actions()}
           {#if noGainCount > 0}
             <label class="hist-hide" title="Copies et remux : la taille ne change pas">
@@ -218,7 +211,6 @@
         {/if}
       </StatPanel>
     </div>
-  </StatsPage>
   <HistoryRowMenu menu={rowMenu} onclose={() => (rowMenu = null)} noun="session" count={chosen.length} total={order.length}
     copyLabel={chosen.length > 1 ? "Copier les lignes" : "Copier la ligne"} copyText={() => chosen.map(rowText).join("\n")}
     onselectAll={() => (picked = new Set(order))} onclear={() => { picked = new Set(); anchor = null; }}
@@ -234,7 +226,8 @@
     />
   {/if}
 {/if}
+</StatsFrame>
 
 <style>
-  .hist-hide { display: flex; align-items: center; gap: var(--sp-3); margin-right: var(--sp-5); font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; }
+  .hist-hide { display: flex; align-items: center; gap: var(--sp-3); margin-right: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
 </style>

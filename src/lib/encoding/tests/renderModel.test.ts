@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilan, bilanVerdict, dirOf, doneRatio, encodedSoFar, fileLabel, outputFolder, estimateOutputMb, rowControls, rowDestination, rowState, rowTime, runColumns, shortSecs, type RunColumn } from "../renderModel";
+import { bilan, bilanVerdict, dirOf, doneRatio, encodedSoFar, fileLabel, outputFolder, estimateOutputMb, rowControls, rowDestination, rowState, rowTime, runColumns, runTab, shortSecs, type RunColumn } from "../renderModel";
 import type { TimelineBlock } from "../batchTimeline";
 
 const done = (p: string, o: number, e: number, verify?: string) =>
@@ -87,25 +87,24 @@ describe("fichier en cours", () => {
 });
 
 describe("runColumns", () => {
-  const ALL: RunColumn[] = ["name", "state", "dur", "src", "out", "gain", "ctl", "dest"];
+  const ALL: RunColumn[] = ["name", "state", "dur", "size", "gain", "ctl", "dest"];
   const shown = (w: number, has = ALL) => [...runColumns(w, new Set(has)).shown];
   const minSum = (t: string) => [...t.matchAll(/minmax\((\d+)px/g)].reduce((s, m) => s + Number(m[1]), 0);
 
   it("garde toutes les colonnes tant que leurs minimums tiennent", () => {
     expect(shown(1400)).toEqual(ALL);
-    expect(shown(724)).toEqual(ALL);
+    expect(shown(712)).toEqual(ALL);
     expect(shown(0)).toEqual(ALL);
   });
 
-  it("masque Destination, puis Source, Contrôles et Durée", () => {
-    expect(shown(723)).toEqual(ALL.filter((c) => c !== "dest"));
-    expect(shown(600)).toEqual(ALL.filter((c) => c !== "dest" && c !== "src"));
-    expect(shown(480)).toEqual(["name", "state", "dur", "out", "gain"]);
-    expect(shown(400)).toEqual(["name", "state", "out", "gain"]);
+  it("masque Destination, puis Contrôles et Durée", () => {
+    expect(shown(711)).toEqual(ALL.filter((c) => c !== "dest"));
+    expect(shown(600)).toEqual(["name", "state", "dur", "size", "gain"]);
+    expect(shown(500)).toEqual(["name", "state", "size", "gain"]);
   });
 
   it("ne déborde jamais de la largeur minimale de la fenêtre", () => {
-    for (let w = 384; w <= 1600; w += 1) expect(minSum(runColumns(w, new Set(ALL)).template)).toBeLessThanOrEqual(w);
+    for (let w = 436; w <= 1600; w += 1) expect(minSum(runColumns(w, new Set(ALL)).template)).toBeLessThanOrEqual(w);
   });
 
   it("partage la place libre entre le nom et Destination, sinon la donne au nom", () => {
@@ -114,6 +113,20 @@ describe("runColumns", () => {
   });
 
   it("ignore les colonnes sans valeur avant d'en masquer", () => {
-    expect(shown(420, ["name", "state", "src", "dest"])).toEqual(["name", "state", "src", "dest"]);
+    expect(shown(480, ["name", "state", "size", "dest"])).toEqual(["name", "state", "size", "dest"]);
+  });
+});
+
+describe("runTab", () => {
+  const block = (state: string) => ({ state }) as unknown as Parameters<typeof runTab>[0];
+  const file = (status?: string) => ({ result: status ? { verify: { status } } : null }) as unknown as Parameters<typeof runTab>[1];
+  it("sépare les terminés de ceux à vérifier", () => {
+    expect(runTab(block("done"), file("ok"))).toBe("done");
+    expect(runTab(block("done"), file())).toBe("done");
+    expect(runTab(block("done"), file("warning"))).toBe("check");
+    expect(runTab(block("done"), file("failed"))).toBe("check");
+  });
+  it("garde l'état des autres, annulés avec les ignorés", () => {
+    expect(["run", "next", "error", "skipped", "cancelled"].map((x) => runTab(block(x), file()))).toEqual(["run", "next", "error", "skipped", "skipped"]);
   });
 });

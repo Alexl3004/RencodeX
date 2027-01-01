@@ -178,7 +178,7 @@
     "add-files":      () => { pickFiles(); },
     "scan-folder":    () => { pickFolder(); },
     "extract-subs":   () => {
-      // Ouvre le drawer d'extraction (ou le ré-affiche s'il tourne déjà).
+      // Ouvre la fenêtre d'extraction (ou la ré-affiche si elle tourne déjà).
       if (encoder.encoding) return false;
       void extraction.openForSelection();
     },

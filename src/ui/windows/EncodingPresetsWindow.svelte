@@ -5,10 +5,4 @@
   import PresetsLibrary from "#components/encoding/PresetsLibrary.svelte";
 </script>
 
-<div class="presets-window">
-  <PresetsLibrary />
-</div>
-
-<style>
-  .presets-window { flex: 1 1 0; min-height: 0; display: flex; }
-</style>
+<PresetsLibrary />

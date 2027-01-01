@@ -20,10 +20,12 @@ RencodeX/
 │   └── lang_tag_default_mapping.json
 ├── update-proxy/                 # Cloudflare Worker : relais d'updater pour dépôt privé
 │   ├── worker.js · wrangler.toml · .dev.vars.example
-├── release-calendar/             # Cloudflare Worker : calendrier des sorties, pour Discord (bot dédié, distinct de celui de l'app) et la page Calendrier
-│   ├── worker.js                 # Passages planifiés, message du jour, clics signés sur les boutons, `GET /calendar.json`, stockage KV
-│   ├── sources.js · calendar.js  # Lecture TMDB et TVmaze · dates, fusion et rendu (sans réseau)
+├── release-calendar/             # Cloudflare Worker : calendrier des sorties, pour Discord (bot dédié, ou celui de l'app après `npm run fusionner`) et la page Calendrier
+│   ├── worker.js                 # Passages planifiés, message du jour, clics signés sur les boutons, `GET /calendar.json`, `PUT /anime` (animes envoyés par l'app), stockage KV
+│   ├── relay.js                  # Durable Object : transmet à l'app ouverte les commandes reçues par le Worker (WebSocket)
+│   ├── sources.js · calendar.js  # Lecture TMDB (séries, films) · dates, fusion et rendu (sans réseau)
 │   ├── set-secrets.mjs           # `npm run secrets` : vérifie le bot, envoie les logos, enregistre les secrets, relie les boutons
+│   ├── link-app.mjs              # `npm run lier` : clé qui autorise l'app de ce PC à envoyer ses animes
 │   └── preview.mjs               # `npm run apercu` : calendrier dans le terminal, sans rien publier
 ├── src-tauri/
 │   ├── tauri.conf.json · Cargo.toml · build.rs · capabilities/default.json · icons/
@@ -59,6 +61,8 @@ RencodeX/
 │       │   ├── power.rs          # Blocage de la mise en veille pendant un lot
 │       │   ├── notify.rs         # Envoi HTTP des embeds Discord (retry 429)
 │       │   ├── discord_embed.rs  # Construction des embeds
+│       │   ├── discord_history.rs # Derniers messages d\'encodage envoyés ou refusés (page Bot Discord)
+│       │   ├── discord_relay.rs  # Réception des commandes par le relais du Worker (bot unique, PC relié)
 │       │   ├── discord_bot.rs    # Bot Twilight : commandes, panneau, whitelist, rate limit
 │       │   └── discord_fields.rs # Catalogue des champs d'embed
 │       ├── naming/               # filename.rs · regex.rs · lang_tags.rs

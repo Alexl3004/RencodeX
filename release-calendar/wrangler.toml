@@ -1,10 +1,10 @@
 name = "rencodex-release-calendar"
 main = "worker.js"
 compatibility_date = "2025-01-01"
-workers_dev = true   # adresse où Discord envoie les clics ; tout appel non signé par Discord est refusé
+workers_dev = true   # adresse où Discord envoie les clics ; les autres routes sont décrites dans worker.js
 preview_urls = false
 
-# Une étape par passage (voir `STEPS`) : :05 animes, :20 séries, :35 films, :50 épisodes à venir.
+# Une étape par passage (voir `STEPS`) : :05 logos et nouveau jour, :20 séries, :35 films, :50 épisodes à venir.
 [triggers]
 crons = ["5,20,35,50 * * * *"]
 
@@ -12,7 +12,16 @@ crons = ["5,20,35,50 * * * *"]
 [[kv_namespaces]]
 binding = "CALENDAR"
 
+# Relais vers l'application ouverte (relay.js).
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "Relay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Relay"]
+
 [observability]
 enabled = true
 
-# Secrets (jamais ici) : `npm run secrets`, puis `wrangler secret put TMDB_API_KEY`.
+# Secrets (jamais ici) : `npm run secrets`, puis `wrangler secret put TMDB_API_KEY`. La clé de l'application : `npm run lier`.

@@ -9,6 +9,7 @@ pub mod tech_tags;
 pub mod providers;
 pub mod sources;
 pub mod disk;
+pub mod calendar;
 pub mod changelog;
 pub mod restart;
 pub mod backups;

@@ -6,11 +6,12 @@ use std::time::Instant;
 use tokio_util::sync::CancellationToken;
 use crate::state::{
     ENCODING, snapshot,
-    pause_ffmpeg_process, resume_ffmpeg_process, skip_ffmpeg_process,
+    resume_ffmpeg_process, skip_ffmpeg_process, PauseAttempt, PauseRequest,
 };
 use crate::commands::encoding::cancel_encoding_and_cleanup;
 use crate::services::discord_panel::{self as panel, DiskInfo, PanelView};
 use crate::services::discord_reply::{self as reply, Tone};
+use crate::services::discord_relay;
 use crate::services::end_action::{self, EndAction};
 
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
@@ -133,6 +134,19 @@ fn read_access() -> Result<Option<Access>, String> {
         return if path.exists() { Err("config illisible".into()) } else { Ok(None) };
     };
     serde_json::from_str::<Access>(&data).map(Some).map_err(|e| e.to_string())
+}
+
+/// Fonction « Encodage » coupée dans les réglages : relu à chaque fois, sans redémarrage ni déchiffrement du token.
+fn encoding_off() -> bool {
+    #[derive(serde::Deserialize)]
+    struct Switch {
+        #[serde(default)]
+        discord_encoding_off: bool,
+    }
+    std::fs::read_to_string(crate::utils::config_path())
+        .ok()
+        .and_then(|s| serde_json::from_str::<Switch>(&s).ok())
+        .is_some_and(|s| s.discord_encoding_off)
 }
 
 pub fn is_user_allowed(user_id: u64) -> bool {
@@ -291,6 +305,32 @@ fn history_count(requested: Option<i64>) -> usize {
         .unwrap_or(reply::HISTORY_DEFAULT)
 }
 
+/// Attente d'une pause avant de répondre : Discord veut une réponse en moins de 3 s.
+const PAUSE_REPLY_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// Met l'encodage en pause. Entre deux fichiers il n'y a rien à suspendre : on attend le suivant et, s'il tarde, on
+/// répond tout de suite et la pause s'applique dès qu'il démarre.
+async fn pause(app: &AppHandle) -> Embed {
+    let request = PauseRequest::ask();
+    match request.wait(Some(PAUSE_REPLY_WAIT)).await {
+        PauseAttempt::Paused => {
+            let _ = app.emit("encode-paused", true);
+            reply::feedback(Tone::Warning, "⏸ Encodage mis en pause", None)
+        }
+        PauseAttempt::Waiting => {
+            let app = app.clone();
+            tokio::spawn(async move {
+                if request.wait(None).await == PauseAttempt::Paused {
+                    let _ = app.emit("encode-paused", true);
+                }
+            });
+            reply::feedback(Tone::Warning, "⏸ Pause demandée", Some("Elle s'appliquera dès que le fichier suivant démarre."))
+        }
+        PauseAttempt::Refused => reply::feedback(Tone::Neutral, "ℹ️ Impossible de mettre en pause",
+            Some("Aucun encodage actif, ou déjà en pause.")),
+    }
+}
+
 /// `count` : option « nombre » de `/history` (ignorée par les autres actions).
 async fn run_action(action: Action, app: &AppHandle, count: Option<i64>) -> Reply {
     match action {
@@ -315,15 +355,7 @@ async fn run_action(action: Action, app: &AppHandle, count: Option<i64>) -> Repl
                 no_encoding().into()
             }
         }
-        Action::Pause => {
-            if pause_ffmpeg_process() {
-                let _ = app.emit("encode-paused", true);
-                reply::feedback(Tone::Warning, "⏸ Encodage mis en pause", None).into()
-            } else {
-                reply::feedback(Tone::Neutral, "ℹ️ Impossible de mettre en pause",
-                    Some("Aucun encodage actif, ou déjà en pause.")).into()
-            }
-        }
+        Action::Pause => pause(app).await.into(),
         Action::Resume => {
             if resume_ffmpeg_process() {
                 let _ = app.emit("encode-paused", false);
@@ -611,6 +643,10 @@ async fn run_live_panel(
             _ = live.wake.notified() => {}
             _ = tokio::time::sleep(PANEL_POLL) => {}
         }
+        // Fonction « Encodage » coupée : le panneau garde son dernier état, aucun message ne part.
+        if encoding_off() {
+            continue;
+        }
         let snap = snapshot();
         if disk_watch.update(&snap, Instant::now(), DiskInfo::read) {
             if let Some(disk) = &disk_watch.disk {
@@ -711,6 +747,157 @@ enum Trigger {
     Button(String),
 }
 
+/// Ce qu'il faut pour répondre à une interaction, qu'elle arrive par la gateway ou par le relais du Worker.
+struct Session {
+    http: std::sync::Arc<HttpClient>,
+    app_id: Id<ApplicationMarker>,
+    app: AppHandle,
+    channel: Id<ChannelMarker>,
+    rate_limits: RateLimitMap,
+    live: std::sync::Arc<LivePanel>,
+}
+
+impl Session {
+    async fn handle(&self, interaction: &Interaction) {
+        let Session { http, app, rate_limits, live, .. } = self;
+        let (app_id, channel) = (self.app_id, self.channel);
+        let trigger = match (interaction.kind, &interaction.data) {
+            (InteractionType::ApplicationCommand, Some(InteractionData::ApplicationCommand(d))) => {
+                let mut args = CommandArgs::default();
+                for o in &d.options {
+                    match (o.name.as_str(), &o.value) {
+                        (HISTORY_COUNT_OPTION, CommandOptionValue::Integer(n)) => args.count = Some(*n),
+                        (END_ACTION_OPTION, CommandOptionValue::String(v)) => args.end_action = Some(v.clone()),
+                        _ => {}
+                    }
+                }
+                Trigger::Command(d.name.clone(), args)
+            }
+            (InteractionType::MessageComponent, Some(InteractionData::MessageComponent(d))) => {
+                Trigger::Button(d.custom_id.clone())
+            }
+            _ => return,
+        };
+
+        let user_id = interaction.author_id().map(|id| id.get()).unwrap_or(0);
+
+        if !is_user_allowed(user_id) {
+            eprintln!("[Discord bot] Interaction refusée (utilisateur {user_id} non autorisé).");
+            // user_id en chaîne : un snowflake dépasse 2^53 côté JS.
+            let _ = app.emit("discord-unauthorized", serde_json::json!({
+                "user_id": user_id.to_string(),
+                "name": interaction.author().map(|u| u.name.clone()),
+                "source": if matches!(trigger, Trigger::Button(_)) { "button" } else { "command" },
+            }));
+            respond(http, app_id, interaction, InteractionResponseType::ChannelMessageWithSource,
+                ephemeral(reply::feedback(Tone::Danger, "⛔ Accès refusé",
+                    Some("Vous n'êtes pas autorisé à utiliser ce bot.")))).await;
+            return;
+        }
+
+        if !check_rate_limit(rate_limits, user_id) {
+            respond(http, app_id, interaction, InteractionResponseType::ChannelMessageWithSource,
+                ephemeral(reply::feedback(Tone::Warning, "⏱️ Trop de commandes",
+                    Some(&format!("Limite : {RATE_LIMIT_MAX} commandes / {RATE_LIMIT_WINDOW_SECS} s."))))).await;
+            return;
+        }
+
+        if encoding_off() {
+            respond(http, app_id, interaction, InteractionResponseType::ChannelMessageWithSource,
+                ephemeral(reply::feedback(Tone::Neutral, "Encodage désactivé",
+                    Some("Réactivez-le dans RenCodeX : Paramètres › Bot Discord.")))).await;
+            return;
+        }
+
+        match trigger {
+            Trigger::Command(name, args) => {
+                if !in_command_channel(interaction, channel) {
+                    respond(http, app_id, interaction, InteractionResponseType::ChannelMessageWithSource,
+                        ephemeral(reply::feedback(Tone::Warning, "ℹ️ Mauvais salon",
+                            Some(&format!("Utilisez cette commande dans <#{channel}>."))))).await;
+                    return;
+                }
+
+                // Ancien panneau à supprimer une fois la réponse envoyée (délai de 3 s de Discord).
+                let mut replaced = None;
+                let data = if name == PANEL_COMMAND {
+                    match post_panel(http, channel).await {
+                        Ok(id) => {
+                            replaced = live.replace(Some(id)).filter(|old| *old != id);
+                            panel::save(channel, id);
+                            ephemeral(reply::feedback(Tone::Success, "📌 Panneau publié",
+                                Some("Il se met à jour tout seul.")))
+                        }
+                        Err(e) => ephemeral(reply::feedback(Tone::Danger, "⚠️ Panneau impossible à publier", Some(&e))),
+                    }
+                } else if name == END_COMMAND {
+                    let by = interaction.author().map(|u| u.name.clone()).unwrap_or_default();
+                    let (embed, public) = end_command(app, args.end_action.as_deref(), &by);
+                    let builder = InteractionResponseDataBuilder::new().embeds([embed]);
+                    if public { builder.build() } else { builder.flags(MessageFlags::EPHEMERAL).build() }
+                } else if let Some(action) = Action::parse(&name) {
+                    let reply = run_action(action, app, args.count).await;
+                    let builder = InteractionResponseDataBuilder::new()
+                        .embeds([reply.embed])
+                        .components(reply.components);
+                    if action.is_public() { builder.build() }
+                    else { builder.flags(MessageFlags::EPHEMERAL).build() }
+                } else {
+                    // Ancienne commande encore en cache côté Discord.
+                    ephemeral(reply::feedback(Tone::Neutral, "ℹ️ Commande inconnue", Some("Tapez `/help`.")))
+                };
+                respond(http, app_id, interaction, InteractionResponseType::ChannelMessageWithSource, data).await;
+                if let Some(old) = replaced {
+                    let _ = http.delete_message(channel, old).await;
+                }
+                live.refresh();
+            }
+
+            Trigger::Button(custom_id) => {
+                // Les boutons de confirmation remplacent le message de confirmation (boutons retirés) ;
+                // les autres répondent par un nouveau message éphémère.
+                let (kind, data) = if custom_id == END_CANCEL_ID {
+                    // Annuler est l'action sûre : ouverte à tout utilisateur autorisé.
+                    let who = interaction.author().map(|u| u.name.clone()).unwrap_or_default();
+                    let pending = end_action::countdown();
+                    let embed = match pending {
+                        Some(cd) if end_action::cancel_countdown(app, &format!("Discord ({who})")) => {
+                            reply::end_finished(cd.action, &end_action::Finished::Cancelled {
+                                by: format!("Discord ({who})"),
+                            })
+                        }
+                        _ => reply::feedback(Tone::Neutral, "ℹ️ Plus rien à annuler",
+                            Some("Le compte à rebours est déjà terminé.")),
+                    };
+                    (InteractionResponseType::UpdateMessage, replace_message(embed))
+                } else if custom_id == CANCEL_ABORT_ID {
+                    (InteractionResponseType::UpdateMessage, replace_message(reply::feedback(
+                        Tone::Success, "↩ Annulation abandonnée", Some("L'encodage continue."))))
+                } else if custom_id.starts_with(CANCEL_CONFIRM_PREFIX) {
+                    let embed = if cancel_confirm_valid(&custom_id) {
+                        do_cancel(app).await
+                    } else {
+                        reply::feedback(Tone::Neutral, "⌛ Confirmation expirée",
+                            Some("Rien n'a été annulé. Relancez `/cancel`."))
+                    };
+                    (InteractionResponseType::UpdateMessage, replace_message(embed))
+                } else if let Some(action) = Action::parse(&custom_id) {
+                    let reply = run_action(action, app, None).await;
+                    (InteractionResponseType::ChannelMessageWithSource, InteractionResponseDataBuilder::new()
+                        .embeds([reply.embed])
+                        .components(reply.components)
+                        .flags(MessageFlags::EPHEMERAL)
+                        .build())
+                } else {
+                    return;
+                };
+                respond(http, app_id, interaction, kind, data).await;
+                live.refresh();
+            }
+        }
+    }
+}
+
 // ── Boucle principale ─────────────────────────────────────────────────────────
 
 pub async fn start(
@@ -766,9 +953,6 @@ pub async fn start(
     // Infaillible dans twilight 0.16+ ; se reconnecte seul après une fermeture récupérable.
     let mut shard = Shard::new(ShardId::ONE, format!("Bot {}", token), intents);
 
-    let rate_limits: std::sync::Arc<RateLimitMap> =
-        std::sync::Arc::new(Mutex::new(HashMap::new()));
-
     // Panneau en direct : reprend celui mémorisé avant un redémarrage. La tâche s'arrête avec cette session
     // (garde : quelle que soit la sortie de la fonction).
     let live = std::sync::Arc::new(LivePanel::default());
@@ -776,6 +960,12 @@ pub async fn start(
     let panel_cancel = cancel.child_token();
     let _panel_guard = panel_cancel.clone().drop_guard();
     tokio::spawn(run_live_panel(http.clone(), channel, live.clone(), panel_cancel));
+
+    // Bot unique avec le calendrier : Discord envoie les interactions au Worker, qui les transmet ici.
+    let relay_cancel = cancel.child_token();
+    let _relay_guard = relay_cancel.clone().drop_guard();
+    let mut relayed = discord_relay::open(app_id, relay_cancel);
+    let ctx = Session { http, app_id, app: app.clone(), channel, rate_limits: Mutex::new(HashMap::new()), live };
 
     let wanted = EventTypeFlags::READY | EventTypeFlags::RESUMED | EventTypeFlags::INTERACTION_CREATE;
     let mut bot_name: Option<String> = None;
@@ -786,6 +976,10 @@ pub async fn start(
                 eprintln!("[Discord bot] Arrêt gracieux demandé.");
                 shard.close(twilight_gateway::CloseFrame::NORMAL);
                 break;
+            }
+            Some(interaction) = relayed.recv() => {
+                ctx.handle(&interaction).await;
+                continue;
             }
             // `GatewayClose` arrive toujours, sans filtre.
             ev = shard.next_event(wanted) => {
@@ -824,135 +1018,7 @@ pub async fn start(
                 let _ = app.emit("discord-bot-connected", serde_json::json!({ "name": name }));
             }
 
-            Event::InteractionCreate(interaction) => {
-                let trigger = match (interaction.kind, &interaction.data) {
-                    (InteractionType::ApplicationCommand, Some(InteractionData::ApplicationCommand(d))) => {
-                        let mut args = CommandArgs::default();
-                        for o in &d.options {
-                            match (o.name.as_str(), &o.value) {
-                                (HISTORY_COUNT_OPTION, CommandOptionValue::Integer(n)) => args.count = Some(*n),
-                                (END_ACTION_OPTION, CommandOptionValue::String(v)) => args.end_action = Some(v.clone()),
-                                _ => {}
-                            }
-                        }
-                        Trigger::Command(d.name.clone(), args)
-                    }
-                    (InteractionType::MessageComponent, Some(InteractionData::MessageComponent(d))) => {
-                        Trigger::Button(d.custom_id.clone())
-                    }
-                    _ => continue,
-                };
-
-                let user_id = interaction.author_id().map(|id| id.get()).unwrap_or(0);
-
-                if !is_user_allowed(user_id) {
-                    eprintln!("[Discord bot] Interaction refusée (utilisateur {user_id} non autorisé).");
-                    // user_id en chaîne : un snowflake dépasse 2^53 côté JS.
-                    let _ = app.emit("discord-unauthorized", serde_json::json!({
-                        "user_id": user_id.to_string(),
-                        "name": interaction.author().map(|u| u.name.clone()),
-                        "source": if matches!(trigger, Trigger::Button(_)) { "button" } else { "command" },
-                    }));
-                    respond(&http, app_id, &interaction, InteractionResponseType::ChannelMessageWithSource,
-                        ephemeral(reply::feedback(Tone::Danger, "⛔ Accès refusé",
-                            Some("Vous n'êtes pas autorisé à utiliser ce bot.")))).await;
-                    continue;
-                }
-
-                if !check_rate_limit(&rate_limits, user_id) {
-                    respond(&http, app_id, &interaction, InteractionResponseType::ChannelMessageWithSource,
-                        ephemeral(reply::feedback(Tone::Warning, "⏱️ Trop de commandes",
-                            Some(&format!("Limite : {RATE_LIMIT_MAX} commandes / {RATE_LIMIT_WINDOW_SECS} s."))))).await;
-                    continue;
-                }
-
-                match trigger {
-                    Trigger::Command(name, args) => {
-                        if !in_command_channel(&interaction, channel) {
-                            respond(&http, app_id, &interaction, InteractionResponseType::ChannelMessageWithSource,
-                                ephemeral(reply::feedback(Tone::Warning, "ℹ️ Mauvais salon",
-                                    Some(&format!("Utilisez cette commande dans <#{channel}>."))))).await;
-                            continue;
-                        }
-
-                        // Ancien panneau à supprimer une fois la réponse envoyée (délai de 3 s de Discord).
-                        let mut replaced = None;
-                        let data = if name == PANEL_COMMAND {
-                            match post_panel(&http, channel).await {
-                                Ok(id) => {
-                                    replaced = live.replace(Some(id)).filter(|old| *old != id);
-                                    panel::save(channel, id);
-                                    ephemeral(reply::feedback(Tone::Success, "📌 Panneau publié",
-                                        Some("Il se met à jour tout seul.")))
-                                }
-                                Err(e) => ephemeral(reply::feedback(Tone::Danger, "⚠️ Panneau impossible à publier", Some(&e))),
-                            }
-                        } else if name == END_COMMAND {
-                            let by = interaction.author().map(|u| u.name.clone()).unwrap_or_default();
-                            let (embed, public) = end_command(&app, args.end_action.as_deref(), &by);
-                            let builder = InteractionResponseDataBuilder::new().embeds([embed]);
-                            if public { builder.build() } else { builder.flags(MessageFlags::EPHEMERAL).build() }
-                        } else if let Some(action) = Action::parse(&name) {
-                            let reply = run_action(action, &app, args.count).await;
-                            let builder = InteractionResponseDataBuilder::new()
-                                .embeds([reply.embed])
-                                .components(reply.components);
-                            if action.is_public() { builder.build() }
-                            else { builder.flags(MessageFlags::EPHEMERAL).build() }
-                        } else {
-                            // Ancienne commande encore en cache côté Discord.
-                            ephemeral(reply::feedback(Tone::Neutral, "ℹ️ Commande inconnue", Some("Tapez `/help`.")))
-                        };
-                        respond(&http, app_id, &interaction, InteractionResponseType::ChannelMessageWithSource, data).await;
-                        if let Some(old) = replaced {
-                            let _ = http.delete_message(channel, old).await;
-                        }
-                        live.refresh();
-                    }
-
-                    Trigger::Button(custom_id) => {
-                        // Les boutons de confirmation remplacent le message de confirmation (boutons retirés) ;
-                        // les autres répondent par un nouveau message éphémère.
-                        let (kind, data) = if custom_id == END_CANCEL_ID {
-                            // Annuler est l'action sûre : ouverte à tout utilisateur autorisé.
-                            let who = interaction.author().map(|u| u.name.clone()).unwrap_or_default();
-                            let pending = end_action::countdown();
-                            let embed = match pending {
-                                Some(cd) if end_action::cancel_countdown(&app, &format!("Discord ({who})")) => {
-                                    reply::end_finished(cd.action, &end_action::Finished::Cancelled {
-                                        by: format!("Discord ({who})"),
-                                    })
-                                }
-                                _ => reply::feedback(Tone::Neutral, "ℹ️ Plus rien à annuler",
-                                    Some("Le compte à rebours est déjà terminé.")),
-                            };
-                            (InteractionResponseType::UpdateMessage, replace_message(embed))
-                        } else if custom_id == CANCEL_ABORT_ID {
-                            (InteractionResponseType::UpdateMessage, replace_message(reply::feedback(
-                                Tone::Success, "↩ Annulation abandonnée", Some("L'encodage continue."))))
-                        } else if custom_id.starts_with(CANCEL_CONFIRM_PREFIX) {
-                            let embed = if cancel_confirm_valid(&custom_id) {
-                                do_cancel(&app).await
-                            } else {
-                                reply::feedback(Tone::Neutral, "⌛ Confirmation expirée",
-                                    Some("Rien n'a été annulé. Relancez `/cancel`."))
-                            };
-                            (InteractionResponseType::UpdateMessage, replace_message(embed))
-                        } else if let Some(action) = Action::parse(&custom_id) {
-                            let reply = run_action(action, &app, None).await;
-                            (InteractionResponseType::ChannelMessageWithSource, InteractionResponseDataBuilder::new()
-                                .embeds([reply.embed])
-                                .components(reply.components)
-                                .flags(MessageFlags::EPHEMERAL)
-                                .build())
-                        } else {
-                            continue;
-                        };
-                        respond(&http, app_id, &interaction, kind, data).await;
-                        live.refresh();
-                    }
-                }
-            }
+            Event::InteractionCreate(interaction) => ctx.handle(&interaction.0).await,
 
             Event::GatewayClose(frame) => {
                 let code = frame.as_ref().map(|f| f.code);

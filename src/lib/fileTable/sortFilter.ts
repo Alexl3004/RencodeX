@@ -255,6 +255,8 @@ export const STATUS_GROUP_LABELS: Record<string, string> = {
 export const NO_SERIES_LABEL = "Sans série";
 /** Clé des groupes qui ne sont pas une œuvre (pas d'affiche ni de monogramme d'œuvre) : « Sans série » seulement. */
 export const isWorkGroupKey = (key: string) => !key.endsWith(":__none__");
+/** Clé du groupe d'un film (`season:movie:…`, `series:movie:…`). */
+export const isMovieGroupKey = (key: string) => /^(season|series):movie:/.test(key);
 
 export interface FileGroup {
   /** Identifiant stable, préfixé par le mode (`season:…`, `series:…`, `status:…`) : sert à mémoriser le repli. */

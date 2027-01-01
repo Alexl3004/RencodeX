@@ -2,7 +2,7 @@
 
 # Vérification post-encodage, garde de taille et action sur la source
 
-Menu **Encodage → Vérification des encodages** (`Ctrl+Maj+V`). La page est organisée en étapes, avec des pastilles de synthèse en tête : *Contrôle* et *Mesures optionnelles* d'un côté, *Garde-fou de taille* et *Source* de l'autre. Sur une **nouvelle installation**, la vérification est active au niveau *Essentielle* (environ 0,2 s par fichier) ; une configuration existante garde son choix. Le garde-fou de taille garde la vidéo d'origine par défaut. Le score de qualité et l'action sur la source sont **désactivés par défaut** : l'original n'est jamais touché sans votre choix.
+Menu **Encodage → Vérification des encodages** (`Ctrl+Maj+V`). L'en-tête dit ce qui se passera après chaque encodage. L'onglet **Contrôles** règle le niveau, le sort des fichiers et les contrôles plus longs ; l'onglet **Tous les critères** règle chaque critère. Sur une **nouvelle installation**, la vérification est active au niveau *Essentielle* (environ 0,2 s par fichier) ; une configuration existante garde son choix. Le garde-fou de taille garde la vidéo d'origine par défaut. Le score de qualité et l'action sur la source sont **désactivés par défaut** : l'original n'est jamais touché sans votre choix.
 
 ## Contrôle du fichier produit
 
@@ -91,9 +91,12 @@ Distincts de la vérification : une pastille **Contrôles avant encodage** (`Pre
 
 « Vérifier et lancer… » ouvre la revue, à la place de la file. Elle réunit tout ce qui précède le lancement ; « Lancer l'encodage » démarre et « Retour à la file » ne lance rien. Un fichier annulé dont les réglages n'ont pas changé, et sans alerte, repart sans revue.
 
-- **en-tête** : nombre de fichiers, taille des sources, taille et durée estimées du lot, et les réglages qui s'appliqueront (vérification, score qualité, garde-fou de taille, politique « si la sortie existe ») ;
-- **contrôles avant encodage** (disque, collisions de noms, HDR → H.264), à titre informatif ;
-- **un tableau fichier par fichier** : position dans la file, codec · CRF · conteneur, **pistes conservées** (« audio 2/3 · sous-titres 1/4 », la liste des pistes retirées dans l'infobulle), **préréglage** appliqué, dossier de sortie, destination du **tri en bibliothèque** et **sort de la source**.
+- **en-tête** : nombre de fichiers, taille avant et après, durée et heure de fin estimées, puis un onglet par état ;
+- **points à vérifier** (disque, collisions de noms, HDR → H.264…), avec le bouton qui corrige ou montre le fichier ;
+- **un panneau par œuvre** : chaque ligne donne le nom de sortie, le dossier, les **pistes conservées**, le **préréglage** et la taille prévue. Le préréglage se règle aussi pour toute l'œuvre, dans le titre du panneau ;
+- **panneau de droite**, deux onglets : **Réglages du lot** (dossier de sortie, fichiers d'origine, action de fin, contrôles) et **Inspecteur**. Cliquer sur un fichier ouvre l'inspecteur. Le panneau se masque ; « Afficher le panneau » le rouvre.
+
+Le **lot en cours** et la **synthèse de fin** ont la même présentation ; leur premier onglet de droite s'appelle « Activité » (machine, disques, espace économisé) et « Bilan » (résultat, actions de fin, moyennes de la machine).
 
 Points d'attention signalés en tête :
 
@@ -101,7 +104,7 @@ Points d'attention signalés en tête :
 - **pistes retirées ET source traitée** si la vérification est OK (la perte serait définitive) ;
 - fichier dont le **préréglage diffère de celui que l'attribution automatique donnerait** (choisi à la main ou absent). L'écart est seulement signalé, jamais corrigé.
 
-La **file** se règle ici : la case de gauche retire un fichier de ce lot (il reste dans la liste, non encodé), les flèches le montent ou le descendent. Si tout est retiré, le bouton de lancement est désactivé. Un nom que Windows ne peut pas écrire bloque aussi le lancement. La taille et la durée estimées ne comptent que les fichiers qui seront vraiment encodés.
+La **file** se règle ici : la case de gauche retire un fichier de ce lot (il reste dans la liste, non encodé), « Monter » et « Descendre », dans le menu « … », changent son ordre. Si tout est retiré, le bouton de lancement est désactivé. Un nom que Windows ne peut pas écrire bloque aussi le lancement. La taille et la durée estimées ne comptent que les fichiers qui seront vraiment encodés.
 
 **Ctrl+clic** sur le dossier de sortie ou sur la destination en bibliothèque d'une ligne ouvre ce dossier dans l'Explorateur (le plus proche dossier existant si la destination n'a pas encore été créée).
 

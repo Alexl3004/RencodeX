@@ -70,7 +70,7 @@
   import RowThumb from "./RowThumb.svelte";
   import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
   import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
-  import { AlertTriangle, Check, CircleCheck, Pencil } from "@lucide/svelte";
+  import { AlertTriangle, Check, CircleCheck, Ellipsis, Pencil } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
   import { estimateTitle, formatGain } from "#lib/fileTable/outputEstimate";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
@@ -104,6 +104,13 @@
     kindInGroup?: boolean;
     /** Rang impair dans la file (lignes alternées) : calculé par le parent sur la liste entière, stable au défilement. */
     odd?: boolean;
+    /** Place dans le panneau du groupe : la première ligne (liste à plat) et la dernière arrondissent ses coins. */
+    first?: boolean;
+    last?: boolean;
+    /** Film seul : la ligne est un panneau à elle seule, à la hauteur d'un en-tête d'œuvre. */
+    solo?: boolean;
+    /** Repli / dépli du groupe en cours : hauteur visible de la ligne (px). */
+    clipH?: number | null;
     onrowclick: (e: MouseEvent, file: AppFile) => void;
     onrowdblclick: (e: MouseEvent, file: AppFile) => void;
     onrowcontextmenu: (e: MouseEvent, file: AppFile) => void;
@@ -116,7 +123,7 @@
   };
   let {
     file, isCurrentEncoding, isPending, isFocused, tabStop = false, pos, total, dropEdge, isBeingDragged,
-    reorderable, editing, workGrouped = false, showEpisodeTitle = false, kindInGroup = false, odd = false,
+    reorderable, editing, workGrouped = false, showEpisodeTitle = false, kindInGroup = false, odd = false, first = false, last = false, solo = false, clipH = null,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag, onshowerror,
     onstartrename, oncommitrename, oncancelrename,
   }: Props = $props();
@@ -137,6 +144,12 @@
   let subStatus = $derived(getSubExtractStatus(file));
   /** Fichier prêt : sortie estimée (Taille « source → ≈ sortie », gain à la place de « Prêt » dans l'état). */
   let estimate = $derived(fileEstimates.forFile(file));
+  /** Part de la taille gardée après encodage (barre sous la taille) : résultat, sinon estimation. */
+  let keptRatio = $derived.by((): number | null => {
+    const r = file.status === "done" ? file.result : null;
+    if (r && r.encoded_mb > 0 && r.original_mb > 0) return Math.min(1, r.encoded_mb / r.original_mb);
+    return estimate?.kind === "encode" && estimate.sourceMb > 0 ? Math.min(1, estimate.expectedMb / estimate.sourceMb) : null;
+  });
   let estimateTip = $derived(estimate ? estimateTitle(estimate) : "");
 
   let isEncodeEligible = $derived(file.status === "ready");
@@ -214,7 +227,7 @@
   // L'épisode n'est pas répété en ligne 2 quand le nom affiché le contient déjà (segment en gras).
   let nameHasEpisode = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode).some((seg) => seg.strong));
   // Capture en deux lignes : la durée est posée sur l'image, la sous-ligne ne la répète pas (une affiche 2:3 est trop étroite).
-  let thumbKind = $derived(queueLayout.display.listThumb);
+  let thumbKind = $derived(solo && queueLayout.display.listThumb !== "none" ? "poster" : queueLayout.display.listThumb);
   let showChip = $derived(thumbKind === "capture" && appearance.listLines === "two" && queueLayout.display.subline.duration && file.duration_secs > 0);
   let sub = $derived(sublineSplit(file, detectProfileKey(file), { omitEpisode: nameHasEpisode, fields: showChip ? { ...queueLayout.display.subline, duration: false } : queueLayout.display.subline }));
   // Écriture de la maquette (affichage seul) : « 1080p » en minuscule, durée « 23 min 40 s » / « 1 h 05 min ».
@@ -288,7 +301,7 @@
       excluded: audioLangs.filter((l) => !audioActive.has(l)),
       removedBy: removedByLabel({ manual: hasAudioOverride || !!encoder.trackEdits[file.path], ruleIndex: trackRule.ruleIndex, ruled: !!trackRule.audio }),
       note: hasAudioOverride ? "pistes personnalisées" : trackRule.audio ? `règle de pistes ${trackRule.ruleIndex + 1}` : undefined,
-      capacity: 1,
+      capacity: 2,
       noun: "audio",
     }),
   );
@@ -304,7 +317,7 @@
       excluded: subLangs.filter((l) => !subActive.has(l)),
       removedBy: removedByLabel({ manual: hasSubOverride || !!encoder.trackEdits[file.path], ruleIndex: trackRule.ruleIndex, ruled: !!trackRule.subs }),
       note: hasSubOverride ? "pistes personnalisées" : trackRule.subs ? `règle de pistes ${trackRule.ruleIndex + 1}` : undefined,
-      capacity: 1,
+      capacity: 2,
       noun: "sous-titre",
     }),
   );
@@ -322,12 +335,10 @@
   {#if b.empty}
     <span class="lang-none" title={b.title} aria-label="{label} : aucune">—</span>
   {:else}
-    <Badge
-      tone={b.chips[0].excluded ? "off" : "on"}
-      class={b.chips[0].excluded ? "badge--compact lang-chip--excluded" : "badge--compact"}
-      title={b.title}
-      aria-label="{label} : {langSummaryLabel(b)}"
-    >{langSummaryLabel(b)}</Badge>
+    <span class="langs" role="img" title={b.title} aria-label="{label} : {langSummaryLabel(b)}">
+      {#each b.chips as chip (chip.code)}<span class={["lang", chip.excluded && "lang--excluded"]}>{chip.code === "und" ? "?" : chip.code}</span>{/each}
+      {#if b.more > 0}<span class="lang-more">+{b.more}</span>{/if}
+    </span>
   {/if}
 {/snippet}
 
@@ -346,12 +357,12 @@
 <!-- État : un mot, puis un chiffre atténué (dessous en deux lignes, calé à droite en une ligne). `hint` = précision en
      toutes lettres, trop longue pour une seule ligne : elle n'y est pas affichée. -->
 {#snippet stateText(word: string, tone: "ok" | "warn" | "err" | "dim" | "", fig = "", figSr = "", hint = false)}
-  <span class={["st-word", tone && `st-word--${tone}`]}>{word}</span>
+  <span class={["st-word", tone && `st-word--${tone}`]}><span class="st-dot" aria-hidden="true"></span>{word}</span>
   {#if fig}<span class={["st-fig", hint && "st-fig--hint"]}>{#if figSr}<span class="sr-only">{figSr} </span>{/if}{fig}</span>{/if}
 {/snippet}
 
 <!-- Wrapper : porte le container query (un conteneur ne peut pas restyler sa propre hauteur). -->
-<div class="frow-wrap" role="none">
+<div class={["frow-wrap", solo && "frow-wrap--solo", first && "frow-wrap--first", last && "frow-wrap--last", clipH !== null && "frow-wrap--clip"]} style:height={clipH === null ? null : `${clipH}px`} role="none">
   <!-- svelte-ignore a11y_click_events_have_key_events -- équivalent clavier : Entrée = raccourci « file-encode » (ShortcutManager), voir l'en-tête ; style-allow -->
   <div
     class="frow group transition-colors
@@ -385,10 +396,10 @@
     ondblclick={(e) => onrowdblclick(e, file)}
     title={rowTitle}
   >
+    <div class="frow-sel">{@render selBox()}</div>
     {#if thumbKind !== "none"}
       <div class="frow-thumb">
         <RowThumb {file} kind={thumbKind} />
-        {@render selBox()}
         {#if showChip}<span class="thumb-dur"><span class="sr-only">Durée </span>{durationClock(file.duration_secs)}</span>{/if}
       </div>
     {/if}
@@ -411,7 +422,7 @@
           />
         {:else}
           <span class="truncate block file-name" title={nameTitle}>
-            {#if thumbKind === "none"}{@render selBox()}{/if}{#if epSplit}
+            {#if epSplit}
               {#each epSplit.head as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ep-title">{" " + epTitle}</span><span class="ep-rest">{SUBLINE_SEP}{epSplit.rest}{file.output_ext}</span>
             {:else}
               {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ext">{file.output_ext}</span>
@@ -459,6 +470,7 @@
       <span class="frow-dur">{durationText}</span>
       <span class="frow-preset" title={presetCell.title}>{presetText}</span>
       <span class="frow-size">
+        <span class="size-v">
         {#if file.status === "done" && file.result && file.result.encoded_mb > 0}
           <span class="size-pair" title={`Source : ${formatSize(file.result.original_mb)} → sortie : ${formatSize(file.result.encoded_mb)}`}>
             <span class="size-from">{formatSize(file.result.original_mb, 0)}</span>
@@ -480,6 +492,8 @@
         {:else}
           {file.size_mb > 0 ? formatSize(file.size_mb, 0) : "—"}
         {/if}
+        </span>
+        {#if keptRatio !== null}<span class="size-bar" aria-hidden="true"><span class="size-fill" style:transform="scaleX({keptRatio})"></span></span>{/if}
       </span>
 
       <span class="frow-lang">
@@ -564,6 +578,10 @@
           </span>
         {/if}
       </div>
+      <Button variant="ghost" size="sm" class="frow-more" tabindex={-1} title="Actions du fichier (clic droit)" aria-label="Actions du fichier" aria-haspopup="menu"
+        onclick={(e) => { e.stopPropagation(); onrowcontextmenu(e, file); }} ondblclick={(e) => e.stopPropagation()}>
+        <Ellipsis class="ico" aria-hidden="true" />
+      </Button>
     </div>
     {#if isCurrentEncoding && encoder.progress}
       <!-- Progression : sous toute la ligne (hors image). Le pourcentage est déjà lu dans l'état. -->
@@ -580,8 +598,8 @@
      rétrécit, on masque progressivement le secondaire au lieu de passer sur deux lignes (pas de saut de hauteur) :
      la Taille d'abord, puis la pastille Sous-titres. Le nom, l'Audio et l'état restent toujours visibles. */
   .frow-wrap {
-    --frow-h: var(--list-row-h, var(--row-h-done, 56px));
-    --rthumb-h: var(--frow-h);  /* miniature : toute la hauteur de la ligne (même calcul dans ColumnHeader) */
+    --frow-h: var(--list-row-h, var(--row-h-done, 52px));
+    --rthumb-h: calc(var(--frow-h) - 2 * var(--sp-2) - 2px);  /* miniature encadrée par la ligne (même calcul dans ColumnHeader) */
     --rthumb-w: calc(var(--rthumb-h) * 16 / 9);
     container-type: inline-size;
     container-name: frow;
@@ -597,16 +615,18 @@
     --frow-bar: transparent;
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "main side";
+    grid-template-columns: var(--row-sel) minmax(0, 1fr) auto;
+    grid-template-areas: "sel main side";
     align-items: center;
-    column-gap: var(--sp-6);
+    column-gap: var(--sp-5);
     box-sizing: border-box;
     height: var(--frow-h);
     max-height: var(--frow-h);
-    padding: 0 var(--sp-5) 0 calc(var(--sp-5) + var(--sp-1));  /* même marge que .chead */
+    padding: 0 var(--sp-4) 0 var(--sp-5);  /* même marge que .chead */
     overflow: hidden;
-    border-bottom: 1px solid var(--row-line);
+    border: 1px solid var(--color-border);
+    border-top-width: 0;
+    background-color: var(--color-layer-2);
     background-image:
       linear-gradient(var(--frow-state), var(--frow-state)),
       linear-gradient(var(--hit-tint), var(--hit-tint)),
@@ -616,12 +636,27 @@
     user-select: none;
   }
 
+  /* Coins du panneau ; film seul : panneau complet, écart au-dessus compris dans la hauteur fixe (--grp-h, comme GroupHeader).
+     Collant comme un en-tête, pour recouvrir celui de l'œuvre précédente au lieu de défiler dessous. */
+  .frow-wrap--first .frow { border-top-width: 1px; border-top-left-radius: var(--r-card); border-top-right-radius: var(--r-card); }
+  .frow-wrap--last .frow { border-bottom-left-radius: var(--r-card); border-bottom-right-radius: var(--r-card); }
+  .frow-wrap--solo {
+    --frow-h: calc(var(--grp-h) - var(--sp-4)); --rthumb-h: calc(var(--frow-h) - 2 * var(--sp-3));
+    position: sticky; top: calc(-1 * var(--sp-4)); z-index: 2; padding-top: var(--sp-4); background: var(--color-layer-0);
+  }
+  /* Repli / dépli du groupe : la ligne passe sous l'en-tête, son bas reste visible. */
+  .frow-wrap--clip { display: flex; flex-direction: column; justify-content: flex-end; overflow: clip; }
+  .frow-wrap--clip .frow { flex: none; }
+  .frow-wrap--solo .frow { border-top-width: 1px; border-radius: var(--r-card); }
+  .frow-wrap--solo .file-name { font-weight: 600; }
+
   /* Liseré gauche (sélection, ligne « curseur ») : posé par-dessus l'image, sans décaler le contenu. */
   .frow::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--frow-bar); pointer-events: none; }
 
-  /* Miniature (Affichage de la file) : collée au bord gauche, sur toute la hauteur (carte du lot en cours). */
-  .frow.frow--thumb { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "thumb main side"; padding-left: 0; }
-  .frow-thumb { grid-area: thumb; align-self: stretch; position: relative; }
+  /* Miniature (Affichage de la file), après la case de sélection. */
+  .frow.frow--thumb { grid-template-columns: var(--row-sel) auto minmax(0, 1fr) auto; grid-template-areas: "sel thumb main side"; }
+  .frow-sel { grid-area: sel; display: flex; }
+  .frow-thumb { grid-area: thumb; position: relative; height: var(--rthumb-h); border-radius: var(--r-ctl); overflow: hidden; }
   .thumb-dur {
     position: absolute; right: var(--sp-2); bottom: var(--sp-2); padding: var(--sp-1) var(--sp-2);
     border-radius: var(--r-ctl); background: var(--player-chip); color: var(--player-fg);
@@ -647,16 +682,16 @@
   /* Appui (avant le clic qui sélectionne) : un cran au-dessus du survol. Sans effet sur une ligne déjà sélectionnée. */
   .frow.is-clickable:active:not(.is-selected, .is-focused),
   .frow.is-sel-mode:active:not(.is-selected, .is-focused) { --frow-state: var(--row-pressed); }
-  .frow.is-encoding { --frow-base: var(--color-layer-1); }
+  .frow.is-encoding { --frow-base: var(--row-hover); }
   .frow.is-encoding .file-name { font-weight: 600; }
   /* Deux lignes : le contenu remonte pour laisser la place de la barre. */
   :global(html:not(.list-one-line, [data-qd~="prog-fill"])) .frow.is-encoding :is(.frow-main, .frow-side) { padding-bottom: var(--sp-4); }
   .frow-bar {
-    position: absolute; right: var(--sp-5); bottom: var(--sp-3); left: calc(var(--sp-5) + var(--sp-1) + var(--sel-gutter));
+    position: absolute; right: var(--sp-5); bottom: var(--sp-3); left: calc(var(--sp-5) + var(--row-sel) + var(--sp-5));
     height: var(--sp-2); border-radius: var(--sp-1); background: var(--color-track); overflow: hidden;
   }
   .frow--poster { --rthumb-w: calc(var(--rthumb-h) * 2 / 3); }
-  .frow--thumb .frow-bar { left: calc(var(--rthumb-w) + var(--sp-6)); }
+  .frow--thumb .frow-bar { left: calc(var(--sp-5) + var(--row-sel) + var(--rthumb-w) + 2 * var(--sp-5)); }
   :global(html.list-one-line) .frow .frow-bar { inset: auto 0 0 0; height: 3px; border-radius: 0; }
   /* Remplissage : .progress-fill (scaleX, app.css). En pause : même teinte que la carte du lot. */
   .frow-bar-fill { height: 100%; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
@@ -685,20 +720,18 @@
   .frow-name-line { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; }
   .frow-name-line > span.truncate { flex: 0 1 auto; min-width: 0; }
   .file-name { color: var(--color-text); font-size: var(--fs-md); }
-  /* Numéro d'épisode : même graisse que le nom (maquette L1-03). */
-  .ep { font-weight: inherit; }
+  /* Numéro d'épisode : repère de lecture. */
+  .ep { font-weight: 600; }
   .ext { color: var(--color-subtext); }
   /* Titre d'épisode : une ligne → après le numéro, le reste du nom passe en secondaire ; deux lignes → tête de sous-ligne. */
   .ep-title { color: var(--color-text); }
   .ep-rest { color: var(--color-subtext); }
   .sub-ep { color: var(--color-text); }
   .frow-sub {
-    padding-left: var(--sel-gutter);  /* aligné sur le nom, décalé de la case de sélection */
     font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  .frow--thumb .frow-sub { padding-left: 0; }
   /* Source ≠ sortie : les deux textes se superposent dans la même cellule ; le survol (ou le focus clavier) montre la source. */
   .frow-sub--src { display: grid; }
   .frow-sub--src > span { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -716,7 +749,7 @@
   /* Point coloré indiquant le type de sélection */
   .sel-box {
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-    width: 14px; height: 14px; margin-right: var(--sp-3); vertical-align: middle; box-sizing: border-box;
+    width: var(--row-sel); height: var(--row-sel); box-sizing: border-box;
     border: 1px solid var(--color-control-stroke); border-radius: 3px; color: var(--color-on-accent);
   }
   .sel-box :global(.sel-box-ico) { width: 10px; height: 10px; }
@@ -726,13 +759,6 @@
   .sel-box--idle:hover { border-color: var(--color-accent); }
   .sel-box--on { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
   .sel-box--extract { background: var(--color-success); border-color: var(--color-success); }
-  /* Sur l'image : fond opaque + ombre de badge (lisible sur toute image), comme la case de la grille. */
-  .frow-thumb .sel-box {
-    position: absolute; top: var(--sp-3); left: var(--sp-3); width: 16px; height: 16px; margin: 0;
-    background: var(--color-layer-3); box-shadow: var(--sh-badge);
-  }
-  .frow-thumb .sel-box--on { background: var(--color-accent-fill); }
-  .frow-thumb .sel-box--extract { background: var(--color-success); }
   @media (forced-colors: active) {
     .sel-box { border-color: ButtonText; }
     .sel-box--on, .sel-box--extract { background: Highlight; border-color: Highlight; color: HighlightText; }
@@ -743,8 +769,16 @@
   .kind-q { font-size: 0.95em; font-weight: 700; line-height: 1; }
 
   /* ── Droite : pastilles + état ── */
-  .frow-side { grid-area: side; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
-  .frow-size { min-width: var(--col-size); text-align: right; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-text); }
+  .frow-side { grid-area: side; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-5); min-width: 0; }
+  .frow-size { width: var(--col-size); flex: none; display: flex; flex-direction: column; gap: var(--sp-2); white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-text); }
+  .size-v { overflow: hidden; text-overflow: ellipsis; }
+  .size-bar { height: 3px; border-radius: var(--radius-full); overflow: hidden; background: var(--color-track); }
+  .size-fill { display: block; height: 100%; border-radius: inherit; background: var(--color-accent-fill); transform-origin: left; }
+  :global(html.list-one-line) .size-bar { display: none; }
+  /* « ⋯ » : au survol ou sur la ligne courante ; sa place est réservée. */
+  .frow-side :global(.btn.frow-more) { flex: none; visibility: hidden; width: var(--row-more); min-width: 0; padding: 0; color: var(--color-subtext); }
+  .frow:is(:hover, .is-focused, :focus-visible) .frow-side :global(.btn.frow-more) { visibility: visible; }
+  .frow-side :global(.btn.frow-more:hover) { color: var(--color-text); }
   /* Résolution : colonne du mode « une ligne » seulement (en deux lignes, elle est déjà dans la sous-ligne). */
   .frow-res { display: none; width: var(--col-res); flex: none; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   :global(html.list-one-line) .frow-res { display: block; }
@@ -754,32 +788,29 @@
   :global(html[data-qd~="col-duration-on"]) .frow-dur { display: block; }
   :global(html[data-qd~="col-preset-on"]) .frow-preset { display: block; }
   :global(html[data-qd~="col-res-off"]) .frow-res { display: none; }
-  .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: var(--col-lang); white-space: nowrap; }
+  .frow-lang { display: inline-flex; align-items: center; width: var(--col-lang); flex: none; white-space: nowrap; }
   /* Masquage progressif, aux mêmes largeurs que l'en-tête (ColumnHeader). Un conteneur ne peut pas restyler sa propre
      boîte : les requêtes agissent sur des descendants. Doit rester APRÈS les règles de base ci-dessus (même spécificité). */
-  @container frow (width < 760px) {
-    .frow-size { display: none; }
-  }
-  @container frow (width < 640px) {
-    .frow-lang--subs { display: none; }
-  }
+  @container frow (width < 800px) { .frow-lang--subs { display: none; } }
+  @container frow (width < 700px) { .frow-lang:not(.frow-lang--subs) { display: none; } }
+  @container frow (width < 590px) { .frow-size { display: none; } }
   /* Colonnes masquées par l'utilisateur : après les règles de base (même spécificité, l'ordre décide). */
   :global(html[data-qd~="col-size-off"]) .frow-size,
   :global(html[data-qd~="col-audio-off"]) .frow-lang:not(.frow-lang--subs),
   :global(html[data-qd~="col-subs-off"]) .frow-lang--subs { display: none; }
-  /* Langue retirée de la sortie : barrée ET atténuée (le trait seul se voyait mal à 12 px). */
-  .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; color: var(--color-subtext2); }
+  /* Langues : étiquettes au filet, sans fond. Retirée de la sortie : barrée ET atténuée. */
+  .langs { display: inline-flex; align-items: center; gap: var(--sp-2); }
+  .lang { padding: var(--sp-1) var(--sp-3); border: 1px solid var(--color-control-stroke); border-radius: var(--r-ctl); font-size: var(--fs-2xs); line-height: 1.2; color: var(--color-text); }
+  .lang--excluded { text-decoration: line-through; color: var(--color-subtext); }
+  .lang-more { font-size: var(--fs-2xs); color: var(--color-subtext); }
   .lang-none { color: var(--color-subtext); }
-  /* Langues en texte simple (maquette L1-03 : « jpn », « fre +2 ») : la pastille perd fond, cadre et graisse. */
-  .frow-lang :global(.badge) { padding: 0; border: 0; background: none; font-size: var(--fs-xs); font-weight: 400; color: var(--color-text); }
-  .frow-lang :global(.badge.lang-chip--excluded) { color: var(--color-subtext2); }
   /* Contraste ≥ 4.5:1 : --color-subtext2 tombe à ~4:1 sur une ligne survolée / sélectionnée / en alerte (thème par défaut),
      donc le texte atténué de la ligne utilise --color-subtext. Valable aussi pour les pastilles « muted » posées dans la ligne. */
   .frow :global(.status-chip--muted), .frow :global(.badge--muted) { color: var(--color-subtext); }
   /* Taille d'un fichier terminé, sur une ligne : « source barrée → sortie ». La sortie en texte normal : le gain (vert)
      est déjà dit par la colonne État, une seule fois. */
   .size-pair { display: inline-flex; align-items: baseline; gap: var(--sp-2); }
-  .size-to { color: var(--color-text); font-weight: 400; }
+  .size-to { color: var(--color-text); font-weight: 600; }
   /* Terminé (maquette L1-05) : « 1,35 Go → 607 Mo », source non barrée. */
   .size-from { color: var(--color-text); }
   .size-arrow { color: var(--color-text); }
@@ -804,6 +835,11 @@
   .st--help { cursor: help; }
   .st-word { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-sm); line-height: 1.45; color: var(--color-text); }
   .st-word--strong { font-weight: 600; }
+  /* Pastille d'état devant le mot. */
+  .st-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--sp-3); border-radius: 50%; background: var(--color-subtext); }
+  .st-word--ok .st-dot { background: var(--color-success); }
+  .st-word--warn .st-dot { background: var(--color-warning); }
+  .st-word--err .st-dot { background: var(--color-danger); }
   .st-word--ok { color: var(--color-success); }
   .st-word--warn { color: var(--color-warning); }
   .st-word--err { color: var(--color-danger); }

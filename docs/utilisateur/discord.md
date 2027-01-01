@@ -8,20 +8,26 @@ Bibliothèque : **Twilight 0.16** (gateway WebSocket + HTTP) avec `rustls-native
 
 1. Créer une application et un bot dans le [portail développeur Discord](https://discord.com/developers/applications). Aucun intent privilégié n'est nécessaire.
 2. Inviter le bot avec les scopes `bot` et `applications.commands`, et les droits : voir le salon, envoyer des messages, intégrer des liens.
-3. Suivre les quatre étapes de **Paramètres › Bot Discord**. Elles forment une bande de quatre cases en haut de la page ; un clic affiche l'étape choisie dessous. Une étape réglée porte une coche et un résumé.
+3. Dans **Paramètres › Bot Discord**, coller le token (onglet Réglages), choisir les salons (onglet Encodage), puis cliquer sur **Démarrer**.
 
-| Étape | Ce qu'on y règle |
-| ----- | ---------------- |
-| **1. Connecter le bot** | Le token, avec son test. L'aide mène au portail développeur, puis au lien d'invitation du bot (droits déjà choisis), construit à partir du token collé. |
-| **2. Choisir les salons** | Le **salon de commandes** et le **salon des messages** (peut être le même). Coller le lien du salon, le lien d'un de ses messages ou son identifiant. « Tester » y envoie un vrai message. |
-| **3. Choisir qui peut le piloter** | Tout le salon, ou seulement certaines personnes (voir _Contrôle d'accès_). |
-| **4. Choisir ses messages** | Un interrupteur par message ; « Contenu… » ouvre les champs, la note et l'aperçu exact. Les mentions sont dessous. |
+## La page Bot Discord
 
-Dessous, trois outils qui s'ouvrent d'un clic : les commandes à taper dans Discord, **Vérifier toute la configuration** (token, salons, panneau et accès d'un coup) et le journal du bot.
+En haut, toujours visible : l'état du bot, sa dernière activité et les boutons Démarrer, Arrêter, Redémarrer. En cas d'erreur, la cause est écrite en clair, avec un bouton pour changer le token s'il est refusé. Pendant un encodage, la progression et ses boutons s'affichent dessous.
 
-**Enregistrer** : une seule barre, toujours en bas de la page ; ses boutons s'activent dès qu'il y a une modification. « Enregistrer et redémarrer » n'est actif que si le token ou un salon a changé et que le bot tourne : l'accès et les messages s'appliquent sans redémarrage. « Annuler » revient à la configuration enregistrée. Les tests utilisent les valeurs affichées, même non enregistrées, sauf le test d'accès.
+| Onglet | Contenu |
+| ------ | ------- |
+| **Vue d'ensemble** | Encodage et Calendrier, chacun avec son interrupteur et ses chiffres clés ; derniers messages envoyés (ou refusés, avec la raison) ; état des services |
+| **Encodage** | Les cinq messages : un clic affiche le contenu, la note et l'aperçu exact du message choisi. Salon des messages, salon des commandes (coller le lien du salon, d'un de ses messages, ou l'identifiant), mentions, liste des commandes |
+| **Calendrier** | Seulement sur le PC relié (voir _Calendrier des sorties_) |
+| **Réglages** | Token, serveur et invitation, aide pour obtenir un token, vérification complète ; personnes autorisées ; journal du bot |
 
-Le bot se démarre et s'arrête depuis la bande en haut de la page ; l'arrêt manuel est mémorisé (`discord_bot_stopped`).
+**Désactiver l'encodage** (`discord_encoding_off`) : le bot reste connecté, mais n'envoie plus de message, son panneau n'est plus mis à jour et ses commandes répondent « Encodage désactivé ». Le calendrier continue. **Arrêter le bot** n'arrête pas non plus le calendrier : il est publié en ligne, seul son interrupteur le coupe.
+
+Les 20 derniers messages d'encodage sont gardés dans `discord_history.json` (dossier de config).
+
+**Enregistrer** : une seule barre, toujours en bas de la page ; ses boutons s'activent dès qu'il y a une modification. « Enregistrer et redémarrer » n'est actif que si le token ou un salon a changé et que le bot tourne : l'accès et les messages s'appliquent sans redémarrage. « Annuler » revient à la configuration enregistrée. Les réglages du calendrier partent avec la même barre. Les tests utilisent les valeurs affichées, même non enregistrées, sauf le test d'accès.
+
+Le bot se démarre et s'arrête depuis le haut de la page ; l'arrêt manuel est mémorisé (`discord_bot_stopped`).
 
 ## Contrôle d'accès
 
@@ -43,7 +49,7 @@ Hors du salon de commandes, le bot répond en privé qu'il faut l'utiliser dans 
 | `/status`            | Même rendu que le panneau (barre, vitesse, restant, heure de fin estimée, économie cumulée), plus le temps écoulé |
 | `/queue`             | File avec états (✅ fait, ⏳ en cours, ⏸ en attente), fin estimée, économie cumulée ; 25 lignes max autour du fichier courant |
 | `/panel`             | Publie le panneau de contrôle en direct (voir ci-dessous)          |
-| `/pause` / `/resume` | Suspendre / reprendre FFmpeg                                        |
+| `/pause` / `/resume` | Suspendre / reprendre FFmpeg ; entre deux fichiers, la pause s'applique dès que le suivant démarre |
 | `/skip`              | Ignorer le fichier courant (partiel supprimé)                       |
 | `/cancel`            | Annuler tout et supprimer le partiel — demande une confirmation par bouton (valable 30 s) |
 | `/history [nombre]`  | Derniers encodages terminés (10 par défaut, 25 max) : nom, taille avant → après, gain, durée, date |
@@ -89,7 +95,7 @@ Le panneau remplace avantageusement la notification `progress`, qui publie un no
 
 Envoyées par le backend Rust (`reqwest`, jusqu'à 3 tentatives, gestion du 429). Chaque type est activable séparément, avec champs sélectionnables et note personnalisée ; l'intervalle de progression est configurable (défaut 30 s).
 
-**Mentions** : à l'étape 4 de Paramètres › Bot Discord, un ID utilisateur et/ou un ID rôle peuvent être mentionnés uniquement sur les notifications d'erreur et/ou sur le résumé de fin de file. Seuls les IDs numériques sont acceptés, et `allowed_mentions` limite le ping à ces cibles (jamais `@everyone`).
+**Mentions** : dans Paramètres › Bot Discord › Encodage, un ID utilisateur et/ou un ID rôle peuvent être mentionnés uniquement sur les notifications d'erreur et/ou sur le résumé de fin de file. Seuls les IDs numériques sont acceptés, et `allowed_mentions` limite le ping à ces cibles (jamais `@everyone`).
 
 Dans l'application, ces messages s'appellent, dans l'ordre : Début du lot, Fichier terminé, Avancement, Fin du lot, Erreur.
 
@@ -109,6 +115,32 @@ Dans l'application, ces messages s'appellent, dans l'ordre : Début du lot, Fich
 - **Pour le lot en cours** : le choix revient à « Rien » dès la fin du lot. Il est affiché dans le panneau en direct et dans `/status` (« À la fin du lot »).
 - **Jamais après une annulation** : si le lot est annulé, rien ne se passe.
 - **Compte à rebours de 60 s** : le bot publie « ⏻ Fin de lot : … » avec un bouton **Annuler**, ouvert à tout utilisateur autorisé (annuler est l'action sûre). L'application affiche la même chose (Annuler / Maintenant) et une notification Windows. Le message est ensuite remplacé par l'issue : annulé (et par qui), en cours, ou impossible.
+
+## Calendrier des sorties
+
+Un Worker Cloudflare (`release-calendar/`) publie chaque jour les sorties, même PC éteint. Sur le PC relié (`npm run lier`), **Paramètres › Bot Discord › Calendrier** permet de régler :
+
+- **l'interrupteur** : désactivé, le dernier message reste tel quel et les lectures continuent ;
+- **le salon** : l'ancien message est supprimé et republié dans le nouveau. Si le bot ne peut pas y écrire, l'ancien salon est gardé ;
+- **l'heure d'envoi** (heure de Paris) : le message passe au nouveau jour à cette heure, puis reste à jour toute la journée ;
+- **les sources** du message : animes, séries, films. « Voir 5 semaines » montre toujours tout.
+
+**Ma liste** : le bot connaît les titres suivis dans le calendrier de l'application, et prévient dans le même salon. Un ajout ou un retrait lui est envoyé aussitôt (seuls les identifiants publics des titres partent), ou dès que la connexion revient.
+
+- **À chaque sortie** : une seule fois par épisode ou film. Un anime est annoncé dans le quart d'heure qui suit l'heure du calendrier ; une série ou un film, dont l'heure n'est pas connue, à l'heure d'envoi. Un titre déjà sorti quand on commence à le suivre n'est pas annoncé.
+- **Report** : ancienne et nouvelle date, dès qu'une date ou une heure change (5 minutes au moins).
+- **Récap de la semaine** : le lundi, à l'heure d'envoi.
+- **Me mentionner** : la personne choisie dans l'onglet Encodage.
+
+Ces alertes ne dépendent pas des sources choisies pour le message du jour. L'interrupteur du calendrier les coupe aussi. Rallumer une option n'annonce pas ce qui s'est passé entre-temps.
+
+À droite, l'aperçu du message, avec **Actualiser** (relire les séries et les films), **Republier** (nouveau message, l'ancien est supprimé) et **Envoyer un test**.
+
+**Un seul bot** : Discord n'envoie les commandes d'un bot qu'à une adresse. Avec `npm run fusionner` (dossier `release-calendar`), le bot de l'application sert aussi au calendrier : Discord envoie tout au Worker, qui répond aux boutons du calendrier et transmet le reste à l'application par une connexion qu'elle garde ouverte (le **relais**). Application fermée ou bot arrêté : les commandes répondent « RenCodeX n'est pas joignable ». Le panneau et les notifications ne changent pas.
+
+- À faire une fois l'application installée capable de se connecter au relais (version après 2.4.0) et « Relais : Connecté » affiché.
+- Le token est alors enregistré à deux endroits : s'il change, relancer `npm run fusionner`.
+- Retour en arrière : vider « Interactions Endpoint URL » du bot dans le portail Discord, puis `npm run secrets` avec l'ancien bot.
 
 ## Connexion et reconnexion
 

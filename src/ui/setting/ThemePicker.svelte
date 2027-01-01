@@ -3,20 +3,33 @@
      - une seule grille (thèmes par défaut et personnalisés, sombres et clairs) :
        un clic applique le thème, le menu « ⋯ » permet de modifier, dupliquer,
        rétablir ou supprimer n'importe quel thème ;
-     - tuile « Nouveau thème », enregistrement du thème actuel, import / export. -->
+     - « Nouveau thème », enregistrement du thème actuel, import / export ;
+     - mode, accent de Windows et couleurs d'état. -->
 <script lang="ts">
   import {
-    Moon, Sun, Plus, Ellipsis, Pencil, Copy, Trash2, Check, X,
-    RotateCcw, Save, Download, Upload, Palette,
+    Moon, Sun, Ellipsis, Pencil, Copy, Trash2, Check, X,
+    RotateCcw,
   } from "@lucide/svelte";
   import { tick } from "svelte";
-  import { Button, Menu, MenuItem } from "#components/base";
+  import { Button, Menu, MenuItem, Segmented, Switch } from "#components/base";
   import { save, open } from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
-  import { theme, isLight, shiftHex, lightPairFor } from "#lib/stores/appearance/theme.svelte";
+  import { THEME_MODES, theme, isLight, shiftHex, lightPairFor } from "#lib/stores/appearance/theme.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { scrollBehavior } from "#lib/motion";
   import { encoder } from "#lib/stores/encoder.svelte";
+
+  import ServiceGrid from "./service/ServiceGrid.svelte";
+  import ServicePanel from "./service/ServicePanel.svelte";
+  import ServiceRow from "./service/ServiceRow.svelte";
+
+  const STATUS = [
+    { key: "success", label: "Succès" },
+    { key: "warning", label: "Avertissement" },
+    { key: "danger",  label: "Erreur" },
+  ] as const;
+  /** Accent de Windows demandé mais illisible. */
+  const sysLost = $derived(appearance.systemAccent && appearance.systemAccentState === "unavailable");
 
   const NEW_ID = "__new__";
 
@@ -180,183 +193,157 @@
   {@render mini(m[0], m[1])}
 {/snippet}
 
-<div class="tp">
-  <!-- Thème actuel : aperçu + réglage fin -->
-  <div class="current">
+<ServiceGrid cols="aside">
+  <ServicePanel title="Couleurs">
+    {#snippet actions()}<span class={["now", !activeTheme && "now--warn"]}>{activeTheme?.label ?? "Non enregistrées"}</span>{/snippet}
     <div class="current-prev">{@render miniInMode(theme.backgroundColor, theme.effectiveAccent)}</div>
-    <div class="current-info">
-      <div class="current-title">
-        <span class="current-label">Thème actuel</span>
-        <span class="current-name">{activeTheme?.label ?? "Personnalisé"}</span>
-        {#if !activeTheme}<span class="badge badge--warn">non enregistré</span>{/if}
+    <ServiceRow label="Mode" detail="« Système » suit Windows" wrap>
+      <Segmented label="Mode d'affichage" options={THEME_MODES} value={theme.mode} onchange={(m) => theme.setMode(m)} />
+    </ServiceRow>
+    <ServiceRow label="Fond">
+      <span class="pick-ctl">
+        <label class="swatch" style="background: {theme.backgroundColor};" title="Choisir la couleur de fond">
+          <input type="color" value={theme.backgroundColor} aria-label="Couleur de fond" oninput={(e) => theme.setBackground((e.currentTarget as HTMLInputElement).value)} />
+        </label>
+        <input class="hex" type="text" maxlength="7" value={theme.backgroundColor} aria-label="Code hexadécimal du fond"
+          onchange={(e) => theme.setBackground((e.currentTarget as HTMLInputElement).value.trim())} />
+      </span>
+    </ServiceRow>
+    <ServiceRow label="Couleur primaire">
+      <span class="pick-ctl">
+        <label class="swatch" class:swatch--off={appearance.systemAccent} style="background: {theme.effectiveAccent};" title="Choisir la couleur primaire">
+          <input type="color" value={theme.effectiveAccent} aria-label="Couleur primaire" disabled={appearance.systemAccent}
+            oninput={(e) => theme.setAccent((e.currentTarget as HTMLInputElement).value)} />
+        </label>
+        <input class="hex" type="text" maxlength="7" value={theme.effectiveAccent} aria-label="Code hexadécimal de la couleur primaire" disabled={appearance.systemAccent}
+          onchange={(e) => theme.setAccent((e.currentTarget as HTMLInputElement).value.trim())} />
+      </span>
+    </ServiceRow>
+    <!-- Accent « couleur de Windows » : l'accent du thème reste enregistré et revient dès qu'on coupe l'interrupteur. -->
+    <ServiceRow label="Couleur d'accent de Windows" wrap tone={sysLost ? "warn" : undefined}
+      detail={sysLost ? "Couleur indisponible : celle du thème est conservée" : "Remplace la couleur primaire, sans l'effacer"}>
+      <Switch label="Utiliser la couleur d'accent de Windows" checked={appearance.systemAccent} onchange={(v) => appearance.setSystemAccent(v)} />
+    </ServiceRow>
+    <ServiceRow label="Couleurs d'état" detail="Succès, avertissement, erreur" wrap>
+      <Button variant="ghost" size="sm" disabled={!Object.keys(appearance.status).length} onclick={() => appearance.clearStatus()} title="Rétablir les couleurs d'état" aria-label="Rétablir les couleurs d'état"><RotateCcw class="ico" aria-hidden="true" /></Button>
+      <span class="pick-ctl">
+        {#each STATUS as st (st.key)}
+          {@const color = appearance.statusColor(st.key)}
+          <label class="swatch" style="background: {color};" title={st.label}>
+            <input type="color" value={color} aria-label="Couleur : {st.label}" oninput={(e) => appearance.setStatus(st.key, (e.currentTarget as HTMLInputElement).value)} />
+          </label>
+        {/each}
+      </span>
+    </ServiceRow>
+    {#if !activeTheme}
+      <div class="save-row">
+        <input class="name-input" bind:value={saveName} maxlength="40" placeholder="Nom pour enregistrer ces couleurs" aria-label="Nom du thème à enregistrer"
+          onkeydown={(e) => { if (e.key === "Enter") saveCurrent(); }} />
+        <Button variant="primary" onclick={saveCurrent}>Enregistrer</Button>
       </div>
+    {/if}
+  </ServicePanel>
 
-      <div class="pick-row">
-        <div class="pick">
-          <span class="pick-label"><Palette class="ico-sm" /> Fond</span>
-          <div class="pick-ctl">
-            <label class="swatch" style="background: {theme.backgroundColor};" title="Choisir la couleur de fond">
-              <input type="color" value={theme.backgroundColor} aria-label="Couleur de fond"
-                oninput={(e) => theme.setBackground((e.currentTarget as HTMLInputElement).value)} />
-            </label>
-            <input class="hex" type="text" maxlength="7" value={theme.backgroundColor} aria-label="Code hexadécimal du fond"
-              onchange={(e) => theme.setBackground((e.currentTarget as HTMLInputElement).value.trim())} />
-          </div>
-        </div>
-        <div class="pick">
-          <span class="pick-label"><Palette class="ico-sm" /> Couleur primaire</span>
-          <div class="pick-ctl">
-            <label class="swatch" class:swatch--off={appearance.systemAccent} style="background: {theme.effectiveAccent};" title="Choisir la couleur primaire">
-              <input type="color" value={theme.effectiveAccent} aria-label="Couleur primaire" disabled={appearance.systemAccent}
-                oninput={(e) => theme.setAccent((e.currentTarget as HTMLInputElement).value)} />
-            </label>
-            <input class="hex" type="text" maxlength="7" value={theme.effectiveAccent} aria-label="Code hexadécimal de la couleur primaire"
-              disabled={appearance.systemAccent}
-              onchange={(e) => theme.setAccent((e.currentTarget as HTMLInputElement).value.trim())} />
-          </div>
-        </div>
-      </div>
-
-      <!-- Accent « couleur de Windows » : désactivé par défaut ; l'accent du thème reste enregistré et revient dès qu'on décoche. -->
-      <label class="sys-accent">
-        <input type="checkbox" checked={appearance.systemAccent}
-          onchange={(e) => appearance.setSystemAccent((e.currentTarget as HTMLInputElement).checked)} />
-        <span>Utiliser la couleur d'accent de Windows</span>
-      </label>
-      {#if appearance.systemAccent}
-        <p class="sys-hint" class:sys-hint--warn={appearance.systemAccentState === "unavailable"} role="status">
-          {#if appearance.systemAccentState === "unavailable"}
-            Couleur de Windows indisponible : l'accent du thème est conservé.
-          {:else}
-            Suit Paramètres Windows › Personnalisation › Couleurs (relue au retour sur la fenêtre). La couleur primaire du thème est conservée mais inactive.
-          {/if}
-        </p>
-      {/if}
-
-      {#if !activeTheme}
-        <div class="save-row">
-          <input class="name-input" bind:value={saveName} maxlength="40" placeholder="Nom pour enregistrer ces couleurs"
-            aria-label="Nom du thème à enregistrer"
-            onkeydown={(e) => { if (e.key === "Enter") saveCurrent(); }} />
-          <Button size="sm" variant="primary" onclick={saveCurrent}><Save class="ico" /> Enregistrer</Button>
-        </div>
-      {/if}
-    </div>
-  </div>
-
-  <!-- Barre d'outils : filtre + import / export / restauration -->
-  <div class="toolbar">
-    <div class="tools">
-      <Button size="sm" variant="secondary" onclick={importThemes}><Upload class="ico" /> Importer</Button>
-      <Button size="sm" variant="secondary" onclick={exportThemes} disabled={appearance.customThemes.length === 0}
-        title="Exporte vos thèmes personnalisés"><Download class="ico" /> Exporter</Button>
-      {#if appearance.builtinChanges > 0}
-        <Button size="sm" variant="secondary" onclick={() => appearance.restoreBuiltinThemes()}
-          title="Remet les thèmes par défaut modifiés ou supprimés">
-          <RotateCcw class="ico" /> Restaurer ({appearance.builtinChanges})
-        </Button>
-      {/if}
-    </div>
-  </div>
-  {#if notice}<p class="notice notice--{notice.kind}" role="status">{notice.text}</p>{/if}
-
-  <!-- Grille unique -->
-  <div class="grid">
-    {#each shown as t (t.id)}
-      {@const on = matches(t)}
-      <div class="card" class:card--on={on} class:card--editing={editingId === t.id} class:card--menu={menuId === t.id}>
-        <Button variant="ghost" class="card-main" onclick={() => apply(t)} aria-pressed={on} title="Appliquer « {t.label} »">
-          {@render miniInMode(t.bg, t.accent)}
-          <span class="card-foot">
-            <span class="card-name">{t.label}</span>
-            <span class="card-mode" aria-label={theme.lightActive ? "version claire" : "version sombre"}>
-              {#if theme.lightActive}<Sun class="ico-sm" />{:else}<Moon class="ico-sm" />{/if}
+  <ServicePanel title="Thèmes" note="Un clic applique le thème. « ⋯ » permet de le modifier, le dupliquer ou le supprimer.">
+    {#snippet actions()}
+      <Button variant="primary" onclick={startNew} title="Créer un thème à partir des couleurs actuelles">Nouveau thème</Button>
+      <Button variant="secondary" onclick={importThemes}>Importer…</Button>
+      <Button variant="secondary" onclick={exportThemes} disabled={appearance.customThemes.length === 0} title="Exporte vos thèmes personnalisés">Exporter…</Button>
+      <Button variant="secondary" disabled={!appearance.builtinChanges} onclick={() => appearance.restoreBuiltinThemes()}
+        title="Remet les thèmes par défaut modifiés ou supprimés">Restaurer{appearance.builtinChanges ? ` (${appearance.builtinChanges})` : ""}</Button>
+    {/snippet}
+    <p class={["notice", notice && `notice--${notice.kind}`]} role="status">{notice?.text ?? ""}</p>
+    <div class="grid">
+      {#each shown as t (t.id)}
+        {@const on = matches(t)}
+        <div class="card" class:card--on={on} class:card--editing={editingId === t.id} class:card--menu={menuId === t.id}>
+          <Button variant="ghost" class="card-main" onclick={() => apply(t)} aria-pressed={on} title="Appliquer « {t.label} »">
+            {@render miniInMode(t.bg, t.accent)}
+            <span class="card-foot">
+              <span class="card-name">{t.label}</span>
+              <span class="card-mode" aria-label={theme.lightActive ? "version claire" : "version sombre"}>
+                {#if theme.lightActive}<Sun class="ico-sm" />{:else}<Moon class="ico-sm" />{/if}
+              </span>
             </span>
-          </span>
-          {#if !t.builtin}<span class="card-tag">perso</span>
-          {:else if t.modified}<span class="card-tag">modifié</span>{/if}
-        </Button>
-
-        {#if on}<span class="card-check" aria-hidden="true"><Check class="ico-sm" /></span>{/if}
-
-        <span class="menu-root">
-          <Button variant="ghost" size="sm" class="card-more" aria-label="Options de {t.label}" aria-haspopup="menu"
-            aria-expanded={menuId === t.id}
-            onclick={(e) => toggleMenu(e, t.id)}>
-            <Ellipsis class="ico" aria-hidden="true" />
+            {#if !t.builtin}<span class="card-tag">perso</span>
+            {:else if t.modified}<span class="card-tag">modifié</span>{/if}
           </Button>
-          {#if menuId === t.id && menuAt}
-            <Menu x={menuAt.x} y={menuAt.y} alignEnd anchor="element" label="Options de {t.label}" onclose={closeMenu}>
-              {#if confirmDel === t.id}
-                <MenuItem readonly>Supprimer « {t.label} » ?</MenuItem>
-                <MenuItem danger onclick={() => remove(t.id)}><Check class="ico-sm" aria-hidden="true" /> Oui, supprimer</MenuItem>
-                <MenuItem onclick={() => (confirmDel = null)}><X class="ico-sm" aria-hidden="true" /> Annuler</MenuItem>
-              {:else}
-                <MenuItem onclick={() => startEdit(t)}><Pencil class="ico-sm" aria-hidden="true" /> Modifier</MenuItem>
-                <MenuItem onclick={() => { appearance.duplicateTheme(t.id); menuId = null; }}><Copy class="ico-sm" aria-hidden="true" /> Dupliquer</MenuItem>
-                {#if t.builtin && t.modified}
-                  <MenuItem onclick={() => { appearance.restoreTheme(t.id); menuId = null; if (editingId === t.id) editingId = null; }}><RotateCcw class="ico-sm" aria-hidden="true" /> Rétablir l'original</MenuItem>
+
+          {#if on}<span class="card-check" aria-hidden="true"><Check class="ico-sm" /></span>{/if}
+
+          <span class="menu-root">
+            <Button variant="ghost" size="sm" class="card-more" aria-label="Options de {t.label}" aria-haspopup="menu"
+              aria-expanded={menuId === t.id}
+              onclick={(e) => toggleMenu(e, t.id)}>
+              <Ellipsis class="ico" aria-hidden="true" />
+            </Button>
+            {#if menuId === t.id && menuAt}
+              <Menu x={menuAt.x} y={menuAt.y} alignEnd anchor="element" label="Options de {t.label}" onclose={closeMenu}>
+                {#if confirmDel === t.id}
+                  <MenuItem readonly>Supprimer « {t.label} » ?</MenuItem>
+                  <MenuItem danger onclick={() => remove(t.id)}><Check class="ico-sm" aria-hidden="true" /> Oui, supprimer</MenuItem>
+                  <MenuItem onclick={() => (confirmDel = null)}><X class="ico-sm" aria-hidden="true" /> Annuler</MenuItem>
+                {:else}
+                  <MenuItem onclick={() => startEdit(t)}><Pencil class="ico-sm" aria-hidden="true" /> Modifier</MenuItem>
+                  <MenuItem onclick={() => { appearance.duplicateTheme(t.id); menuId = null; }}><Copy class="ico-sm" aria-hidden="true" /> Dupliquer</MenuItem>
+                  {#if t.builtin && t.modified}
+                    <MenuItem onclick={() => { appearance.restoreTheme(t.id); menuId = null; if (editingId === t.id) editingId = null; }}><RotateCcw class="ico-sm" aria-hidden="true" /> Rétablir l'original</MenuItem>
+                  {/if}
+                  <MenuItem danger onclick={() => (confirmDel = t.id)}><Trash2 class="ico-sm" aria-hidden="true" /> Supprimer</MenuItem>
                 {/if}
-                <MenuItem danger onclick={() => (confirmDel = t.id)}><Trash2 class="ico-sm" aria-hidden="true" /> Supprimer</MenuItem>
-              {/if}
-            </Menu>
-          {/if}
-        </span>
-      </div>
-    {/each}
-
-    <Button variant="ghost" class="card-new" onclick={startNew} title="Créer un thème à partir des couleurs actuelles">
-      <Plus class="ico" aria-hidden="true" />
-      <span>Nouveau thème</span>
-    </Button>
-  </div>
-
-  {#if shown.length === 0}
-    <p class="empty">Aucun thème {theme.dark ? "sombre" : "clair"} dans la liste.</p>
-  {/if}
-
-  <!-- Éditeur (thème existant ou nouveau) avec aperçu en direct -->
-  {#if editingId && (editingId === NEW_ID || editing)}
-    <div class="editor" bind:this={editorEl}>
-      <div class="editor-prev">{@render mini(editBg, editAccent)}</div>
-      <div class="editor-form">
-        <span class="editor-title">{editingId === NEW_ID ? "Nouveau thème" : `Modifier « ${editing?.label} »`}</span>
-        <input class="name-input" bind:this={nameEl} bind:value={editLabel} maxlength="40" aria-label="Nom du thème"
-          onkeydown={(e) => { if (e.key === "Enter") commitEdit(); else if (e.key === "Escape") editingId = null; }} />
-        <div class="pick-row">
-          <div class="pick">
-            <span class="pick-label">Fond</span>
-            <div class="pick-ctl">
-              <label class="swatch" style="background: {editBg};">
-                <input type="color" value={editBg} aria-label="Couleur de fond"
-                  oninput={(e) => (editBg = (e.currentTarget as HTMLInputElement).value)} />
-              </label>
-              <span class="hex-static">{editBg}</span>
-            </div>
-          </div>
-          <div class="pick">
-            <span class="pick-label">Couleur primaire</span>
-            <div class="pick-ctl">
-              <label class="swatch" style="background: {editAccent};">
-                <input type="color" value={editAccent} aria-label="Couleur primaire"
-                  oninput={(e) => (editAccent = (e.currentTarget as HTMLInputElement).value)} />
-              </label>
-              <span class="hex-static">{editAccent}</span>
-            </div>
-          </div>
+              </Menu>
+            {/if}
+          </span>
         </div>
-        <div class="editor-actions">
-          <Button size="sm" variant="primary" onclick={commitEdit} disabled={!editLabel.trim()}><Check class="ico" /> Valider</Button>
-          <Button size="sm" variant="secondary" onclick={() => (editingId = null)}><X class="ico" /> Annuler</Button>
-        </div>
-      </div>
+      {/each}
+
     </div>
-  {/if}
-</div>
+
+    {#if shown.length === 0}
+      <p class="empty">Aucun thème {theme.dark ? "sombre" : "clair"} dans la liste.</p>
+    {/if}
+
+    <!-- Éditeur (thème existant ou nouveau) avec aperçu en direct -->
+    {#if editingId && (editingId === NEW_ID || editing)}
+      <div class="editor" bind:this={editorEl}>
+        <div class="editor-prev">{@render mini(editBg, editAccent)}</div>
+        <div class="editor-form">
+          <span class="editor-title">{editingId === NEW_ID ? "Nouveau thème" : `Modifier « ${editing?.label} »`}</span>
+          <input class="name-input" bind:this={nameEl} bind:value={editLabel} maxlength="40" aria-label="Nom du thème"
+            onkeydown={(e) => { if (e.key === "Enter") commitEdit(); else if (e.key === "Escape") editingId = null; }} />
+          <div class="pick-row">
+            <div class="pick">
+              <span class="pick-label">Fond</span>
+              <div class="pick-ctl">
+                <label class="swatch" style="background: {editBg};">
+                  <input type="color" value={editBg} aria-label="Couleur de fond"
+                    oninput={(e) => (editBg = (e.currentTarget as HTMLInputElement).value)} />
+                </label>
+                <span class="hex-static">{editBg}</span>
+              </div>
+            </div>
+            <div class="pick">
+              <span class="pick-label">Couleur primaire</span>
+              <div class="pick-ctl">
+                <label class="swatch" style="background: {editAccent};">
+                  <input type="color" value={editAccent} aria-label="Couleur primaire"
+                    oninput={(e) => (editAccent = (e.currentTarget as HTMLInputElement).value)} />
+                </label>
+                <span class="hex-static">{editAccent}</span>
+              </div>
+            </div>
+          </div>
+          <div class="editor-actions">
+            <Button size="sm" variant="primary" onclick={commitEdit} disabled={!editLabel.trim()}><Check class="ico" /> Valider</Button>
+            <Button size="sm" variant="secondary" onclick={() => (editingId = null)}><X class="ico" /> Annuler</Button>
+          </div>
+        </div>
+      </div>
+    {/if}
+    </ServicePanel>
+</ServiceGrid>
 
 <style>
-  .tp { display: flex; flex-direction: column; gap: 14px; }
-
   /* ── Aperçu miniature ── */
   .mini {
     display: flex; width: 100%; aspect-ratio: 16 / 10; overflow: hidden;
@@ -368,23 +355,10 @@
   .mini-line--s { width: 55%; opacity: 0.3; }
   .mini-pill { display: block; height: 14%; min-height: 4px; width: 38%; margin-top: 4%; border-radius: var(--r-ctl); }
 
-  /* ── Thème actuel ── */
-  /* Posé sur la page (pas d'encadré) : un filet le sépare de la grille des thèmes. */
-  .current {
-    display: flex; gap: var(--sp-6); align-items: flex-start; padding-bottom: var(--sp-6);
-    border-bottom: 1px solid var(--color-border);
-  }
-  .current-prev { width: 150px; flex-shrink: 0; }
-  .current-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-  .current-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-  .current-label { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .current-name { font-size: var(--fs-lg); font-weight: 600; color: var(--color-text); }
-  .badge {
-    padding: 1px 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
-    border: 1px solid var(--color-border); border-radius: var(--r-ctl); color: var(--color-subtext);
-  }
-  .badge--warn { color: var(--color-warning); border-color: var(--color-warning); }
-  @media (max-width: 560px) { .current { flex-direction: column; } .current-prev { width: 100%; max-width: 220px; } }
+  .now { font-size: var(--fs-sm); color: var(--color-subtext); }
+  .now--warn { color: var(--color-warning); }
+  .current-prev { margin-bottom: var(--sp-5); }
+  .current-prev .mini { aspect-ratio: 5 / 1; min-height: calc(var(--ctl-h-lg) * 2); }
 
   .pick-row { display: flex; flex-wrap: wrap; gap: 16px; }
   .pick { display: flex; flex-direction: column; gap: 5px; }
@@ -408,33 +382,17 @@
   .hex:focus, .name-input:focus { border-color: var(--color-accent); }
   .hex:disabled { opacity: 0.55; }
   .swatch--off { opacity: 0.55; pointer-events: none; }
-  .sys-accent { display: inline-flex; align-items: center; gap: 8px; width: fit-content; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-text); }
-  .sys-accent input { margin: 0; accent-color: var(--color-accent); }
-  .sys-hint { margin: 0; font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); color: var(--color-subtext); }
-  .sys-hint--warn { color: var(--color-warning); }
   .hex-static { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  .save-row { display: flex; gap: 8px; }
+  .save-row { display: flex; gap: var(--sp-4); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
   .save-row .name-input { flex: 1 1 0; }
 
-  /* ── Barre d'outils ── */
-  .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
-  .tools { display: flex; flex-wrap: wrap; gap: 6px; }
-  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
-  .seg-btn {
-    display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px;
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext);
-    background: var(--color-layer-0); border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm); transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
-  }
-  .seg-btn:hover { border-color: var(--color-accent); color: var(--color-text); }
-  .seg-btn--on { color: var(--color-text); border-color: var(--color-accent); background: var(--pressed-veil); }
-  .notice { margin: 0; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); }
+  .notice { min-height: 1.42em; margin: var(--sp-2) 0; line-height: 1.42; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); }
   .notice--ok { color: var(--color-success); }
   .notice--error { color: var(--color-danger); }
 
   /* ── Grille de thèmes ── */
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--ctl-h-lg) * 3), 1fr)); gap: var(--sp-5); }
   .card {
     position: relative; display: flex; flex-direction: column;
     background: var(--color-layer-0); border: 1px solid var(--color-border); border-radius: var(--radius-md);
@@ -474,19 +432,12 @@
   }
   .menu-root :global(.btn.card-more:hover), .menu-root :global(.btn.card-more[aria-expanded="true"]) { color: var(--color-text); }
 
-  /* Tuile « Nouveau thème » : même gabarit que les cartes, contour plein. */
-  .grid :global(.btn.card-new) {
-    flex-direction: column; gap: var(--sp-3); min-height: 96px; padding: var(--sp-4);
-    font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext);
-    border: 1px solid var(--color-border); border-radius: var(--radius-md);
-  }
-  .grid :global(.btn.card-new:hover) { color: var(--color-text); }
   .empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   /* ── Éditeur ── */
   .editor {
-    display: flex; gap: 16px; align-items: flex-start; padding: 12px;
-    background: var(--color-layer-2); border: 1px solid var(--color-accent); border-radius: var(--radius-md);
+    display: flex; gap: var(--sp-6); align-items: flex-start; margin-top: var(--sp-6); padding: var(--sp-5);
+    background: var(--color-layer-0); border: 1px solid var(--color-accent); border-radius: var(--radius-md);
   }
   .editor-prev { width: 150px; flex-shrink: 0; }
   .editor-form { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }

@@ -972,7 +972,7 @@ mod tests {
         write_zip(&dest, &[a]).unwrap();
         let mut z = zip::ZipArchive::new(std::fs::File::open(&dest).unwrap()).unwrap();
         assert_eq!(z.len(), 1);
-        assert_eq!(z.by_index(0).unwrap().name(), "a.srt");
+        assert_eq!(z.by_index(0).unwrap().name().unwrap(), "a.srt");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

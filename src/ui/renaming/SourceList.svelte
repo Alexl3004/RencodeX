@@ -1,5 +1,7 @@
 <script lang="ts" module>
-  import { Button, Field, Note, SettingGroup, Switch, SearchField } from "#components/base";
+  import { Button, Field, Note, Switch, SearchField } from "#components/base";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import { listAnimate } from "#lib/actions/listAnimate";
   export type SourceDef = { label: string; aliases: string[] };
   export type Builtin = { label: string; aliases: string[]; year_hint: boolean };
@@ -46,6 +48,9 @@
     }
   }
 
+  const customShown = $derived(data.custom.filter((c) => match(c.label, c.aliases)));
+  const builtinShown = $derived(data.builtin.filter((b) => match(b.label, [...b.aliases, ...(data.aliases[key(b.label)] ?? [])])));
+
   const split = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
   async function addSource() {
@@ -78,17 +83,11 @@
   }
 </script>
 
-<!-- Filtre en tête (il agit sur les deux listes), puis deux colonnes : ajout et sources personnalisées à gauche, sources
-     intégrées à droite. Chaque liste défile dans son cadre si elle dépasse. -->
-<div class="sl">
-<SearchField mono hotkey class="sl-search" placeholder="Filtrer les sources…" label="Filtrer les sources" bind:value={filter} />
-<div class="sl-col">
-<SettingGroup
-  boxed
-  title="Nouvelle source"
-  description="Plusieurs graphies en entrée, un seul libellé en sortie. « WEB-HR » reconnaît aussi WEB.HR, WEB HR et WEBHR."
-  padded
->
+<!-- Ajout et sources personnalisées à gauche, sources intégrées à droite ; le filtre agit sur les deux listes, qui
+     défilent chacune dans leur panneau. -->
+<ServiceGrid cols="aside">
+<ServiceGrid cols="stack">
+<ServicePanel title="Nouvelle source" note="Plusieurs graphies en entrée, un seul libellé en sortie. « WEB-HR » reconnaît aussi WEB.HR, WEB HR et WEBHR.">
   <div class="add">
     <div class="row">
       <Field
@@ -114,12 +113,16 @@
     </div>
     {#if error}<Note tone="warn">{error}</Note>{/if}
   </div>
-</SettingGroup>
+</ServicePanel>
 
-{#if data.custom.length}
-  <SettingGroup boxed fill title="Sources personnalisées" description="{data.custom.length} ajoutée{data.custom.length > 1 ? 's' : ''}">
-    <div class="items sg-flush" use:listAnimate>
-      {#each data.custom.filter((c) => match(c.label, c.aliases)) as c (c.label)}
+<ServicePanel title="Vos sources" note={data.custom.length ? `${data.custom.length} ajoutée${data.custom.length > 1 ? "s" : ""}` : undefined}>
+  {#if data.custom.length === 0}
+    <Note>Aucune source ajoutée. Ajoutez ci-dessus celles que RenCodeX ne reconnaît pas.</Note>
+  {:else if customShown.length === 0}
+    <p class="none">Aucune de vos sources pour « {filter} ».</p>
+  {:else}
+    <div class="items items--mine" use:listAnimate>
+      {#each customShown as c (c.label)}
         <div class="item">
           <div class="item-head">
             <strong class="item-label">{c.label}</strong>
@@ -143,28 +146,27 @@
         </div>
       {/each}
     </div>
-  </SettingGroup>
-{/if}
-</div>
-<div class="sl-col">
-<SettingGroup
-  boxed
-  fill
+  {/if}
+</ServicePanel>
+</ServiceGrid>
+<ServicePanel
   title="Sources intégrées"
-  description="{data.builtin.filter(enabled).length}/{data.builtin.length} actives. Désactivée, une source n'est plus reconnue dans les noms."
+  note="{data.builtin.filter(enabled).length}/{data.builtin.length} actives. Désactivée, une source n'est plus reconnue dans les noms."
 >
-  <div class="items sg-flush">
-    {#each data.builtin.filter((b) => match(b.label, b.aliases)) as b (b.label)}
+  <div class="find"><SearchField mono hotkey placeholder="Filtrer toutes les sources…" label="Filtrer les sources" bind:value={filter} /></div>
+  {#if builtinShown.length === 0}<p class="none">Aucune source intégrée pour « {filter} ».</p>{/if}
+  <div class="items items--builtin">
+    {#each builtinShown as b (b.label)}
       {@const on = enabled(b)}
-      <div class="item" class:item--off={!on}>
+      <div class="item item--line" class:item--off={!on}>
         <div class="item-head">
-          <strong class="item-label">{b.label}</strong>
           <Switch
             checked={on}
             disabled={busy}
             label={on ? `Désactiver ${b.label}` : `Activer ${b.label}`}
             onchange={(v) => run("set_source_enabled", { label: b.label, enabled: v })}
           />
+          <strong class="item-label">{b.label}</strong>
         </div>
         <div class="chips">
           {#each b.aliases as a (a)}<span class="chip">{a}</span>{/each}
@@ -185,30 +187,31 @@
       </div>
     {/each}
   </div>
-</SettingGroup>
-</div>
-</div>
+</ServicePanel>
+</ServiceGrid>
 
 <style>
-  /* Direction B : filtre pleine largeur, puis deux colonnes de cartes ; les lignes sont à plat dans leur carte. */
-  .sl { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--sp-5); }
-  .sl > :global(.sl-search) { grid-column: 1 / -1; }
-  .sl-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-5); }
-  @container win (max-width: 1000px) { .sl { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; } }
-  .add { display: flex; flex-direction: column; gap: var(--sp-4); }
+  .add { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-5); }
+  .find { margin-top: var(--sp-5); }
+  .none { margin: var(--sp-5) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .row { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
 
   /* ── Lignes ────────────────────────────────────────────────────────────── */
-  .items { display: flex; flex-direction: column; }
-  /* Listes pleine hauteur (comme .builtin-box d'ExclusionList) : la section défile en place. */
+  .items { display: flex; flex-direction: column; flex: 1 1 0; margin-top: var(--sp-4); overflow-y: auto; }
+  .items--mine { min-height: calc(var(--ctl-h-lg) * 4); }
+  .items--builtin { min-height: calc(var(--ctl-h-lg) * 6); }
   .item {
     display: flex;
     flex-direction: column;
     gap: var(--sp-4);
-    padding: var(--sp-4) var(--sp-6);
+    padding: var(--sp-5) var(--sp-4) var(--sp-5) 0;
     transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .item + .item { border-top: 1px solid var(--row-line); }
+  /* Source intégrée : interrupteur et nom, graphies, ajout d'un alias, sur une ligne. */
+  .item--line { display: grid; grid-template-columns: calc(var(--ctl-h-lg) * 3.5) minmax(0, 1fr) calc(var(--ctl-h-lg) * 4); align-items: center; }
+  .item--line .item-head { justify-content: flex-start; }
+  @container win (max-width: 660px) { .item--line { grid-template-columns: minmax(0, 1fr); } }
   .item--off .item-label { color: var(--color-subtext); }
   .item-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
   .item-label { font-size: var(--fs-sm); font-weight: 600; }

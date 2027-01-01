@@ -70,6 +70,6 @@
   .line { fill: none; stroke: var(--color-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
   .usual { fill: none; stroke: var(--color-subtext2); stroke-width: 1.5; stroke-dasharray: 4 4; }
   /* Liseré couleur du fond : le point reste lisible posé sur la courbe ou sur le repère. */
-  .dot { fill: var(--color-accent); stroke: var(--color-layer-1); stroke-width: 2; }
+  .dot { fill: var(--color-accent); stroke: var(--color-layer-2); stroke-width: 2; }
   .dot--hot { fill: var(--color-warning); }
 </style>

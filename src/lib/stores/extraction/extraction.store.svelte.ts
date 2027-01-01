@@ -1,11 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// extraction.store.svelte.ts — extraction de sous-titres (drawer).
+// extraction.store.svelte.ts — extraction de sous-titres (fenêtre).
 //
 // Flux : openFor(paths) → probe (plan, aucune écriture) → l'utilisateur ajuste
 // pistes / options → start() → événements `subextract-progress` → résumé.
 // Format / nommage / dossier : lus et écrits dans `prefs` (mêmes réglages que
 // Encodage › Préréglages d'encodage › Sous-titres). Politique d'existence, titre, `und`, sous-titres image :
-// réglages propres au drawer, mémorisés dans localStorage.
+// réglages propres à cette fenêtre, mémorisés dans localStorage.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { invoke } from "@tauri-apps/api/core";
@@ -53,6 +53,8 @@ function createExtractionStore() {
   let open        = $state(false);
   let phase       = $state<ExtractPhase>("idle");
   let targetPaths = $state<string[]>([]);
+  /** Fichiers pour lesquels la fenêtre a été ouverte ; `targetPaths` peut s'élargir à toute la file (`setScope`). */
+  let askedPaths  = $state<string[]>([]);
   let plan        = $state<PlanFile[]>([]);
   let local       = $state<LocalOpts>(loadLocal());
   /** Choix manuels de l'utilisateur par-dessus la sélection par défaut. */
@@ -98,6 +100,7 @@ function createExtractionStore() {
     open = true;
     if (isActivePhase(phase)) return; // on ré-affiche simplement la progression
     targetPaths = paths;
+    askedPaths = paths;
     overrides = new Map();
     summary = null;
     statuses = {};
@@ -106,11 +109,22 @@ function createExtractionStore() {
     await probe();
   }
 
+  /** Fichiers de la file dont on peut extraire des sous-titres. */
+  function eligible() {
+    return filesStore.files.filter((f) => f.status === "ready" && f.sub_langs.length > 0);
+  }
+  /** Fichiers demandés seulement, ou toute la file : la fenêtre recouvre la liste, on élargit donc depuis elle. */
+  async function setScope(scope: "asked" | "all") {
+    if (isActivePhase(phase) || phase === "done") return;
+    targetPaths = scope === "all" ? [...new Set([...askedPaths, ...eligible().map((f) => f.path)])] : askedPaths;
+    await probe();
+  }
+
   /** Cible = sélection « extraction » de la table, sinon tous les fichiers prêts avec sous-titres. */
   async function openForSelection() {
-    // Extraction déjà en cours (ou en pause) : on ré-affiche simplement le panneau.
+    // Extraction déjà en cours (ou en pause) : on ré-affiche simplement la fenêtre.
     if (isActivePhase(phase)) { open = true; return; }
-    const ready = filesStore.files.filter((f) => f.status === "ready" && f.sub_langs.length > 0);
+    const ready = eligible();
     // Portée : les fichiers cochés pour l'extraction, sinon la sélection de la file (comme le menu contextuel), sinon
     // toute la file. Sans ce repli, Ctrl+E sur un fichier sélectionné présélectionnait tous les fichiers.
     const ext = filesStore.selectedForExtraction;
@@ -125,7 +139,7 @@ function createExtractionStore() {
   }
 
   /**
-   * Une seule piste (clic droit › Extraire… dans l'onglet Pistes) : panneau ouvert sur ce fichier, seule cette piste
+   * Une seule piste (clic droit › Extraire… dans l'onglet Pistes) : fenêtre ouverte sur ce fichier, seule cette piste
    * cochée ; l'utilisateur vérifie format et destination puis lance. `subRank` = rang parmi les sous-titres (0:s:N).
    */
   async function openForTrack(path: string, subRank: number) {
@@ -141,7 +155,7 @@ function createExtractionStore() {
   }
 
   function close() { open = false; }
-  /** Ré-affiche le panneau sans toucher au lot (ex. après l'avoir fermé en cours d'extraction). */
+  /** Ré-affiche la fenêtre sans toucher au lot (ex. après l'avoir fermé en cours d'extraction). */
   function show() { open = true; }
 
   // ── Sondage ─────────────────────────────────────────────────────────────
@@ -422,6 +436,11 @@ function createExtractionStore() {
     get paused()      { return phase === "paused"; },
     get plan()        { return plan; },
     get probeError()  { return probeError; },
+    /** Portée et nombre de fichiers de chaque choix ; `all` = `asked` : rien à élargir. */
+    get scope()       {
+      const all = new Set([...askedPaths, ...eligible().map((f) => f.path)]).size;
+      return { value: targetPaths.length > askedPaths.length ? "all" as const : "asked" as const, asked: askedPaths.length, all };
+    },
     get local()       { return local; },
     get statuses()    { return statuses; },
     get errors()      { return errors; },
@@ -441,6 +460,7 @@ function createExtractionStore() {
     openFor,
     openForTrack,
     openForSelection,
+    setScope,
     show,
     close,
     probe,

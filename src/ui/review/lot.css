@@ -1,0 +1,82 @@
+/* lot.css — grammaire commune aux trois écrans du lot (StartReview, RunReview, EndReview) : corps, panneaux, points
+   d'attention, lignes de fichier et sections du panneau de droite. La grille est celle de +page.svelte (.workspace--lot). */
+
+/* Le composant ne fait pas de boîte : tête, corps et panneau de droite se placent dans la grille de la page. */
+.lot { display: contents; }
+.lot-body {
+  grid-column: 1; grid-row: 2 / -1; min-width: 0; min-height: 0; overflow: auto; container: lot / inline-size;
+  display: flex; flex-direction: column; padding: var(--sp-5) 0 var(--sp-5) var(--sp-5);
+  /* Barre de défilement à place réservée : elle tient dans l'écart avec le panneau, sans le toucher. */
+  margin-right: var(--sp-2); scrollbar-gutter: stable;
+  font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--color-text);
+}
+.lot-body > * { flex-shrink: 0; }
+.lot b { font-weight: 600; }
+.lot .dim { font-weight: 400; color: var(--color-subtext); }
+.lot .ok { color: var(--color-success); }
+.lot .warn { color: var(--color-warning); }
+.lot .err { color: var(--color-danger); }
+.lot .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Panneau : découpé en éléments (tête, lignes) pour que la liste puisse n'en monter qu'une partie. */
+.lot-panel { border: 1px solid var(--color-border); border-width: 0 1px; background: var(--color-layer-2); }
+.lot-panel--first { border-top-width: 1px; border-top-left-radius: var(--r-card); border-top-right-radius: var(--r-card); }
+.lot-panel--last { border-bottom-width: 1px; border-bottom-left-radius: var(--r-card); border-bottom-right-radius: var(--r-card); }
+/* Écart au-dessus d'un panneau : dans l'élément mesuré, pas en marge. */
+.lot-gap { padding-top: var(--sp-5); }
+.lot-body > .lot-gap:first-child, .lot-list > .lot-gap:first-child { padding-top: 0; }
+.lot-none { padding: var(--sp-7); text-align: center; color: var(--color-subtext); }
+.lot-none b { display: block; margin-bottom: var(--sp-2); color: var(--color-text); }
+
+/* Points d'attention : une ligne par point, seule l'icône est colorée. */
+.lot-points { margin-bottom: var(--sp-5); }
+.lot-points h3 { margin: 0; padding: var(--sp-4) var(--sp-5); font-size: var(--fs-body); font-weight: 600; }
+.lot-points ul { list-style: none; margin: 0; padding: 0; }
+.lot-point { display: flex; align-items: center; gap: var(--sp-4); min-height: 44px; padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-5); border-top: 1px solid var(--color-border); }
+.lot-point > svg { flex: none; color: var(--color-subtext); }
+.lot-point--error > svg { color: var(--color-danger); }
+.lot-point--warn > svg { color: var(--color-warning); }
+.lot-point-text { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; }
+.lot-point-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+/* Fichier remplacé ou refusé : le nom et la raison se lisent en entier, sans survol. */
+.lot-point--full .lot-point-text > span { white-space: normal; overflow-wrap: anywhere; }
+.lot-point .btn { flex: none; }
+@container lot (width < 640px) { .lot-point { flex-wrap: wrap; } .lot-point-text { flex-basis: 70%; } }
+
+/* Ligne de fichier : miniature, nom sur deux lignes, puis les colonnes de chaque écran. */
+.lot-row {
+  --rthumb-h: 38px;
+  display: grid; align-items: center; column-gap: var(--sp-5); box-sizing: border-box; min-height: 50px; padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-5);
+  position: relative; background-image: linear-gradient(var(--hit-tint), var(--hit-tint)); /* « Montrer » : la ligne s'éclaire (rowFlash) */
+}
+.lot-row:not(.lot-panel--first) { border-top: 1px solid var(--color-border); }
+.lot-row:hover { background-color: color-mix(in srgb, var(--color-text) 5%, var(--color-layer-2)); }
+.lot-row.lot-row--focus, .lot-row.lot-row--focus:hover { background-color: color-mix(in srgb, var(--color-text) 10%, var(--color-layer-2)); }
+.lot-row--focus::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--color-accent); }
+.lot-thumb { position: relative; display: block; height: var(--rthumb-h); width: calc(var(--rthumb-h) * 16 / 9); overflow: hidden; border-radius: var(--r-ctl); background: var(--color-track); }
+.lot-dur { position: absolute; right: var(--sp-1); bottom: var(--sp-1); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-ctl); background: var(--player-chip); color: var(--player-fg); font-size: var(--fs-2xs); line-height: 1; }
+.lot-name { display: flex; flex-direction: column; min-width: 0; }
+.lot-sub { font-size: var(--fs-xs); color: var(--color-subtext); }
+.lot-state { display: inline-flex; align-items: center; gap: var(--sp-3); min-width: 0; white-space: nowrap; }
+.lot-state::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--state, var(--color-subtext2)); }
+.lot-state--ok { --state: var(--color-success); }
+.lot-state--warn { --state: var(--color-warning); }
+.lot-state--err { --state: var(--color-danger); }
+.lot-state--muted { color: var(--color-subtext); }
+
+/* Panneau de droite : sections séparées par un filet, lignes libellé / valeur. */
+.ls-sec { padding: var(--sp-5) var(--sp-6); font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--color-text); }
+.ls-sec + .ls-sec { border-top: 1px solid var(--color-border); }
+.ls-sec h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-body); font-weight: 600; }
+.ls-sec p { margin: 0; }
+.ls-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); color: var(--color-subtext); }
+.ls-big b { font-family: var(--font-display); font-size: 26px; line-height: 1.2; color: var(--color-text); white-space: nowrap; }
+.ls-bar { height: var(--sp-2); margin: var(--sp-3) 0; border-radius: var(--radius-full); background: var(--color-track); overflow: hidden; }
+.ls-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
+.ls-set { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: 38px; }
+.ls-set > span:first-child { min-width: 0; }
+.ls-set .select { flex: none; width: 176px; }
+.ls-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: 28px; white-space: nowrap; }
+.ls-row > span:first-child { color: var(--color-subtext); }
+.ls-row > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ls-hint { font-size: var(--fs-xs); line-height: 1.4; color: var(--color-subtext); }

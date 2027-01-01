@@ -83,6 +83,9 @@ export interface StartLauncher {
   label: string;
   disabled: boolean;
   run: () => void;
+  /** Chiffres du lot à venir, montrés dans la barre du bas : place gagnée prévue (Mo) et heure de fin ; `null` = inconnu. */
+  gainMb: number | null;
+  endAt: number | null;
 }
 let launcher = $state<StartLauncher | null>(null);
 

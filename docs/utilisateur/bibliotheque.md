@@ -9,14 +9,13 @@ D:\Médias\Films\Dune (2021)\Dune (2021).mkv
 
 **Désactivé par défaut** : sans réglage, la sortie reste dans le dossier de sortie, comme avant. Seul le **dossier** change : le nom du fichier vient toujours du [Nommage](nommage.md). Seul le fichier **encodé** est concerné (pour la source, voir [Vérification](verification.md)).
 
-## Réglages : Paramètres › Bibliothèque
+## Réglages : Encodage › Rangement
 
-La fenêtre fonctionne comme la liste des préréglages : elle affiche la **liste des types de contenu** (film, série, animé, film d'animation, série d'animation, **et vos types personnalisés**). **Chaque type est indépendant des autres.**
+L'en-tête dit si le rangement est activé, avec quel profil, et signale un dossier introuvable (disque débranché). Dessous, trois onglets. Tout s'applique immédiatement.
 
-- **En haut** : l'interrupteur **Trier automatiquement** et la **racine commune** de la bibliothèque (utilisée par les types qui n'ont pas leur propre dossier).
-- **La liste** : une ligne par type, avec son interrupteur *Rangé*, son schéma de rangement, son dossier effectif (« propre » quand il lui est spécifique, « Aucun dossier » en cas de manque) et son nombre de règles de rattachement.
-- **Double-clic** sur un type (ou Entrée, ou clic droit › *Configurer…*) : ouvre **sa configuration**. **Enregistrer** n'applique que ce type ; **Annuler** ne change rien.
-- **Réglages communs** (repliés sous la liste) : cas particuliers, contrôle avant déplacement, réinitialisation. Ils s'appliquent immédiatement.
+- **Vue d'ensemble** : l'interrupteur **Rangement automatique**, la **racine commune** (utilisée par les types qui n'ont pas leur propre dossier), la liste « Où vont vos fichiers » et les **profils** (changer, créer, renommer, importer, exporter, supprimer).
+- **Types de contenu** : une ligne par type (film, série, animé, film d'animation, série d'animation, **et vos types personnalisés**), avec son interrupteur *Rangé*, son schéma, son dossier effectif (« propre » quand il lui est spécifique, « Aucun dossier » en cas de manque) et son nombre de règles de rattachement. **Chaque type est indépendant des autres.** **Double-clic**, Entrée ou **Régler** ouvre **sa configuration** : **Enregistrer** n'applique que ce type, **Annuler** ne change rien.
+- **Cas particuliers** : saison introuvable, fichier déjà présent, source du titre, contrôle avant déplacement, réinitialisation.
 
 ### Configuration d'un type (double-clic)
 
@@ -32,7 +31,7 @@ La fenêtre fonctionne comme la liste des préréglages : elle affiche la **list
 ### Exporter / importer un type
 
 - **Exporter** : clic droit sur un type › *Exporter…* → un fichier `rencodex-type-….json` (nom, activation, dossier, modèle et règles de rattachement).
-- **Importer** : **« Importer un type… »** sous la liste. Un type **personnalisé** est **ajouté** (« Nom (2) » si le nom existe déjà, 50 types au plus). Un type **intégré** (film, série…) **remplace** le réglage actuel de ce type, après confirmation.
+- **Importer** : **« Importer… »** au-dessus de la liste. Un type **personnalisé** est **ajouté** (« Nom (2) » si le nom existe déjà, 50 types au plus). Un type **intégré** (film, série…) **remplace** le réglage actuel de ce type, après confirmation.
 - Le dossier racine est celui de l'ordinateur d'origine : vérifiez-le après un import sur une autre machine. Le résultat est écrit au journal.
 
 Le clic droit sur un type offre aussi *Ne plus ranger / Ranger*, et, pour un type personnalisé, *Priorité plus haute / plus basse* et *Supprimer…*.

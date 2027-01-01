@@ -9,7 +9,7 @@ use crate::services::notify::{discord_notify_error, discord_notify_file_done, di
 
 /// Message Discord de début de lot (bot configuré, message activé, lot autorisé).
 pub(super) fn discord_batch_start(cfg: &AppConfig, jobs: &[EncodeJob], discord_on: bool) {
-    if !(discord_on && cfg.discord_enabled && cfg.discord_notify_start && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty()) {
+    if !(discord_on && cfg.discord_messages_on() && cfg.discord_notify_start && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty()) {
         return;
     }
     let total_size_mb: f64 = jobs.iter()
@@ -66,7 +66,7 @@ pub(super) fn discord_file_done(
     cfg: &AppConfig, job: &EncodeJob, file_name: &str, ok: bool, cancelled: bool, skipped: bool,
     original_mb: f64, encoded_mb: f64, elapsed: f64, ffmpeg_stderr: Option<&str>,
 ) {
-    if !(cfg.discord_enabled && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty()) {
+    if !(cfg.discord_messages_on() && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty()) {
         return;
     }
     let token = cfg.discord_bot_token.clone();

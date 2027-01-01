@@ -73,7 +73,7 @@
     </MenuItem>
     {#if grid}
       <MenuItem reserve="check" sub="grid" expanded={sub === "grid"}
-        value={`${gridStyleOptions.find((o) => o.id === queueLayout.gridStyle)?.label ?? ""} · ${queueLayout.gridCols > 0 ? `${queueLayout.gridCols} par ligne` : "auto"} · ${queueLayout.gridScale} %`}
+        value={`${gridStyleOptions.find((o) => o.id === queueLayout.gridStyle)?.label ?? ""} · ${queueLayout.gridCols > 0 ? `${queueLayout.gridCols} par ligne` : queueLayout.gridFit === "auto" ? "auto" : "taille fixe"} · ${queueLayout.gridScale} %`}
         onclick={() => (sub = "grid")}>
         <LayoutGrid class="ico-sm shrink-0" /> Disposition
       </MenuItem>
@@ -118,7 +118,8 @@
         {/each}
         <MenuSeparator />
         <!-- Éléments par ligne ; la taille (curseur) se règle dans le menu de la grille ou dans Paramètres › Apparence. -->
-        <MenuItem checked={queueLayout.gridCols === 0} onclick={() => act(() => queueLayout.setGridCols(0))}>Automatique</MenuItem>
+        <MenuItem checked={queueLayout.gridCols === 0 && queueLayout.gridFit === "fixed"} onclick={() => act(() => queueLayout.setGridFit("fixed"))}>Taille fixe</MenuItem>
+        <MenuItem checked={queueLayout.gridCols === 0 && queueLayout.gridFit === "auto"} onclick={() => act(() => queueLayout.setGridFit("auto"))}>Auto (remplir)</MenuItem>
         {#each COLS as n (n)}
           <MenuItem checked={queueLayout.gridCols === n} onclick={() => act(() => queueLayout.setGridCols(n))}>{n} par ligne</MenuItem>
         {/each}

@@ -47,9 +47,9 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-preset-editor", editor: true, label: "Options avancées",       section: P, keywords: "renommage en masse nommage mémoriser" },
 
   // ── Profil › Attribution automatique (fenêtre dédiée) ──────────────────
-  { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Préréglage des nouveaux fichiers", keywords: "attribution automatique preset mode un seul préréglage selon des règles type de contenu source film série animé" },
+  { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Règles", keywords: "attribution automatique preset mode un seul préréglage selon des règles type de contenu source film série animé" },
   { window: "encoding-auto-assign", label: "Préréglage quand aucune règle ne correspond (Sinon)", section: "Attribution automatique", anchor: "Sinon", keywords: "attribution automatique sinon repli défaut aucune règle préréglage global rendre aux règles choisi à la main" },
-  { window: "encoding-auto-assign", label: "Règles d'attribution", section: "Attribution automatique", anchor: "Règles · par priorité", keywords: "attribution automatique règles preset type contenu film série animé animation profils résolution codec vidéo audio source sinon fichiers pris détecté" },
+  { window: "encoding-auto-assign", label: "Règles d'attribution", section: "Attribution automatique", anchor: "Règles", keywords: "attribution automatique règles preset type contenu film série animé animation profils résolution codec vidéo audio source sinon fichiers pris détecté" },
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
   { window: "encoding-audio", label: "Profils audio",           section: "Règles audio", anchor: "Profil", keywords: "profil préréglages audio intelligent tout copier tout réencoder enregistrer renommer supprimer" },
@@ -71,9 +71,9 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-preset-editor", editor: true, label: "Dossier de destination des sous-titres", section: PS, anchor: "Dossier des sous-titres extraits", keywords: "onglet sous-titres chemin parcourir dossier de destination" },
 
   // ── Contrôle › Vérification ────────────────────────────────────────────
-  { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: `${VS} › Niveau`, anchor: "Que vérifier après chaque encodage", keywords: "niveau aucune essentielle complète personnalisée vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
+  { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: `${VS} › Niveau`, anchor: "Après chaque encodage", keywords: "niveau aucune essentielle complète personnalisée vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
   { window: "encoding-verify", label: "Écart de durée accepté", section: `${VS} › Durée`, anchor: "Écart de durée accepté", keywords: "tolérance durée écart secondes pourcentage source sortie tronqué" },
-  { window: "encoding-verify", label: "Critères contrôlés et sévérités", section: `${VS} › Critères`, anchor: "Tous les critères", keywords: "critères sévérité échec avertissement ignoré codec hevc main10 résolution fps hdr dolby vision débit bitrate langues pistes défaut forcée synchro titres chapitres" },
+  { window: "encoding-verify", label: "Critères contrôlés et sévérités", section: `${VS} › Critères`, anchor: "Si le critère n'est pas respecté", keywords: "critères sévérité échec avertissement ignoré codec hevc main10 résolution fps hdr dolby vision débit bitrate langues pistes défaut forcée synchro titres chapitres" },
   { window: "encoding-verify", label: "Score de qualité (VMAF, SSIM)", section: `${VS} › Score de qualité`, anchor: "Score de qualité", keywords: "mesures qualité vmaf ssim seuil score minimal libvmaf" },
   { window: "encoding-verify", label: "Contrôler le volume du son", section: `${VS} › Contrôles plus longs`, anchor: "Contrôles plus longs", keywords: "mesures volume audio muet écrêté silence saturation" },
   { window: "encoding-verify", label: "Garde-fou taille de la sortie", section: `${VS} › Et ensuite ?`, anchor: "Si le nouveau fichier est plus lourd", keywords: "taille sortie source plus lourd gros supprimer avertir poids réencodage gain" },
@@ -95,7 +95,7 @@ const RENAMING_RAW: RenamingEntry[] = [
   // ── Nommage › Nom de sortie (structure + mise en forme) ────────────────────────────────────────
   { window: "renaming-template", label: "Garder le nom d'origine", section: "Nom de sortie", anchor: "Comment nommer", keywords: "nom propre complet plex jellyfin ne pas renommer original simple" },
   { window: "renaming-template", label: "Blocs du nom", section: "Nom de sortie", anchor: "Blocs du nom", keywords: "template nom libre variables blocs glisser réordonner tags ordre des tags structure du nom séparateur team film série anime" },
-  { window: "renaming-template", label: "Éditer le template en texte brut", section: "Nom de sortie › Modèle texte", anchor: "Modèle texte", keywords: "avancé variables" },
+  { window: "renaming-template", label: "Éditer le template en texte brut", section: "Nom de sortie › Modèle texte", anchor: "Modèle en texte", keywords: "avancé variables" },
   { window: "renaming-template", label: "Tous les blocs et leurs écritures", section: "Nom de sortie", anchor: "Tous les blocs et leurs écritures", keywords: "mise en forme format des noms casse options" },
   { window: "renaming-template", label: "Casse du titre", section: "Nom de sortie › Blocs", anchor: "Titre", keywords: "casse majuscules minuscules source du titre tmdb" },
   { window: "renaming-template", label: "Format saison / épisode", section: "Nom de sortie › Blocs", anchor: "Saison/Épisode", keywords: "s01e01 1x01 numérotation s/e format ep1180" },
@@ -113,10 +113,13 @@ const RENAMING_RAW: RenamingEntry[] = [
   { window: "renaming-langtags", label: "Alias de région", section: "Langues › Alias de région", keywords: "alias québec canada fr-ca vfq région" },
 
   // ── Nommage › Mots exclus ─────────────────────────────────────────────
-  { window: "renaming-exclusions", label: "Exclusions", section: "Mots exclus", anchor: "Groupes", keywords: "groupes tags providers sources ignorer ajouts personnalisés liste noire" },
+  { window: "renaming-exclusions", label: "Groupes exclus", section: "Mots exclus › Groupes", anchor: "Groupes intégrés", keywords: "exclusions groupes team release ignorer ajouts personnalisés liste noire" },
+  { window: "renaming-exclusions", label: "Tags exclus", section: "Mots exclus › Tags", anchor: "Tags intégrés", keywords: "exclusions tags techniques ignorer ajouts personnalisés liste noire" },
+  { window: "renaming-exclusions", label: "Providers exclus", section: "Mots exclus › Providers", anchor: "Providers intégrés", keywords: "exclusions providers plateformes ignorer ajouts personnalisés liste noire" },
+  { window: "renaming-exclusions", label: "Sources reconnues", section: "Mots exclus › Sources", anchor: "Sources intégrées", keywords: "exclusions sources alias web bluray ajouts personnalisés" },
 
   // ── Nommage › Banc d'essai ────────────────────────────────────────────
-  { window: "renaming-preview", label: "Essayer un nom de fichier", section: "Banc d'essai", anchor: "Quel nom voulez-vous essayer ?", keywords: "tester aperçu du nom coller plusieurs noms mot de trop groupe généré série film" },
+  { window: "renaming-preview", label: "Essayer un nom de fichier", section: "Banc d'essai", anchor: "Noms à essayer", keywords: "tester aperçu du nom coller plusieurs noms mot de trop groupe généré série film" },
 ];
 
 export const RENAMING_INDEX: readonly RenamingEntry[] = RENAMING_RAW;

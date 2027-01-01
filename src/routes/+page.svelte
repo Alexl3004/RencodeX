@@ -25,7 +25,7 @@
   import ProgressStrip from "#components/ProgressStrip.svelte";
   import NoticeBar from "#components/NoticeBar.svelte";
   import AppWindow from "#components/AppWindow.svelte";
-  import ExtractionDrawer from "#components/extraction/ExtractionDrawer.svelte";
+  import ExtractionModal from "#components/extraction/ExtractionModal.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { stats } from "#lib/stores/app/stats.svelte";
   import { saveNavMemory } from "#lib/stores/app/nav.svelte";
@@ -59,6 +59,7 @@
   import { createWavePrefetch } from "#lib/sync/wavePrefetch";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { isEditableTarget, nextZone, type ZoneId } from "#lib/ui/focusZones";
+  import { startCalendarSync } from "#lib/stores/app/calendarSync.svelte";
   import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
@@ -74,8 +75,11 @@
   // Lot en cours : à la place de la file pendant un encodage, comme la revue avant encodage (qui passe devant) ;
   // jamais par-dessus le Studio ou la fiche.
   // Revue de fin de lot : à la place de la file, comme la revue avant encodage (qui passe devant).
-  let endShown = $derived(batchSummaryUi.opened && !!encoder.summary && !encoder.encoding && !startRecapUi.current);
+  let endShown = $derived(batchSummaryUi.opened && !!encoder.summary && !encoder.encoding && !startRecapUi.current && !syncView.current && !ficheShown);
   let runShown = $derived(renderView.shown && renderView.available && !startRecapUi.current && !syncView.current && !ficheShown);
+  /** Un des trois écrans du lot : tête sur toute la largeur, fichiers, puis un panneau à deux onglets (celui de l'écran et l'inspecteur). */
+  let lotShown = $derived(!!startRecapUi.current || runShown || endShown);
+  let lotInspector = $derived(inspectorPanel.lotTab === "file" && encoder.files.length > 0);
   /** Écran affiché, pour les conseils : un par écran, la première fois qu'il s'ouvre. */
   let tipView = $derived<TipView>(
     startRecapUi.current ? "review"
@@ -94,14 +98,15 @@
       : "File d'attente",
   );
 
-  // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
+  // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / fenêtre) ramène à la table ──
   const ZONE_SELECTOR: Record<ZoneId, string> = {
-    table: ".filetable-slot",
-    inspector: 'aside[aria-label="Inspecteur"]',
+    table: ".filetable-slot, .lot-body",
+    inspector: 'aside[aria-label="Inspecteur"], .lot-side',
     toolbar: ".sb-run",
   };
   const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
-  const zoneEl = (z: ZoneId) => document.querySelector<HTMLElement>(ZONE_SELECTOR[z]);
+  /** Zone visible : sur un écran du lot, sa liste et son panneau tiennent la place de la table et de l'inspecteur. */
+  const zoneEl = (z: ZoneId) => [...document.querySelectorAll<HTMLElement>(ZONE_SELECTOR[z])].find((el) => el.checkVisibility()) ?? null;
   function zoneOf(t: EventTarget | null): ZoneId | null {
     for (const z of ["table", "inspector", "toolbar"] as const) if (zoneEl(z)?.contains(t as Node)) return z;
     return null;
@@ -162,6 +167,7 @@
   onMount(() => () => wavePrefetch.stop());
 
   onMount(() => { stats.init(); });
+  onMount(() => startCalendarSync()); // animes du calendrier → bot Discord, si ce PC est relié
   onMount(() => startTaskbarSync()); // barre de progression + flash dans la barre des tâches Windows
   // Sous-onglets mémorisés entre deux lancements (relit toutes les clés → suit chaque changement).
   $effect(() => { saveNavMemory(); });
@@ -188,8 +194,7 @@
 
     <!-- ── Contenu principal ──────────────────────────────────────────────── -->
     <div class="view-area">
-      <!-- Ligne : Accueil | drawer d'extraction (4e colonne, pousse le contenu). Le bandeau de
-           progression reste dessous, sur toute la largeur. -->
+      <!-- Accueil ; le bandeau de progression reste dessous, sur toute la largeur. -->
       <div class="view-row">
       <div class="view-main">
 
@@ -199,7 +204,7 @@
       {#if !startRecapUi.current}<SpaceView />{/if}
       <main class="main-content" class:main-content--hidden={!!spaceOf(windows.current?.id) && !startRecapUi.current} aria-label={mainLabel}>
         <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur repliable (inspectorPanel). -->
-        <div class="workspace">
+        <div class="workspace" class:workspace--queue={!syncView.current && !lotShown && !ficheShown} class:workspace--lot={lotShown} class:workspace--lot-file={lotShown && lotInspector}>
           <!-- Calage d'une piste (audio, sous-titre) : remplace la colonne centrale (vues + liste, restées montées) ;
                l'inspecteur reste visible à droite, sur le fichier calé. -->
           <!-- Revue en cours : le calage reste monté (réglages non perdus) mais passe derrière la revue. -->
@@ -212,16 +217,14 @@
           <!-- Fiche détaillée : remplace la file ET l'inspecteur (restés montés). Un calage ou le lecteur agrandi passent devant. -->
           {#if ficheShown}<div class="sync-slot"><FicheView /></div>{/if}
           <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || runShown || endShown || ficheShown}>
-            <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
-            {#if queueViews.shown}<QueueViews />{/if}
-            <section class="filetable-slot">
-              <div class="filetable-wrap"><FileTable /></div>
-            </section>
+            <!-- Colonne des œuvres : repliable, masquée sur une fenêtre étroite ou file vide. -->
+            {#if queueViews.shown && encoder.files.length > 0}<QueueViews />{/if}
+            <FileTable />
           </div>
           <!-- Studio (calage, ajout) : il prend toute la zone, l'inspecteur est masqué (resté monté) ; pas avec le lecteur agrandi. -->
           <!-- Inspecteur replié (bouton, Ctrl+I, fenêtre étroite) : masqué mais monté ; la file prend toute la largeur. -->
           <!-- File vide : inspecteur masqué, ses réglages sont dans l'état vide de la liste (EmptyState). -->
-          <div class="sync-slot" class:center--hidden={ficheShown || !inspectorPanel.shown || encoder.files.length === 0 || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
+          <div class="sync-slot" class:center--hidden={lotShown ? inspectorPanel.collapsed : ficheShown || !inspectorPanel.shown || encoder.files.length === 0 || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
           <Splitter
             bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
             min={inspectorBounds.min}
@@ -238,9 +241,6 @@
       <QuickLook />
       <TipCard view={tipView} />
       </div>
-
-      <!-- Drawer d'extraction de sous-titres (non modal, colonne du layout) -->
-      <ExtractionDrawer />
       </div>
 
       <!-- Barre d'état du bas (40 px) : toujours visible, texte cliquable + filet de progression de 2 px ;
@@ -248,7 +248,7 @@
            (Lancer, Pause, Annuler…) sont dans la barre d'état. -->
       <NoticeBar />
       <div class="progress-dock">
-        <ProgressStrip onOpenEncoding={() => windows.open({ id: "encoding-presets" })} />
+        <ProgressStrip />
       </div>
     </div>
   </div>
@@ -262,6 +262,7 @@
 <PresetImportModal />
 <LibraryReviewModal />
 <FileSettingsModal />
+<ExtractionModal />
 <ClearConfirmModal />
 <RenameOnlyModal />
 <WorkChooserModal />
@@ -331,7 +332,7 @@
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    height: var(--statusbar-h, 56px); /* barre de rendu : commandes du lot + ligne de texte + barre segmentée */
+    height: var(--statusbar-h); /* barre du bas : avancement, état, chiffres, commandes du lot */
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
     background: var(--bar-bg);
@@ -340,16 +341,29 @@
   .center { display: contents; }
   .sync-slot { display: contents; }
   .center--hidden { display: none; }
-  .filetable-slot {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
+  /* File d'attente : tête sur toute la largeur, puis œuvres | liste | inspecteur en panneaux. Les revues, le calage et la
+     fiche gardent la ligne simple ci-dessus. */
+  .workspace--queue { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto minmax(0, 1fr); }
+  .workspace--queue :global(.q-head) { grid-column: 1 / -1; grid-row: 1; }
+  .workspace--queue :global(.views) { grid-column: 1; grid-row: 2; margin: var(--sp-5) 0 var(--sp-5) var(--sp-5); }
+  .workspace--queue :global(.filetable-slot) { grid-column: 2; grid-row: 2; }
+  .workspace--queue > .sync-slot > :global(.splitter) { grid-column: 3; grid-row: 2; margin: var(--sp-5) 0 var(--sp-5) calc(-1 * var(--sp-4) - var(--sp-1)); }
+  .workspace--queue > .sync-slot > :global(.splitter:not(:hover, :focus-visible, .splitter--drag) .splitter-line) { background: transparent; }
+  .workspace--queue > .sync-slot > :global(.inspector-aside) {
+    --inspector-bg: var(--color-layer-2); --bar-bg: var(--color-layer-2);
+    grid-column: 4; grid-row: 2; height: auto; box-sizing: border-box; margin: var(--sp-5) var(--sp-5) var(--sp-5) 0;
+    border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
-  .filetable-wrap {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: hidden;
+  /* Écrans du lot : tête sur toute la largeur, fichiers, séparateur, panneau. L'inspecteur se pose sous les onglets de LotSide. */
+  .workspace--lot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto minmax(0, 1fr); }
+  .workspace--lot > .sync-slot > :global(.splitter) { grid-column: 2; grid-row: 2 / -1; margin: var(--sp-5) 0 var(--sp-5) calc(-1 * var(--sp-4) - var(--sp-1)); }
+  .workspace--lot > .sync-slot > :global(.splitter:not(:hover, :focus-visible, .splitter--drag) .splitter-line) { background: transparent; }
+  .workspace--lot:not(.workspace--lot-file) > .sync-slot > :global(.inspector-aside) { display: none; }
+  .workspace--lot > .sync-slot > :global(.inspector-aside) {
+    --inspector-bg: var(--color-layer-2); --bar-bg: var(--color-layer-2);
+    grid-column: 3; grid-row: 3; height: auto; box-sizing: border-box; margin: 0 var(--sp-5) var(--sp-5) 0;
+    border: 1px solid var(--color-border); border-top: 0; border-radius: 0 0 var(--r-card) var(--r-card);
   }
+  /* Le repli est déjà sur la ligne d'onglets. */
+  .workspace--lot :global(.ih-collapse) { display: none; }
 </style>

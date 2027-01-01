@@ -56,6 +56,8 @@
     /** Focus à l'ouverture : la 1re entrée, ou le menu seul (aucune entrée mise en avant). */
     initialFocus?: "first" | "menu";
     class?: string;
+    /** Menu ouvert DEPUIS une modale : passe au-dessus d'elle (par défaut, les menus sont sous les modales). */
+    overModal?: boolean;
     /** Ancre (x) = bord DROIT du menu au lieu du bord gauche : le menu s'ouvre vers la gauche (déclencheur en bord de fenêtre). */
     alignEnd?: boolean;
     /** `y` = bord bas du menu : il s'ouvre au-dessus du déclencheur (barre en bas d'écran). */
@@ -84,6 +86,7 @@
     width,
     initialFocus = "first",
     class: cls = "",
+    overModal = false,
     alignEnd = false,
     above = false,
     anchor = "cursor",
@@ -427,7 +430,7 @@
 <div class="menu-host">
 <!-- Fond transparent : un clic (ou clic droit) en dehors ferme, comme un menu Windows. -->
 <div
-  class="menu-backdrop"
+  class={["menu-backdrop", overModal && "menu-backdrop--over"]}
   use:portal
   role="presentation"
   onclick={onclose}
@@ -440,7 +443,7 @@
 <div
   bind:this={menuEl}
   use:portal
-  class={["menu", padded && "menu--padded", width === undefined && "menu--auto", cls]}
+  class={["menu", padded && "menu--padded", width === undefined && "menu--auto", overModal && "menu--over", cls]}
   style:width={width !== undefined ? `${width}px` : undefined}
   style:left="{x}px"
   style:top="{y}px"
@@ -527,6 +530,7 @@
     outline: none;
     animation: motion-menu-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
   }
+  .menu-backdrop--over, .menu--over { z-index: var(--z-popup); }
   .menu--padded { padding: var(--sp-2); }
   .menu--auto { min-width: 200px; max-width: 280px; }
   /* Les enfants ne se compressent pas : c'est le menu qui défile. */

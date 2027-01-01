@@ -13,9 +13,9 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 | **Encodage**     | Préréglages ▸ (liste, création, attribution automatique) · Règles audio ▸ (preset audio, débit) · Vérification des encodages ▸ (contrôles, qualité, garde de taille, source) |
 | **Nommage**      | Modèle du nom ▸ · Tags de langue · Format, qualité et team ▸ · Team ▸ · Mots exclus du nom · Aperçu des noms générés ▸                                               |
 | **Calendrier**   | [Calendrier des sorties](calendrier.md) en streaming : cinq semaines, filtres par type et par plateforme, titres suivis (dans le rail, hors barre de menus)                                                            |
-| **Statistiques** | Vue d'ensemble (indicateurs, heatmap d'activité avec détail du jour) · Qualité · Réglages et fichiers — périodes 7 j / 30 j / tout                                                               |
-| **Paramètres**   | Apparence (sous-menu Affichage ▸) · Notifications ▸ (Application, Windows, Alertes codec, Alerte dans le tableau) · FFmpeg · Dossiers et chemins · Détection ▸ · OpenSubtitles ▸ (activation, identifiants, quota, langues) · Raccourcis · Bot Discord ▸ (Connexion, Notifications) · Sauvegardes ▸ (sauvegarde, export, import) |
-| **Aide**         | À propos ▸ (version, mises à jour) · Visite guidée · Journal des modifications                                                                                       |
+| **Statistiques** | Encodage (Vue d'ensemble, Qualité, Réglages et fichiers, Machine) · Extraction · Historique des encodages · Historique par fichier. L'en-tête résume la période choisie ; les filtres Période (7 jours, 30 jours, tout) et Codec sont juste dessous |
+| **Paramètres**   | Apparence (sous-menu Affichage ▸) · Notifications ▸ (Application, Windows, Alertes codec, Alerte dans le tableau ; la page a deux onglets : Dans l'application, Windows et codecs) · FFmpeg · Dossiers et chemins · Détection ▸ · OpenSubtitles ▸ (activation, identifiants, quota, langues) · Raccourcis · Bot Discord ▸ (Connexion, Notifications) · Sauvegardes ▸ (sauvegarde, export, import) |
+| **Aide**         | À propos (version, mises à jour, prise en main) · Lexique · Journal des modifications (liste des versions à gauche, notes à droite) · Visite guidée |
 
 **Logs** s'ouvre en fenêtre (`Ctrl+L`, bouton Logs) : console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées. La palette de commandes (`Ctrl+K`) propose aussi « Aller à… » vers n'importe quelle fenêtre, section ou réglage. `F1` ouvre « À propos ».
 
@@ -102,6 +102,32 @@ Les images tirées de la source sont **floutées par défaut** pour ne rien dév
 
 Ces choix sont retenus d'un lancement à l'autre (voir [Stockage](configuration.md#stockage--configuration)).
 
+### File d'attente
+
+- **En-tête :** nombre de fichiers prêts, place à gagner, durée estimée, puis ce qui demande un regard (à vérifier, échecs). À droite : recherche, **Ajouter** et les autres actions.
+- **Onglets :** un par état présent dans la file (Tous, Prêts, À vérifier, Terminés, Échecs…), avec son nombre de fichiers. À droite : filtres, tri, groupement, liste ou vignettes. Pendant une sélection, cette ligne montre les actions sur les fichiers choisis.
+- **Œuvres (à gauche) :** un clic affiche une œuvre seule, avec sa fiche (taille prévue, gain, durée, avancement) ; « Toute la file » revient à la liste complète. Sous 1 320 px de large, seules les affiches restent ; sous 1 100 px, la colonne se replie.
+- **Liste :** un panneau par œuvre, avec son gain et son préréglage ; un film seul tient sur une ligne. La densité et les colonnes se règlent dans Apparence › File d'attente. En grille, **Cartes** montre des bandes (image à gauche, infos à droite) et **Vignettes** de grandes images avec l'épisode et l'état posés dessus, puis les tailles et les langues dessous. La flèche à côté de « Liste / Grille » règle la disposition : lignes ou taille des éléments (**Taille fixe** par défaut, **Auto** pour que chaque œuvre remplisse sa ligne, ou un nombre par ligne), image et titre dans les lignes.
+
+### Barre du bas
+
+Toujours visible. Le trait sur son bord supérieur montre l'avancement du lot, un segment par fichier (vert : terminé, rouge : échec) ; pendant et après un lot, un clic sur un segment affiche le fichier, un clic droit ouvre son menu.
+
+- **À gauche :** l'état en clair (« 12 fichiers prêts », « 5 sur 12 · 38 % », « 10 sur 12 réussis »), puis les tailles ou le fichier en cours.
+- **Chiffres :** place à gagner et durée estimée avant le lot ; vitesse, reste et heure de fin pendant ; place gagnée et durée après.
+- **Voir le lot / Voir le bilan :** ouvre l'écran correspondant ; un second clic revient à la file.
+- **N à voir :** contrôles avant encodage et fichiers en échec réunis ; un clic ouvre la liste, « Montrer » affiche le fichier.
+- **À droite :** l'action du moment (Vérifier et lancer, Pause, Reprendre, Réessayer, Voir le bilan).
+
+### Fiche détaillée
+
+Double-clic sur un fichier de la file, ou bouton d'agrandissement de l'inspecteur. `Échap` ou **Retour à la file** la ferment ; `‹` `›` passent au fichier voisin. La page ne défile pas, quelle que soit la taille de la fenêtre.
+
+- **En-tête :** état du fichier, dossier source, Studio, et l'action du moment (encoder, mettre en pause, ouvrir la destination, réessayer).
+- **À vérifier :** une ligne sous l'en-tête, avec un bouton vers l'onglet concerné. S'il y a plusieurs points, des flèches passent de l'un à l'autre.
+- **À gauche, toujours visible :** le lecteur, puis la taille prévue (l'avancement pendant l'encodage, le bilan ensuite), le type et le préréglage.
+- **À droite, en onglets :** Pistes, Nom et dossier, Encodage, Studio (calage, coupes, chapitres), Détection, Vérification (fichier terminé) et Source. Une liste trop longue se feuillette avec des flèches ou la molette ; la commande FFmpeg complète et les détails techniques s'ouvrent dans une petite fenêtre.
+
 ## Apparence & thèmes
 
 Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` (`rencodex.appearance`, `theme`, `accentColor`, `bgColor`) et inclus dans l'export de configuration (section `appearance`).
@@ -115,7 +141,7 @@ Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` 
 | Police de l'interface / police monospace                          | nom libre (nettoyé), vide = police par défaut (Segoe UI Variable / Cascadia Mono) | par défaut                |
 | Couleurs d'état (succès, danger, avertissement)                   | couleur libre                                                                     | `#6fb383` · `#e57368` · `#c4a25f` |
 
-**Mode** : Sombre (par défaut), Clair ou Système (suit Windows), dans Paramètres › Apparence › Mode ou Affichage › Mode ; l'effet Mica de la fenêtre suit le mode. **Thèmes** : 10 thèmes intégrés aux teintes distinctes, Minimal Neutral (par défaut), Portfolio, Vermillion, Light Green, designbyte, Polaris, VTRON, Chalk, Whim et Cute Spring, chacun avec sa version claire (les anciennes palettes Default, Midnight, Forest, Japan Blues, LastChat, damon, etc. ont été retirées : une préférence enregistrée sur l'une d'elles retombe sur Minimal Neutral). En clair, le texte d'accent est assombri pour rester lisible (≥ 4,5:1) tandis que les surfaces d'accent (bouton principal, barres) gardent la couleur du thème ; un thème personnalisé reçoit une version claire calculée. Le texte du bouton principal est choisi (sombre ou blanc) selon le meilleur contraste avec l'accent. **Couleur d'accent de Windows** (option, désactivée par défaut) : case « Utiliser la couleur d'accent de Windows » dans Paramètres › Apparence › Thème ; l'accent du système remplace la couleur primaire du thème (qui reste enregistrée et revient en décochant), relu au retour sur la fenêtre ; sans effet hors Windows. On peut créer des thèmes personnalisés (fond + accent), modifier un thème intégré sans perdre l'original (surcharge), masquer un thème intégré, et importer / exporter un thème ; les thèmes clairs importés ou hérités d'anciennes versions sont ignorés.
+**Mode** : Sombre (par défaut), Clair ou Système (suit Windows), dans Paramètres › Apparence › Thème ou Affichage › Mode ; l'effet Mica de la fenêtre suit le mode. **Thèmes** : 10 thèmes intégrés aux teintes distinctes, Minimal Neutral (par défaut), Portfolio, Vermillion, Light Green, designbyte, Polaris, VTRON, Chalk, Whim et Cute Spring, chacun avec sa version claire (les anciennes palettes Default, Midnight, Forest, Japan Blues, LastChat, damon, etc. ont été retirées : une préférence enregistrée sur l'une d'elles retombe sur Minimal Neutral). En clair, le texte d'accent est assombri pour rester lisible (≥ 4,5:1) tandis que les surfaces d'accent (bouton principal, barres) gardent la couleur du thème ; un thème personnalisé reçoit une version claire calculée. Le texte du bouton principal est choisi (sombre ou blanc) selon le meilleur contraste avec l'accent. **Couleur d'accent de Windows** (option, désactivée par défaut) : case « Utiliser la couleur d'accent de Windows » dans Paramètres › Apparence › Thème ; l'accent du système remplace la couleur primaire du thème (qui reste enregistrée et revient en décochant), relu au retour sur la fenêtre ; sans effet hors Windows. On peut créer des thèmes personnalisés (fond + accent), modifier un thème intégré sans perdre l'original (surcharge), masquer un thème intégré, et importer / exporter un thème ; les thèmes clairs importés ou hérités d'anciennes versions sont ignorés.
 
 ## Animations
 
@@ -150,7 +176,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 | --------------------------- | --------------------------------------- | ---------------------------------------------------------------- |
 | Fichiers                    | `Ctrl+O`                                | Ajouter des fichiers                                             |
 |                             | `Ctrl+Maj+O`                            | Scanner un dossier                                               |
-|                             | `Ctrl+E`                                | Extraire les sous-titres (ouvre le panneau d'extraction)         |
+|                             | `Ctrl+E`                                | Extraire les sous-titres (ouvre la fenêtre d'extraction)         |
 |                             | `Ctrl+F`                                | Rechercher / filtrer (fenêtre ouverte, sinon liste de fichiers)  |
 |                             | `Suppr` (alias fixe : `Retour arrière`) | Supprimer la sélection                                           |
 |                             | `Ctrl+Maj+Suppr`                        | Vider la session (confirmation ; refusé pendant un encodage/une extraction) |
@@ -168,7 +194,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 | File d'attente              | `Alt+↑` / `Alt+↓`                       | Monter / descendre le fichier dans la file                       |
 |                             | `F8` / `Maj+F8`                         | Fichier suivant / précédent à revoir (erreur, ignoré, vérification en avertissement ou en échec) |
 |                             | `Ctrl+J`                                | Aller au fichier en cours d'encodage                             |
-|                             | `Ctrl+G` / `Ctrl+B`                     | Basculer liste / vignettes · replier / déplier la colonne de vues |
+|                             | `Ctrl+G` / `Ctrl+B`                     | Basculer liste / vignettes · replier / déplier la colonne des œuvres |
 |                             | `Ctrl+←` / `Ctrl+→`                     | Replier / déplier tous les groupes                               |
 |                             | `Ctrl+Maj+Retour arrière`               | Retirer les fichiers terminés (annulable)                        |
 | Inspecteur (fichier focalisé) | `I` · `A` · `P`                       | Avancé, Sortie, Pistes                                           |

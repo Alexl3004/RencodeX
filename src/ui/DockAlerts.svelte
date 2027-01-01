@@ -1,19 +1,24 @@
 <!--
-  DockAlerts — rendu DANS la partie droite de la barre d'état (ProgressStrip), en segments plats : contrôles avant encodage (disque, collisions
-  de noms) et tâches de FOND (analyse des fichiers ajoutés) → popover de détail. Chacun n'apparaît que s'il
-  y a quelque chose à signaler.
-  L'encodage et l'extraction ne figurent plus ici : ils sont déjà l'objet de la bande elle-même (un seul
-  propriétaire par info). L'ancien second déclencheur de ce popover (pastille de la barre du haut) a disparu.
+  DockAlerts — bouton « N à voir » de la barre du bas (ProgressStrip) : contrôles avant encodage (disque, collisions de
+  noms) et fichiers en échec réunis, détail au clic ; puis les tâches de FOND (analyse des fichiers ajoutés).
+  Chacun n'apparaît que s'il y a quelque chose à signaler. L'encodage et l'extraction n'y figurent pas : la barre les
+  montre déjà (un seul propriétaire par info).
 -->
 <script lang="ts">
   import TasksPopover from "#components/TasksPopover.svelte";
-  import PreflightPopover from "#components/PreflightPopover.svelte";
+  import PreflightPopover, { type Failure } from "#components/PreflightPopover.svelte";
   import { collectPreflight } from "#lib/stores/encoding/preflightCheck";
   import { attentionCount, needsAttention, type PreflightReport } from "#lib/stores/encoding/preflight";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { useRunningTasks } from "#lib/stores/encoding/useRunningTasks.svelte";
   import { tasksLabel } from "#lib/stores/encoding/runningTasks";
-  import { Loader, TriangleAlert } from "@lucide/svelte";
+  import { CircleAlert, Loader, TriangleAlert } from "@lucide/svelte";
+
+  let { failures, onshow }: {
+    /** Fichiers en échec de la liste ou du lot fini. */
+    failures: readonly Failure[];
+    onshow: (path: string) => void;
+  } = $props();
 
   const running = useRunningTasks();
   // Seules les tâches de fond (analyse) : encodage / extraction sont déjà dans la bande.
@@ -49,23 +54,21 @@
     return () => clearTimeout(timer);
   });
 
-  let preflightAttention = $derived(preflight !== null && needsAttention(preflight.level));
-  let preflightCount = $derived(preflight ? attentionCount(preflight) : 0);
-  let preflightLabel = $derived(
-    `${preflightCount} point${preflightCount > 1 ? "s" : ""} à vérifier avant l'encodage`,
-  );
-  /** Libellé court du bouton (maquette L1-15 : « ⚠ 2 contrôles ») ; la phrase complète reste l'étiquette accessible. */
-  let preflightShort = $derived(`${preflightCount} contrôle${preflightCount > 1 ? "s" : ""}`);
+  /** Contrôles à montrer : aucun pendant un encodage (ils parlent du prochain lancement). */
+  const checks = $derived(preflight && needsAttention(preflight.level) && !encoder.encoding ? preflight : null);
+  const checkCount = $derived(checks ? attentionCount(checks) : 0);
+  const count = $derived(checkCount + failures.length);
+  const severe = $derived(failures.length > 0 || checks?.level === "error");
+  const label = $derived([
+    checkCount > 0 ? `${checkCount} point${checkCount > 1 ? "s" : ""} à vérifier avant l'encodage` : "",
+    failures.length > 0 ? `${failures.length} échec${failures.length > 1 ? "s" : ""}` : "",
+  ].filter(Boolean).join(", "));
 </script>
 
-{#if preflight && preflightAttention && !encoder.encoding}
-  <PreflightPopover
-    report={preflight}
-    label={preflightLabel}
-    triggerClass="tasks-btn preflight-btn preflight-btn--{preflight.level}"
-  >
-    <TriangleAlert class="ico" aria-hidden="true" />
-    <span>{preflightShort}</span>
+{#if count > 0}
+  <PreflightPopover report={checks} {failures} {onshow} {label} triggerClass="see-btn {severe ? 'see-btn--error' : ''}">
+    {#if severe}<CircleAlert class="ico" aria-hidden="true" />{:else}<TriangleAlert class="ico" aria-hidden="true" />{/if}
+    <span>{count} à voir</span>
   </PreflightPopover>
 {/if}
 
@@ -78,23 +81,24 @@
 
 <style>
   :global(.tasks-btn) {
-    flex-shrink: 0; align-self: stretch;
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 0 8px; min-width: 0;
-    background: transparent; border: 0; border-radius: 0;
+    flex-shrink: 0; height: var(--ctl-h-lg);
+    display: inline-flex; align-items: center; gap: var(--sp-3);
+    padding: 0 var(--sp-4); min-width: 0;
+    background: transparent; border: 0; border-radius: var(--r-ctl);
     color: var(--color-subtext); font: inherit; font-size: var(--fs-xs); font-weight: 500;
     transition: background calc(0.12s * var(--motion-scale, 1));
   }
-  :global(.tasks-btn .ico) { width: 12px; height: 12px; flex-shrink: 0; }
-  :global(.tasks-btn:hover), :global(.tasks-btn[data-state="open"]) { background: var(--color-surface); color: var(--color-text); }
-  /* Contrôles avant encodage (maquette L1-15) : pastille sur la couche des groupes, coins de contrôle. */
-  :global(.tasks-btn.preflight-btn) {
-    align-self: center; height: var(--ctl-h-md); gap: var(--sp-3); padding: 0 var(--sp-4); margin: 0 var(--sp-3);
-    border-radius: var(--r-ctl); background: var(--color-layer-2); color: var(--color-text); font-weight: 400;
+  :global(.tasks-btn .ico) { width: 14px; height: 14px; flex-shrink: 0; }
+  :global(.tasks-btn:hover), :global(.tasks-btn[data-state="open"]) { background: var(--hover-veil); color: var(--color-text); }
+  /* « N à voir » : pilule, la couleur ne porte que sur l'icône. */
+  :global(.see-btn) {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: var(--sp-3); height: var(--ctl-h-md); padding: 0 var(--sp-5);
+    border: 1px solid var(--color-border2); border-radius: var(--radius-full); background: var(--color-layer-2);
+    color: var(--color-text); font: inherit; font-size: var(--fs-body); font-weight: 400;
   }
-  :global(.tasks-btn.preflight-btn .ico) { width: 14px; height: 14px; }
-  :global(.preflight-btn--warn .ico) { color: var(--color-warning); }
-  :global(.preflight-btn--error .ico) { color: var(--color-danger); }
+  :global(.see-btn:hover), :global(.see-btn[data-state="open"]) { background: linear-gradient(var(--hover-veil), var(--hover-veil)), var(--color-layer-2); }
+  :global(.see-btn .ico) { color: var(--color-warning); }
+  :global(.see-btn--error .ico) { color: var(--color-danger); }
   :global(.tasks-btn .tasks-spin) { animation: tasks-spin 1.2s linear infinite; }
   :global(.tasks-btn .tasks-count) {
     /* Compteur : même pilule que celui du rail (forme unique des compteurs numériques). */

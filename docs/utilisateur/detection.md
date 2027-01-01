@@ -12,9 +12,9 @@ L'analyse d'un fichier n'attend jamais le réseau : le type affiché peut change
 
 1. **Obtenir une clé TMDB** (voir la section suivante).
 2. Ouvrir Paramètres › **Détection**. `[capture: onglet Détection]`
-3. Cliquer sur la case **Clé TMDB**, coller la clé dans le champ **Clé API TMDB (v3)**, puis **Enregistrer**. `[capture: clé enregistrée]`
-4. Cliquer **Tester** : un message confirme que la clé est acceptée. `[capture: test réussi]`
-5. Cliquer sur la case **Détection** et activer **Reconnaître les titres avec TMDB**. Le réglage est appliqué immédiatement. `[capture: activation]`
+3. Dans le panneau **Clé TMDB**, coller la clé dans le champ **Clé API TMDB (v3)**, puis **Enregistrer**. `[capture: clé enregistrée]`
+4. Cliquer **Tester la connexion**, en haut de la page : un message confirme que la clé est acceptée. `[capture: test réussi]`
+5. Activer l'interrupteur du panneau **Reconnaissance des titres**. Le réglage est appliqué immédiatement. `[capture: activation]`
 
 La recherche part ensuite à chaque ajout de fichiers. Activer la détection **ne relance pas** la recherche sur les fichiers déjà dans la liste : elle les rattrape au prochain ajout de fichiers, à la reprise de session, ou fichier par fichier via **Choisir l'œuvre…**.
 
@@ -50,20 +50,20 @@ Comme pour Bot Discord, « Détection » est un sous-menu du menu Paramètres. I
 - le cache : nombre d'entrées, taille, **Vider le cache** (avec confirmation) ;
 - l'historique : résumé de la session et **Effacer l'historique** ;
 - **Copier le rapport de détection** ;
-- **Ouvrir Détection…** : la page complète, en quatre cases : **Détection**, **Clé TMDB**, **Recherches gardées** et **Requêtes**.
+- **Ouvrir Détection…** : la page complète, en trois onglets : **Vue d'ensemble**, **Recherches gardées** et **Requêtes**.
 
 ## Historique des requêtes
 
-La case **Requêtes** de la page liste les 100 dernières requêtes envoyées à TMDB depuis le lancement de l'application : heure, titre envoyé, demande (recherche ou actualisation), origine de la réponse (TMDB, cache, cache périmé) et ce qui a été trouvé (l'œuvre reconnue, sinon la raison : ambigu, introuvable, injoignable, erreur). Une ligne par titre distinct : 24 épisodes d'une même série n'en font qu'une, avec le nombre de fichiers.
+L'onglet **Requêtes** de la page liste les 100 dernières requêtes envoyées à TMDB depuis le lancement de l'application : heure, titre envoyé, demande (recherche ou actualisation), origine de la réponse (TMDB, cache, cache périmé) et ce qui a été trouvé (l'œuvre reconnue, sinon la raison : ambigu, introuvable, injoignable, erreur). Une ligne par titre distinct : 24 épisodes d'une même série n'en font qu'une, avec le nombre de fichiers.
 
 Utile pour diagnostiquer une clé refusée, un réseau coupé ou un titre qui ne se rapproche de rien. L'historique reste en mémoire : il n'est jamais écrit sur le disque, disparaît à la fermeture de l'application, et ne contient aucun chemin. Le bouton **Effacer** le vide. Pour une seule œuvre, l'onglet **Détection** de l'inspecteur, « Détails de la recherche », montre aussi le titre envoyé et la réponse.
 
 ## Réglages
 
-Quatre cases en haut de la page donnent l'état ; un clic ouvre les réglages de la case dessous.
+L'en-tête dit si la détection est active, ce qui manque sinon, et permet de tester la connexion. L'onglet **Vue d'ensemble** réunit l'interrupteur, la clé, les 5 dernières requêtes et le résumé des recherches gardées. Les deux autres onglets montrent les listes complètes.
 
-- **Détection** : interrupteur général **Reconnaître les titres avec TMDB**, appliqué immédiatement.
-- **Clé TMDB** : champ **Clé API TMDB (v3)**, boutons Tester, Enregistrer, Supprimer. Le résultat du test s'affiche sous le champ.
+- **Reconnaissance des titres** : interrupteur général, appliqué immédiatement.
+- **Clé TMDB** : champ **Clé API TMDB (v3)**, boutons Enregistrer et Supprimer. **Tester la connexion** est dans l'en-tête, où s'affiche le résultat.
 - **Recherches gardées** (le cache) : nombre d'entrées, taille approximative (somme des textes stockés, pas la taille du fichier de base), et la liste des titres déjà cherchés, de la plus récente à la plus ancienne recherche : œuvre trouvée (la première proposée par TMDB, pas forcément celle retenue pour un fichier), type, date et fin de conservation. La liste se filtre par titre ou par résultat (**Trouvées**, **Rien trouvé**). La croix supprime une recherche ; les cases (Maj+clic pour une plage, Ctrl+A pour toute la liste affichée) puis **Supprimer** ou Suppr en suppriment plusieurs ; **Tout vider** les supprime toutes, même masquées par le filtre. Une confirmation est toujours demandée avant de supprimer. Le bouton à côté de la croix ouvre l'œuvre sur TMDB dans le navigateur, ou y cherche le titre quand rien n'a été trouvé ; le clic droit sur une ligne propose aussi de copier le titre, de cocher et de supprimer. Un titre supprimé est redemandé à TMDB la prochaine fois. Supprimer une recherche ne change pas le type des fichiers déjà détectés.
 - **Requêtes** : l'historique de la session et le bouton **Copier le rapport de détection**.
 

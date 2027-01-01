@@ -1,20 +1,25 @@
 <script lang="ts">
-  // ResetPanel.svelte — remise à zéro d'une ou plusieurs parties de l'application.
-  import { RotateCcw, ChevronDown, ChevronRight } from "@lucide/svelte";
-  import { Button, SettingRow } from "#components/base";
+  // ResetPanel.svelte — Paramètres › Apparence › Réinitialisation : une ou plusieurs parties, l'apparence seule, ou toute l'application.
+  import { Button } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { RESET_SECTIONS } from "#lib/stores/prefs/resetModel";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import ServiceGrid from "./service/ServiceGrid.svelte";
+  import ServicePanel from "./service/ServicePanel.svelte";
   import { resetSections } from "#lib/stores/prefs/resetApp";
 
   interface Props {
     /** Appelé après une remise à zéro réussie (ex. recharger l'écran Paramètres). */
     onDone?: () => void;
+    /** Remise à zéro totale : confirmation armée, puis en cours. */
+    confirmReset: boolean;
+    resetting: boolean;
+    onReset: () => void;
   }
-  let { onDone }: Props = $props();
+  let { onDone, confirmReset, resetting, onReset }: Props = $props();
 
   const freshSelection = () => Object.fromEntries(RESET_SECTIONS.map((s) => [s.id, s.defaultChecked]));
 
-  let open = $state(false);
   let selected = $state<Record<string, boolean>>(freshSelection());
   let confirm = $state(false);
   let busy = $state(false);
@@ -59,45 +64,50 @@
   }
 </script>
 
-<!-- Lignes à poser dans un <SettingGroup> (sans marges). -->
-<SettingRow
-  title="Réinitialiser une partie"
-  description="Choisissez ce qui doit revenir aux valeurs d'origine. Le reste de la configuration n'est pas touché."
->
-  <Button variant="secondary" aria-expanded={open} aria-controls="reset-parts-body" onclick={() => (open = !open)}>
-    {#if open}<ChevronDown class="ico shrink-0" />{:else}<ChevronRight class="ico shrink-0" />{/if}
-    {open ? "Masquer" : "Choisir…"}
-  </Button>
-</SettingRow>
+<ServiceGrid>
+  <ServicePanel title="Une ou plusieurs parties" note="Elles reviennent aux valeurs d'origine. Le reste de la configuration n'est pas touché.">
+    <div class="parts">
+      {#each RESET_SECTIONS as s (s.id)}
+        {@const warn = s.hint && selected[s.id]}
+        <label>
+          <input type="checkbox" bind:checked={selected[s.id]} disabled={locked} onchange={() => (confirm = false)} />
+          <span>{s.label}<small class:warn>{warn ? s.hint : s.desc}</small></span>
+        </label>
+      {/each}
+    </div>
+    <p class={["status", status && !status.ok && "bad"]} role="status">{locked && !busy ? "Indisponible pendant un encodage ou une extraction." : (status?.msg ?? "")}</p>
+    <div class="end">
+      <Button variant={confirm ? "danger" : "secondary"} onclick={run} disabled={count === 0 || locked}>
+        {busy ? "Réinitialisation…" : confirm ? `Confirmer : remettre à zéro (${count}) ?` : `Réinitialiser la sélection (${count})`}
+      </Button>
+      <Button variant="ghost" onclick={() => setAll(true)}>Tout cocher</Button>
+      <Button variant="ghost" onclick={() => setAll(false)}>Tout décocher</Button>
+    </div>
+  </ServicePanel>
 
-{#if open}
-  {#each RESET_SECTIONS as s (s.id)}
-    <SettingRow title={s.label} for="reset-{s.id}" description={s.hint && selected[s.id] ? `${s.desc} — ${s.hint}` : s.desc} descriptionTone={s.hint && selected[s.id] ? "warn" : "default"} disabled={locked}>
-      <input id="reset-{s.id}" type="checkbox" class="reset-check" bind:checked={selected[s.id]} disabled={locked} onchange={() => (confirm = false)} />
-    </SettingRow>
-  {/each}
-
-  <SettingRow
-    title="Réinitialiser la sélection"
-    description={locked && !busy ? "Indisponible pendant un encodage ou une extraction." : status ? status.msg : `${count} partie${count > 1 ? "s" : ""} sélectionnée${count > 1 ? "s" : ""}.`}
-    descriptionTone={status && !status.ok ? "warn" : "default"}
-    id="reset-parts-body"
-  >
-    <Button variant="ghost" size="sm" onclick={() => setAll(true)}>Tout cocher</Button>
-    <Button variant="ghost" size="sm" onclick={() => setAll(false)}>Tout décocher</Button>
-    <Button variant={confirm ? "danger" : "default"} onclick={run} disabled={count === 0 || locked}>
-      <RotateCcw class="ico shrink-0" />
-      {#if busy}
-        Réinitialisation…
-      {:else if confirm}
-        Confirmer : remettre à zéro ({count}) ?
-      {:else}
-        Réinitialiser la sélection ({count})
-      {/if}
-    </Button>
-  </SettingRow>
-{/if}
+  <ServiceGrid cols="stack">
+    <ServicePanel title="L'apparence seulement" note="Taille, densité, arrondi, polices, couleurs d'état et les réglages de Paramètres › Animations.">
+      <div class="end"><Button variant="secondary" onclick={() => appearance.reset()}>Réinitialiser l'apparence</Button></div>
+    </ServicePanel>
+    <ServicePanel title="Toute l'application"
+      note="Réglages, préréglages, raccourcis, apparence, Discord y compris le token, listes de nommage et chemins. L'historique et les statistiques sont conservés. RenCodeX redémarre ensuite.">
+      <div class="end">
+        <Button variant={confirmReset ? "danger" : "secondary"} onclick={onReset} disabled={encoder.encoding || encoder.extractingSubs || resetting}
+          aria-label={confirmReset ? "Confirmer la remise à zéro complète" : "Remettre toute l'application à zéro"}>
+          {resetting ? "Remise à zéro…" : confirmReset ? "Confirmer : tout remettre à zéro et redémarrer ?" : "Tout réinitialiser…"}
+        </Button>
+      </div>
+    </ServicePanel>
+  </ServiceGrid>
+</ServiceGrid>
 
 <style>
-  .reset-check { accent-color: var(--color-accent); width: 14px; height: 14px; }
+  .parts { flex: 1 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--ctl-h-lg) * 6), 1fr)); align-content: start; gap: var(--sp-5) var(--sp-6); margin-top: var(--sp-4); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  label { display: flex; align-items: flex-start; gap: var(--sp-4); font-size: var(--fs-body-lg); line-height: 1.42; color: var(--color-text); }
+  input { flex: none; width: 16px; height: 16px; margin: var(--sp-1) 0 0; accent-color: var(--color-accent-fill); }
+  small { display: block; font-size: var(--fs-xs); color: var(--color-subtext); }
+  small.warn { color: var(--color-warning); }
+  .status { min-height: 1.42em; margin: var(--sp-5) 0 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
+  .status.bad { color: var(--color-danger); }
+  .end { display: flex; flex-wrap: wrap; gap: var(--sp-3); padding-top: var(--sp-5); }
 </style>

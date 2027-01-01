@@ -414,6 +414,74 @@ pub fn pause_ffmpeg_process() -> bool {
     ok
 }
 
+// ─── Pause retenue entre deux fichiers ────────────────────────────────────────
+
+/// Délai entre deux essais d'une pause retenue.
+const PAUSE_RETRY: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// Numéro de la dernière demande de pause. Une reprise, un nouveau lot ou une autre demande le fait avancer : la
+/// demande précédente s'arrête d'elle-même et ne peut pas figer la suite.
+static PAUSE_REQUEST: AtomicU64 = AtomicU64::new(0);
+
+/// Oublie une pause encore en attente.
+pub fn drop_pause_request() {
+    PAUSE_REQUEST.fetch_add(1, Ordering::AcqRel);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PauseAttempt {
+    /// FFmpeg vient d'être suspendu.
+    Paused,
+    /// Aucun processus à suspendre pour l'instant : entre deux fichiers.
+    Waiting,
+    /// Rien à mettre en pause : pas d'encodage, déjà en pause, annulation, ou demande dépassée.
+    Refused,
+}
+
+/// Demande de pause qui survit au passage d'un fichier au suivant.
+#[derive(Clone, Copy)]
+pub struct PauseRequest(u64);
+
+impl PauseRequest {
+    pub fn ask() -> Self {
+        Self(PAUSE_REQUEST.fetch_add(1, Ordering::AcqRel) + 1)
+    }
+
+    fn attempt(self) -> PauseAttempt {
+        if PAUSE_REQUEST.load(Ordering::Acquire) != self.0
+            || !ENCODING.load(Ordering::Acquire)
+            || PAUSE.load(Ordering::Acquire)
+            || CANCEL.load(Ordering::Acquire)
+        {
+            PauseAttempt::Refused
+        } else if pause_ffmpeg_process() {
+            PauseAttempt::Paused
+        } else {
+            PauseAttempt::Waiting
+        }
+    }
+
+    /// Essaie jusqu'à la pause ou au refus ; `Waiting` si `limit` est atteint avant (`None` : sans limite).
+    pub async fn wait(self, limit: Option<std::time::Duration>) -> PauseAttempt {
+        retry_pause(|| self.attempt(), limit, PAUSE_RETRY).await
+    }
+}
+
+async fn retry_pause(
+    mut attempt: impl FnMut() -> PauseAttempt,
+    limit: Option<std::time::Duration>,
+    every: std::time::Duration,
+) -> PauseAttempt {
+    let start = Instant::now();
+    loop {
+        let result = attempt();
+        if result != PauseAttempt::Waiting || limit.is_some_and(|l| start.elapsed() >= l) {
+            return result;
+        }
+        tokio::time::sleep(every).await;
+    }
+}
+
 /// Temps passé en pause depuis le lancement de l'app : total des pauses finies, et début de celle en cours.
 static PAUSED: Mutex<(std::time::Duration, Option<Instant>)> = Mutex::new((std::time::Duration::ZERO, None));
 
@@ -455,6 +523,7 @@ impl WorkClock {
 ///
 /// Retourne `true` si la reprise a réussi.
 pub fn resume_ffmpeg_process() -> bool {
+    drop_pause_request();
     if !ENCODING.load(Ordering::Acquire) || !PAUSE.load(Ordering::Relaxed) {
         return false;
     }
@@ -759,5 +828,36 @@ mod work_clock_tests {
         sleep(Duration::from_millis(20));
         let worked = clock.elapsed();
         assert!(worked >= Duration::from_millis(60) && worked < Duration::from_millis(250), "{worked:?}");
+    }
+
+    #[tokio::test]
+    async fn a_pause_asked_between_two_files_waits_for_the_next_one() {
+        let mut calls = 0;
+        let got = retry_pause(
+            || { calls += 1; if calls == 4 { PauseAttempt::Paused } else { PauseAttempt::Waiting } },
+            None,
+            std::time::Duration::from_millis(1),
+        ).await;
+        assert_eq!((got, calls), (PauseAttempt::Paused, 4));
+    }
+
+    #[tokio::test]
+    async fn a_refused_pause_is_not_retried() {
+        let mut calls = 0;
+        let got = retry_pause(|| { calls += 1; PauseAttempt::Refused }, None, std::time::Duration::from_millis(1)).await;
+        assert_eq!((got, calls), (PauseAttempt::Refused, 1));
+    }
+
+    #[tokio::test]
+    async fn the_answer_does_not_wait_past_the_limit() {
+        let ms = std::time::Duration::from_millis;
+        assert_eq!(retry_pause(|| PauseAttempt::Waiting, Some(ms(5)), ms(1)).await, PauseAttempt::Waiting);
+    }
+
+    #[test]
+    fn a_newer_request_or_a_resume_drops_the_previous_one() {
+        let first = PauseRequest::ask();
+        drop_pause_request();
+        assert_eq!(first.attempt(), PauseAttempt::Refused);
     }
 }

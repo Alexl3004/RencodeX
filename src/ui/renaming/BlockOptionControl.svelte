@@ -1,9 +1,10 @@
 <!--
   BlockOptionControl — un réglage d'écriture d'un bloc du nom (libellé + contrôle), relié au store `encoder`.
-  Utilisé sous le bloc choisi (TemplateEditor), dans le tableau de tous les blocs et sur la ligne « Partout ».
+  Utilisé sous le bloc choisi (TemplateEditor), dans le tableau de tous les blocs et sous le nom.
 -->
 <script lang="ts">
   import { Field, Segmented, Select, Switch } from "#components/base";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
@@ -13,7 +14,11 @@
     SourceCase, TagSeparator, TitleCaseMode, TitleSource, WebSourceFormat, YearFormat,
   } from "#lib/stores/types";
 
-  let { option: o }: { option: BlockOption } = $props();
+  let { option: o, row = false }: {
+    option: BlockOption;
+    /** En ligne de panneau (<ServiceRow>) au lieu d'un libellé collé au contrôle. */
+    row?: boolean;
+  } = $props();
 
   // Un réglage = un getter + un setter du store. Les valeurs sont des chaînes (identifiants des choix) ou des booléens.
   function read(id: OptionId): string | boolean {
@@ -63,8 +68,7 @@
   }
 </script>
 
-<span class="op" title={o.kind === "switch" ? o.hint : undefined}>
-  <span class="op-label">{o.label}</span>
+{#snippet control()}
   {#if o.kind === "segmented"}
     <Segmented compact options={o.choices} value={read(o.id) as string} label={o.label} onchange={(v) => write(o.id, v)} />
   {:else if o.kind === "select"}
@@ -85,7 +89,13 @@
       onchange={(e: Event) => { if (o.id === "team") recentTeams.remember((e.target as HTMLInputElement).value); }}
     />
   {/if}
-</span>
+{/snippet}
+
+{#if row}
+  <ServiceRow label={o.label} detail={o.kind === "switch" ? o.hint : undefined} wrap stacked={o.kind === "segmented" || o.kind === "text"}>{@render control()}</ServiceRow>
+{:else}
+  <span class="op" title={o.kind === "switch" ? o.hint : undefined}><span class="op-label">{o.label}</span>{@render control()}</span>
+{/if}
 
 <style>
   .op { display: inline-flex; align-items: center; gap: var(--sp-4); min-width: 0; }

@@ -1,7 +1,7 @@
-<!-- ShortcutsTab.svelte — édition des raccourcis. Lit/écrit directement le store. Page à navigation : une
-     catégorie par section ; le filtre réduit la liste et affiche toutes les catégories qui correspondent. -->
+<!-- ShortcutsTab.svelte — Paramètres › Raccourcis : état en tête, catégories à gauche, tableau à droite. Lit et écrit
+     directement le store. Le filtre cherche dans toutes les catégories. -->
 <script lang="ts">
-  import { RotateCcw, Pencil, Check, X } from "@lucide/svelte";
+  import { RotateCcw, Keyboard } from "@lucide/svelte";
   import {
     shortcutsStore,
     bindingLabel,
@@ -9,8 +9,12 @@
     type ShortcutId,
     type Binding,
   } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { Button, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, SearchField } from "#components/base";
-  import type { StatItem } from "#components/base/SettingStats.svelte";
+  import { Button, SearchField } from "#components/base";
+  import ServiceHeader from "./service/ServiceHeader.svelte";
+  import ServicePage from "./service/ServicePage.svelte";
+  import ServiceGrid from "./service/ServiceGrid.svelte";
+  import ServicePanel from "./service/ServicePanel.svelte";
+  import ServiceTable from "./service/ServiceTable.svelte";
   import KeyCapture from "#components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);
@@ -35,33 +39,19 @@
     return terms.every((t) => hay.includes(t));
   }
 
-  const groups = $derived(
-    [...new Set(shortcutsStore.shortcuts.map((s) => s.group))]
-      .map((g) => ({
-        label: g,
-        shortcuts: shortcutsStore.shortcuts.filter((s) => s.group === g && matches(s)),
-      }))
-      .filter((g) => g.shortcuts.length > 0),
-  );
+  /** Catégorie affichée ; `null` = toutes. */
+  let category = $state<string | null>(null);
+  const all = $derived(shortcutsStore.shortcuts);
+  const categories = $derived([...new Set(all.map((s) => s.group))].map((label) => ({ label, count: all.filter((s) => s.group === label).length })));
+  const rows = $derived(all.filter((s) => (terms.length > 0 || !category || s.group === category) && matches(s)));
 
-  const total = $derived(shortcutsStore.shortcuts.length);
-  const shown = $derived(groups.reduce((n, g) => n + g.shortcuts.length, 0));
-
-  // Direction B : chiffres clés en tête de page.
-  const stats = $derived.by((): StatItem[] => {
-    const all = shortcutsStore.shortcuts;
-    const custom = Object.keys(shortcutsStore.exportOverrides()).length;
-    // Une même touche dans deux catégories peut être voulue (contextes différents) : seuls les doublons d'une même
-    // catégorie comptent comme conflits.
-    const conflicts = all.filter((s) => all.some((o) => o.id !== s.id && o.group === s.group && shortcutsStore.conflict(s.binding, s.id)?.id === o.id)).length;
-    const cats = new Set(all.map((s) => s.group)).size;
-    return [
-      { label: "Raccourcis", value: String(all.length), detail: `${cats} catégories`, tone: "ok" },
-      { label: "Personnalisés", value: String(custom), detail: custom ? "Modifiés par vous" : "Tous par défaut", tone: custom ? "ok" : "off" },
-      { label: "Conflits", value: String(conflicts), detail: conflicts ? "Même touche dans une catégorie" : "Aucune touche en double", tone: conflicts ? "warn" : "ok" },
-      { label: "Affichés", value: filter.trim() ? `${shown} / ${all.length}` : "Tous", detail: filter.trim() ? `Filtre : « ${filter.trim()} »` : "Aucun filtre", tone: filter.trim() ? "busy" : "off" },
-    ];
-  });
+  // ── État en tête ──────────────────────────────────────────────────────────
+  const custom = $derived(Object.keys(shortcutsStore.exportOverrides()).length);
+  // Une même touche dans deux catégories peut être voulue (contextes différents) : seuls les doublons d'une même
+  // catégorie comptent comme conflits.
+  const conflicts = $derived(all.filter((s) => all.some((o) => o.id !== s.id && o.group === s.group && shortcutsStore.conflict(s.binding, s.id)?.id === o.id)).length);
+  const detail = $derived(
+    `${custom ? `${custom} personnalisé${custom > 1 ? "s" : ""}` : "Tous par défaut"}, ${conflicts ? `${conflicts} touches en double dans une même catégorie` : "aucune touche en double"}`);
 
   const conflictWith = $derived(
     pendingBind && editingId ? (shortcutsStore.conflict(pendingBind, editingId) ?? null) : null,
@@ -82,141 +72,87 @@
   }
 </script>
 
-<!-- Un groupe de raccourcis = une SettingGroup, dans l'ordre du store. -->
-{#snippet groupList(list: typeof groups)}
-  {#each list as group (group.label)}
-    <SettingGroup boxed title={group.label}>
-      {#each group.shortcuts as s (s.id)}
-        <SettingRow title={s.description} class={editingId === s.id ? "sc-row row--editing" : "sc-row"}>
-          {#if editingId === s.id}
-            {#if conflictWith}
-              <span class="conflict">⚠ Conflit : {conflictWith.description}</span>
-            {/if}
-            <KeyCapture bind:value={pendingBind} />
-            <Button variant="ghost" size="sm" class="sc-icon-btn" onclick={confirmEdit}
-              disabled={!pendingBind || !!conflictWith} title="Confirmer" aria-label="Confirmer">
-              <Check class="ico" aria-hidden="true" />
-            </Button>
-            <Button variant="ghost" size="sm" class="sc-icon-btn" onclick={cancelEdit}
-              title="Annuler" aria-label="Annuler">
-              <X class="ico" aria-hidden="true" />
-            </Button>
-          {:else}
-            <span class="keys-wrap">
-              {#each bindingLabel(s.binding) as key, i}
-                {#if i > 0}<span class="plus">+</span>{/if}
-                <kbd class="key">{key}</kbd>
-              {/each}
-            </span>
-            <Button variant="ghost" size="sm" class="sc-icon-btn" onclick={() => startEdit(s.id)}
-              title="Modifier" aria-label="Modifier">
-              <Pencil class="ico" aria-hidden="true" />
-            </Button>
-            <Button variant="ghost" size="sm" class="sc-icon-btn" onclick={() => shortcutsStore.reset(s.id)}
-              title="Réinitialiser ce raccourci" aria-label="Réinitialiser ce raccourci">
-              <RotateCcw class="ico" aria-hidden="true" />
-            </Button>
-          {/if}
-        </SettingRow>
-      {/each}
-    </SettingGroup>
-  {/each}
-{/snippet}
-
-
-<!-- Page à navigation : une catégorie à la fois ; le filtre cherche dans toutes les catégories (toutes visibles). -->
-<SettingPage title="Raccourcis" nav showAll={filter.trim() !== ""} heading description="Cliquez sur un raccourci pour le modifier. Échap annule la saisie.">
-  {#snippet toolbar()}
-  <div class="search-block">
-    <SearchField class="search-wrap" hotkey bind:value={filter} placeholder="Filtrer par action, groupe ou touche…" label="Filtrer les raccourcis" />
-    <span class="search-count" aria-live="polite">
-      {filter.trim() ? `${shown} / ${total}` : `${total}`} raccourcis
-    </span>
-    <Button class="shrink-0" onclick={() => shortcutsStore.reset()}>
-      <RotateCcw class="ico shrink-0" /> Réinitialiser tout
-    </Button>
-  </div>
-
+<ServicePage label="Raccourcis">
+  {#snippet header()}
+    <ServiceHeader title="{all.length} raccourcis clavier" {detail} color="var(--color-{conflicts ? 'warning' : 'success'})">
+      {#snippet mark()}<Keyboard class="ico" />{/snippet}
+      {#snippet actions()}<Button variant="secondary" disabled={!custom} onclick={() => shortcutsStore.reset()}>Réinitialiser tout</Button>{/snippet}
+    </ServiceHeader>
   {/snippet}
-  <SettingStats items={stats} label="État des raccourcis" />
-  {#if groups.length === 0}
-    <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
-  {/if}
-  <!-- Direction B : une carte par catégorie, deux par ligne. -->
-  <SettingGrid>
-    {@render groupList(groups)}
-  </SettingGrid>
-</SettingPage>
+
+  <ServiceGrid cols="nav">
+    <ServicePanel title="Catégories">
+      <div class="cats">
+        {#each [{ label: null, count: all.length }, ...categories] as c (c.label)}
+          {@const on = terms.length ? c.label === null : category === c.label}
+          <Button variant="ghost" class={on ? "sc-cat sc-cat--on" : "sc-cat"} aria-pressed={on} onclick={() => { category = c.label; filter = ""; }}>
+            <span class="cat" title={c.label}>{c.label ?? "Tous"}</span><span class="count">{c.count}</span>
+          </Button>
+        {/each}
+      </div>
+    </ServicePanel>
+
+    <ServicePanel label="Raccourcis">
+      <div class="bar">
+        <SearchField class="sc-search" hotkey bind:value={filter} placeholder="Filtrer par action, groupe ou touche…" label="Filtrer les raccourcis" />
+        <span class="count" aria-live="polite">{rows.length < all.length ? `${rows.length} / ${all.length}` : all.length} raccourcis</span>
+      </div>
+      <ServiceTable label="Raccourcis" rows={9}>
+        <thead><tr><th>Action</th><th class="wide">Catégorie</th><th>Touches</th><th class="acts"><span class="sr-only">Modifier ou réinitialiser</span></th></tr></thead>
+        <tbody>
+          {#each rows as s (s.id)}
+            {@const editing = editingId === s.id}
+            <tr class={editing ? "on" : ""}>
+              <td>{s.description}</td>
+              <td class="sub wide">{s.group}</td>
+              <td class="keys">
+                {#if editing}
+                  <KeyCapture bind:value={pendingBind} />
+                  {#if conflictWith}<span class="conflict">Déjà utilisé : {conflictWith.description}</span>{/if}
+                {:else}
+                  {#each bindingLabel(s.binding) as key, i}{#if i > 0}<span class="plus">+</span>{/if}<kbd class="key">{key}</kbd>{/each}
+                {/if}
+              </td>
+              <td class="acts">
+                {#if editing}
+                  <Button variant="secondary" size="sm" onclick={confirmEdit} disabled={!pendingBind || !!conflictWith}>Valider</Button>
+                  <Button variant="ghost" size="sm" onclick={cancelEdit}>Annuler</Button>
+                {:else}
+                  <Button variant="ghost" size="sm" onclick={() => startEdit(s.id)} aria-label="Modifier « {s.description} »">Modifier</Button>
+                  <Button variant="ghost" size="sm" onclick={() => shortcutsStore.reset(s.id)} title="Réinitialiser ce raccourci" aria-label="Réinitialiser « {s.description} »"><RotateCcw class="ico" aria-hidden="true" /></Button>
+                {/if}
+              </td>
+            </tr>
+          {:else}
+            <tr><td colspan="4" class="sub">Aucun raccourci ne correspond à « {filter.trim()} ».</td></tr>
+          {/each}
+        </tbody>
+      </ServiceTable>
+      <p class="foot">Échap annule la saisie. Une touche déjà prise est refusée, avec le nom de l'autre action.</p>
+    </ServicePanel>
+  </ServiceGrid>
+</ServicePage>
 
 <style>
-  /* Lignes de raccourci compactes (beaucoup d'entrées par carte). */
-  :global(.sg--boxed > .sg-body > .setting-row.sc-row) { --sr-min-h: var(--ctl-h-lg); padding-block: var(--sp-2); }
-  /* Boutons-icônes des lignes (<Button ghost>) : carrés de 24 px, texte atténué au repos. */
-  :global(.btn.sc-icon-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
-  :global(.btn.sc-icon-btn:hover:not(:disabled)) { color: var(--color-text); }
-
-  /* Filtre */
-  .search-block {
-    flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    gap: var(--sp-5);
-  }
-  .search-block > :global(.btn) { margin-left: auto; }
-  .search-block > :global(.search-wrap) {
-    flex: 0 1 32rem;
-    min-width: 0;
-  }
-  .search-count {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .empty {
-    padding: 24px 12px;
-    text-align: center;
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    background: var(--color-layer-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-card);
-  }
-
-  /* Ligne en cours d'édition (classe passée à SettingRow → :global). */
-  :global(.row--editing) { background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
-  .keys-wrap {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    flex-shrink: 0;
-    margin-right: 4px;
-  }
-  .plus {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-    margin: 0 1px;
-  }
+  .cats { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0 calc(-1 * var(--sp-4)); }
+  .cats :global(.btn.sc-cat) { justify-content: space-between; padding: 0 var(--sp-4); font-weight: 400; }
+  .cats :global(.btn.sc-cat--on) { background-color: var(--row-selected); font-weight: 600; }
+  .cat { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .count { flex: none; font-size: var(--fs-xs); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--color-subtext); }
+  .bar { display: flex; align-items: center; gap: var(--sp-5); margin-bottom: var(--sp-4); }
+  .bar :global(.sc-search) { flex: 1 1 0; min-width: 0; }
+  .keys { width: 34%; }
+  .acts { min-width: calc(var(--ctl-h-lg) * 3 + var(--sp-6)); }
+  .plus { margin: 0 var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
   .key {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 26px;
-    height: 22px;
-    padding: 0 6px;
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--color-text);
-    background: var(--color-layer-1);
-    border: 1px solid var(--color-border2);
-    border-bottom-width: 2px;
-    border-radius: var(--r-ctl);
-    white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; min-width: var(--ctl-h-sm); padding: 1px var(--sp-3); font-family: var(--font-ui), sans-serif;
+    font-size: var(--fs-xs); font-weight: 500; white-space: nowrap; color: var(--color-text); background: var(--color-layer-1);
+    border: 1px solid var(--color-border2); border-bottom-width: 2px; border-radius: var(--r-ctl);
   }
-  .conflict {
-    font-size: var(--fs-xs);
-    color: var(--color-warning);
-    white-space: nowrap;
-  }
+  .conflict { margin-left: var(--sp-4); font-size: var(--fs-xs); color: var(--color-warning); }
+  .foot { margin: 0; padding-top: var(--sp-5); font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* Une colonne : les catégories se suivent sur la ligne. */
+  @container win (max-width: 660px) { .cats { flex-flow: row wrap; } }
+  @container win (max-width: 760px) { .wide { display: none; } }
 </style>

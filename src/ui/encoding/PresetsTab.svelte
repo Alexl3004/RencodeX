@@ -952,9 +952,9 @@
   .ped-dirty { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
   .ped-help { flex: none; margin: var(--sp-3) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  .ped-panels { flex: 1 1 0; min-width: 0; min-height: 0; padding-top: var(--sp-6); }
+  .ped-panels { flex: 1 1 0; min-width: 0; min-height: calc(var(--ctl-h-lg) * 8); display: flex; flex-direction: column; padding-top: var(--sp-6); }
   /* Un onglet tient à l'écran ; si la fenêtre est trop basse, lui seul défile (jamais la page). */
-  .ped-panel { height: 100%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-6)); }
+  .ped-panel { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-6)); }
   .ped-panel[hidden] { display: none; }
   .ped-panel:focus-visible { outline: none; }
   .ped-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-7); align-items: start; }

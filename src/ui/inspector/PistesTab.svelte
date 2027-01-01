@@ -2,7 +2,7 @@
   PistesTab — onglet Pistes de l'inspecteur.
   · Un fichier : ce que la sortie contiendra (une phrase, puis les alertes), le menu « ••• » (TracksMenu : caler, fichiers
     semblables, source / différences, filtre), et la liste TrackLines. Les réglages d'une piste (PisteProps) s'ouvrent au clic
-    sous sa ligne ; dans la fiche détaillée (container « inspector » ≥ 960 px), ils restent à droite de la liste.
+    sous sa ligne ; dans la fiche détaillée (`inFiche`), à la place de la liste de son type.
   · Sous-titres : « Rechercher… » (OpenSubtitles) et « Ajouter… » sur leur titre ; ceux qui viennent d'un fichier (ajoutés,
     ou trouvés à côté de la vidéo et proposés décochés) sont listés avec eux (SubtitleFileLines).
   · Plusieurs fichiers : TrackGroups (fichiers aux mêmes pistes réglés ensemble).
@@ -23,6 +23,7 @@
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { addSubtitleFile } from "#lib/sync/addSubtitleFile";
   import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
+  import { inFiche } from "#components/fiche/ficheContext";
   import PisteProps from "./PisteProps.svelte";
   import TrackLines from "./TrackLines.svelte";
   import TracksMenu from "./TracksMenu.svelte";
@@ -54,8 +55,8 @@
   import { moveTrackEdits } from "#lib/inspector/tracksEdits";
   import { applyFilterAndSort, emptyFilter, outputSort, type TrackFilter } from "#lib/inspector/tracksFilters";
 
-  /** `search` : bouton « Rechercher… » des sous-titres (la fiche détaillée a déjà le sien). */
-  let { search = true }: { search?: boolean } = $props();
+  /** Fiche détaillée : Audio et Sous-titres côte à côte, sans défilement. */
+  const fiche = inFiche();
 
   // ── Cible ──
   const multi = $derived(inspector.targets.length > 1);
@@ -123,10 +124,7 @@
   // Repart de zéro au changement de fichier. Sous la ligne : rien d'ouvert d'office, la liste se lit d'abord ; à côté
   // (fiche détaillée) : la 1ʳᵉ piste audio ou sous-titre à défaut de choix.
   let selectedIndex = $state<number | null>(null);
-  // Large (fiche détaillée, ≥ 960 px) : propriétés à droite du tableau ; sinon elles s'ouvrent sous la ligne choisie.
-  let splitW = $state(0);
-  const wide = $derived(splitW >= 960);
-  const selectedTrack = $derived(visible.find((t) => t.index === selectedIndex) ?? (wide ? (visible.find((t) => t.kind !== "video") ?? visible[0]) : null) ?? null);
+  const selectedTrack = $derived(visible.find((t) => t.index === selectedIndex) ?? null);
   const selectedBefore = $derived(selectedTrack ? views?.before.get(selectedTrack.index) : undefined);
   $effect(() => {
     void path; // dépendance : nouveau fichier ⇒ nouvelle sélection
@@ -184,12 +182,12 @@
   let lines = $state<ReturnType<typeof TrackLines> | null>(null);
   let splitEl = $state<HTMLElement | null>(null);
   function toggleTrack(i: number) {
-    selectedIndex = !wide && selectedIndex === i ? null : i;
+    selectedIndex = selectedIndex === i ? null : i;
     openedSub = null;
   }
   function openSub(key: string | null) {
     openedSub = key;
-    if (!wide) selectedIndex = null;
+    selectedIndex = null;
   }
   /** Renommer : ouvre les réglages de la piste, titre sélectionné. */
   async function renameTrack(i: number) {
@@ -239,23 +237,30 @@
 {#if multi}
   <TrackGroups />
 {:else if file && ctx && views && agg}
-  <div>
-    {#if readonly && resultSummaryKind(file)}
+  <div class={{ "pt-fill": fiche }}>
+    {#if readonly && resultSummaryKind(file) && !fiche}
       <!-- Le rapport de fin vit dans Avancé › Fichier source (ResultReport) : ici, un simple renvoi. -->
       <div class="flex flex-col items-start gap-3 border-b border-border p-4">
         <Note>Ce fichier est encodé : ses pistes ne sont plus modifiables. Le résultat est dans Avancé › Rapport et fichier source.</Note>
         <Button size="sm" variant="secondary" onclick={() => inspector.setActiveTab("infos")}>Voir le résultat</Button>
       </div>
     {:else}
-      <div class="flex flex-col">
-        {#if head}
+      {#snippet tracksMenu()}
+        <TracksMenu
+          {mode} onModeChange={(m) => (mode = m)}
+          {filter} onFilterChange={(f) => (filter = f)} languages={filterLangs}
+          {syncItems} syncDisabledTitle={syncReason} onSync={syncByKey}
+          {sameAvailable} {sameTitle} onSame={(at) => (similar = at)}
+        />
+      {/snippet}
+      <div class={["flex flex-col", fiche && "pt-fill"]}>
+        {#if fiche}
+          <!-- Fiche détaillée : les comptes sont sur chaque colonne ; ne restent que ce qui demande l'attention et la vue partielle. -->
+          {#if aside || alerts.length > 0}<p class={["pt-note", alerts.length > 0 && "pt-note--warn"]} title={[aside, ...alerts].filter(Boolean).join("\n")}>{[...alerts, aside].filter(Boolean).join(" ")}</p>{/if}
+          {#if partial}<div class="pt-partial"><span>{partial.text}</span><Button size="sm" variant="ghost" onclick={partial.reset}>{partial.back}</Button></div>{/if}
+        {:else if head}
           <TracksHead title={head.title} note={aside && !head.removed ? "" : head.note} {aside} {alerts} {partial}>
-            <TracksMenu
-              {mode} onModeChange={(m) => (mode = m)}
-              {filter} onFilterChange={(f) => (filter = f)} languages={filterLangs}
-              {syncItems} syncDisabledTitle={syncReason} onSync={syncByKey}
-              {sameAvailable} {sameTitle} onSame={(at) => (similar = at)}
-            />
+            {@render tracksMenu()}
           </TracksHead>
         {/if}
 
@@ -264,8 +269,7 @@
         {/if}
 
         {#key file.path}
-          <!-- Large (fiche détaillée) : liste à gauche, réglages de la piste à droite ; sinon sous la ligne ouverte. -->
-          <div class="pt-split" bind:clientWidth={splitW} bind:this={splitEl}>
+          <div class={["pt-split", fiche && "pt-fill"]} bind:this={splitEl}>
             <TrackLines
               bind:this={lines}
               tracks={visible}
@@ -276,7 +280,9 @@
               {whole}
               {reorderable}
               opened={selectedTrack?.index ?? null}
-              inline={!wide}
+              inline
+              columns={fiche}
+              corner={tracksMenu}
               onToggle={toggleTrack}
               onIncludedChange={changeIncluded}
               onFlagChange={changeFlag}
@@ -290,10 +296,9 @@
               externals={whole && mode !== "before" ? externals : undefined}
               externalCount={addedRows.length + sideRows.length}
             />
-            {#if selectedTrack && wide}<div class="pt-props">{@render propsPanel()}</div>{/if}
           </div>
           {#snippet subtitleActions()}
-            {#if search && openSubtitlesSettings.enabled}
+            {#if openSubtitlesSettings.enabled}
               <Button size="sm" variant="ghost" title={canSearch ? "Chercher sur OpenSubtitles ; rien n'est téléchargé avant votre validation" : "Recherche à configurer dans Paramètres › OpenSubtitles"} onclick={searchSubtitles}>Rechercher…</Button>
             {/if}
             {#if !readonly}
@@ -360,8 +365,8 @@
         </MenuItem>
       {/if}
       {#if t.kind === "subtitle"}
-        <!-- Extraire cette piste : panneau d'extraction ouvert sur ce fichier, seule cette piste cochée (rien ne part sans confirmation). -->
-        <MenuItem reserve="check" disabled={!f || subtitleRankOf(f.streams, t.index) === null} title="Ouvrir le panneau d'extraction avec cette seule piste cochée"
+        <!-- Extraire cette piste : fenêtre d'extraction ouverte sur ce fichier, seule cette piste cochée (rien ne part sans confirmation). -->
+        <MenuItem reserve="check" disabled={!f || subtitleRankOf(f.streams, t.index) === null} title="Ouvrir la fenêtre d'extraction avec cette seule piste cochée"
           onclick={() => extractTrack(f, t.index)}>
           <FileDown class="ico-sm shrink-0" /> Extraire…
         </MenuItem>
@@ -384,13 +389,12 @@
   {/if}
 {/if}
 <style>
-  /* Tableau et propriétés : empilés dans l'inspecteur ; côte à côte quand il est large (fiche détaillée). */
-  .pt-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
-  @container inspector (min-width: 960px) {
-    .pt-split { grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); }
-    .pt-props { align-self: stretch; border-left: 1px solid var(--color-border); }
-    .pt-props :global(.props) { position: sticky; top: 0; border-top: 0; }
-  }
+  .pt-split { display: flex; flex-direction: column; min-width: 0; }
+  /* Fiche détaillée : l'onglet remplit la hauteur donnée. */
+  .pt-fill { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .pt-note { flex: none; margin: 0; padding: var(--sp-3) var(--sp-6); border-bottom: 1px solid var(--color-border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .pt-note--warn { color: var(--color-warning); }
+  .pt-partial { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-6); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-text); }
   /* En-tête du menu d'une piste : même grammaire que celui d'un fichier (nom, puis sous-ligne estompée). */
   .tm-head { display: flex; flex-direction: column; gap: 1px; padding: var(--sp-3) var(--sp-4); min-width: 0; }
   .tm-head > span:first-child { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); }

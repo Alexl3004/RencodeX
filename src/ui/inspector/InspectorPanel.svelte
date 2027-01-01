@@ -262,7 +262,7 @@
             </Button>
           </div>
         {:else}
-          <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} />
+          <InspectorSummary files={targetFiles} />
         {/if}
       {:else}
         {#key openId}

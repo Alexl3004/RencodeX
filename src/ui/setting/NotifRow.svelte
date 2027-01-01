@@ -3,6 +3,7 @@
   import { Check, X, Film } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Field } from "#components/base";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import {
     renderDiscordMarkdown, embedColorHex, previewTimeLabel, layoutFields,
     type DiscordPayload,
@@ -136,11 +137,17 @@
   const clampInterval = (n: number) => (Number.isFinite(n) ? Math.min(300, Math.max(10, Math.round(n))) : 30);
 </script>
 
-<!-- Contenu d'un message : ce qu'il contient à gauche, l'aperçu exact et l'envoi d'un exemple à droite. -->
-<div class="nr">
-  <div class="nr-col">
+<!-- Contenu d'un message : ce qu'il contient, sa note, puis l'aperçu exact. -->
+<ServicePanel title={label}>
+  {#snippet actions()}
+    <Button variant="secondary" busy={testState === "sending"} disabled={!canTest}
+      title={canTest ? "Envoie cet exemple dans le salon des messages" : "Il faut un token et un salon des messages"} onclick={runTest}>Envoyer un exemple</Button>
+  {/snippet}
+  <div class="nr">
     <div class="nr-head">
-      <span>Ce que le message contient</span>
+      <span>Contenu du message</span>
+      {#if testState === "ok"}<span class="nr-ok" role="status"><Check class="ico-sm" aria-hidden="true" /> Envoyé</span>
+      {:else if testError}<span class="nr-ko" role="alert"><X class="ico-sm" aria-hidden="true" /> {testError}</span>{/if}
       <span class="nr-acts">
         <Button variant="ghost" size="sm" onclick={() => onToggleAllFields(notifType, true)} aria-label="Cocher tous les champs">Tout</Button>
         <Button variant="ghost" size="sm" onclick={() => onToggleAllFields(notifType, false)} aria-label="Décocher tous les champs">Aucun</Button>
@@ -175,7 +182,7 @@
       </div>
     {/if}
 
-    <label for="{uid}-note">Note ajoutée à la fin</label>
+    <label class="nr-sub" for="{uid}-note">Note ajoutée à la fin</label>
     <textarea
       id="{uid}-note"
       bind:this={noteEl}
@@ -193,12 +200,9 @@
       {/each}
       <span class="nr-count">{note.length}/500</span>
     </div>
-  </div>
-
-  <div class="nr-col" role="group" aria-label="Aperçu du message « {label} »">
-    <div class="nr-head"><span>Aperçu, avec un exemple</span></div>
-    <!-- Hauteur fixe : cocher un champ change l'aperçu, pas la page. -->
-    <div class="embed-mock-wrap">
+    <span class="nr-sub">Aperçu, avec un exemple</span>
+    <!-- Hauteur de la rangée : cocher un champ change l'aperçu, pas la page. -->
+    <div class="embed-mock-wrap" role="group" aria-label="Aperçu du message « {label} »">
     {#if preview}
         <div class="embed-mock-meta">
           <span class="embed-mock-avatar" aria-hidden="true"><Film class="w-2.5 h-2.5" color="#fff" /></span>
@@ -239,23 +243,14 @@
       <p class="embed-mock-empty">Aperçu indisponible.</p>
     {/if}
     </div>
-    <div class="nr-send">
-      <Button variant="secondary" busy={testState === "sending"} disabled={!canTest}
-        title={canTest ? "Envoie cet exemple dans le salon des messages" : "Il faut un token et un salon des messages"} onclick={runTest}>Envoyer cet exemple</Button>
-      {#if testState === "ok"}<span class="nr-ok" role="status"><Check class="ico-sm" aria-hidden="true" /> Envoyé</span>
-      {:else if testError}<span class="nr-ko" role="alert"><X class="ico-sm" aria-hidden="true" /> {testError}</span>{/if}
-    </div>
   </div>
-</div>
+</ServicePanel>
 
 <style>
-  .nr {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-6);
-    padding: var(--sp-5); border-top: 1px solid var(--color-border); font-size: var(--fs-sm); color: var(--color-text);
-  }
-  .nr-col { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
-  .nr-head { display: flex; align-items: center; justify-content: space-between; min-height: var(--ctl-h-sm); }
-  .nr-acts { display: flex; }
+  .nr { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); font-size: var(--fs-sm); color: var(--color-text); }
+  .nr-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: var(--ctl-h-sm); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .nr-acts { display: flex; margin-left: auto; }
+  .nr-sub { font-size: var(--fs-xs); color: var(--color-subtext); }
   .nr-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-5); }
   .nr-fields label { display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0; line-height: 1.42; }
   .nr-every { display: flex; align-items: center; gap: var(--sp-3); }
@@ -266,13 +261,9 @@
   .nr-vars :global(.btn.var-chip) { padding: 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
   .nr-vars :global(.btn.var-chip:hover) { color: var(--color-text); }
   .nr-count { margin-left: auto; font-variant-numeric: tabular-nums; }
-  .nr-send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
   .nr-ok, .nr-ko { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-xs); line-height: 1.42; overflow-wrap: anywhere; }
   .nr-ok { color: var(--color-success); }
   .nr-ko { color: var(--color-danger); }
-  @container win (max-width: 700px) {
-    .nr { grid-template-columns: minmax(0, 1fr); }
-  }
   /* Maquette fidèle du thème sombre de Discord (couleurs fixes : c'est Discord qui affiche). */
   .embed-mock-wrap {
     display: flex;
@@ -283,7 +274,9 @@
     background: #313338;
     border: 1px solid #1e1f22;
     box-sizing: border-box;
-    height: 248px;
+    flex: 1 1 200px;
+    min-height: 200px;
+    height: 0;
     overflow-y: auto;
   }
   .embed-mock-meta {

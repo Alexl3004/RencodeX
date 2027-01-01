@@ -31,7 +31,7 @@
     /**
      * Gabarit de largeur (px, plafonnée à la fenêtre) : sm 440 (formulaire court) · md 520 (confirmation, détail) ·
      * lg 720 (tableau, liste). Exceptions assumées, en `width` explicite : contenu redimensionnable à mémoriser
-     * (BatchSummary, LibraryReview), assistant (Onboarding 600), panneau compact (FileInfo 380).
+     * (BatchSummary), grande fenêtre de travail (`lead`, 1000 × 620), panneau compact (FileInfo 380).
      */
     size?: Size;
     /** Largeur / hauteur explicites en px (priment sur `size`). */
@@ -62,6 +62,8 @@
     flip?: boolean;
     /** Voile sombre derrière la fenêtre (action à fort impact) au lieu d'un fond transparent. */
     dim?: boolean;
+    /** Grande fenêtre de travail : titre plus grand, complément dessous (même hiérarchie que l'en-tête des pages). */
+    lead?: boolean;
     /** Corps sans marge interne (tableaux, listes pleine largeur). */
     flush?: boolean;
     /** Sélecteur CSS de l'élément à focaliser à l'ouverture (défaut : premier champ du corps). */
@@ -100,6 +102,7 @@
     gap = 0,
     flip = false,
     dim = false,
+    lead = false,
     flush = false,
     initialFocus,
     onresizestart,
@@ -261,6 +264,7 @@
   bind:this={dialogEl}
   use:portal
   class="modal {cls}"
+  class:modal--lead={lead}
   class:modal--centered={!anchored}
   class:modal--modeless={modeless}
   style:--modal-w="{width ?? WIDTH[size]}px"
@@ -280,7 +284,7 @@
     onResizeEnd: onresized,
   }}
 >
-  <div class="modal-titlebar">
+  <div class={["modal-titlebar", lead && "modal-titlebar--lead"]}>
     <div class="modal-titlebar-left">
       <!-- Icône seulement pour un ton d'alerte : sur une fenêtre ordinaire, le titre suffit. -->
       {#if Icon && tone !== "default"}
@@ -341,6 +345,8 @@
     /* Entrée : fondu seul, sans rebond (l'animation globale de app.css la remplace selon le réglage). */
     animation: modal-in calc(0.12s * var(--motion-scale, 1)) ease-out backwards;
   }
+  /* Grande fenêtre de travail : mêmes couches que les pages (fond layer-1, panneaux layer-2), filets et groupes lisibles. */
+  .modal--lead { --win-bg: var(--color-layer-1); --win-footer-bg: var(--color-layer-1); }
   .modal--modeless { z-index: var(--z-window); }
   .modal:focus { outline: none; }
   /* Centrage via `translate` (propriété individuelle) : `draggable` écrit `transform`, les deux se cumulent. */
@@ -365,6 +371,10 @@
     user-select: none;
     cursor: grab;
   }
+  .modal-titlebar--lead { align-items: flex-start; height: auto; padding: var(--sp-6) var(--sp-5) var(--sp-5) var(--sp-7); }
+  .modal-titlebar--lead .modal-titlebar-left { flex-direction: column; align-items: stretch; gap: var(--sp-1); }
+  .modal-titlebar--lead .modal-title { font-size: var(--fs-display); line-height: 1.3; }
+  .modal-titlebar--lead .modal-subtitle { font-size: var(--fs-body); }
   .modal-titlebar:active { cursor: grabbing; }
   .modal-titlebar-left {
     display: flex;
@@ -453,4 +463,5 @@
     background: var(--win-footer-bg);
     border-top: 1px solid var(--color-border);
   }
+  .modal--lead .modal-footer { padding-left: var(--sp-7); }
 </style>

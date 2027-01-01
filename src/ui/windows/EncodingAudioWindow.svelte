@@ -1,9 +1,6 @@
-<!-- EncodingAudioWindow.svelte — Encodage › Règles audio (Audio seul) : UNE section, sans coquille de navigation (voir windowsModel.ts, WINDOWS_CONTENT). -->
+<!-- EncodingAudioWindow.svelte — Encodage › Règles audio (voir AudioTab). -->
 <script lang="ts">
-  import WindowBody from "./WindowBody.svelte";
-  import AudioTab from "#components/encoding/AudioTab.svelte";
+  import Page from "#components/encoding/AudioTab.svelte";
 </script>
 
-<WindowBody dense steady>
-  <AudioTab />
-</WindowBody>
+<Page />

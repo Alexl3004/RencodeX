@@ -1,24 +1,24 @@
 <!--
-  AudioTab — Encodage › Règles audio, sur toute la largeur :
-    · le profil audio et ses actions, le débit des pistes converties, en deux cases égales ;
-    · deux chiffres clés cliquables (StatStrip) : « Règles » (une ligne par format d'origine) et « Effet sur vos fichiers »
-      (ce que deviennent les pistes gardées, une saison d'un coup).
-  Logique inchangée : mêmes appels à l'encodeur (règles, débit, profils).
+  AudioTab — Encodage › Règles audio : le profil et ce que deviennent les pistes gardées à gauche, une règle par format
+  d'origine à droite. Logique : appels à l'encodeur (règles, débit, profils).
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
-  import { Button, Field, Menu, MenuItem, Select, SettingPage, StatStrip, type StatCell } from "#components/base";
+  import { Button, Field, Menu, MenuItem, Select } from "#components/base";
   import AudioCodecTable from "./AudioCodecTable.svelte";
   import AudioEffect, { audioEffectRows } from "./AudioEffect.svelte";
-  import { codecUse, countFiles } from "#lib/encoding/audioEffectModel";
+  import { codecUse } from "#lib/encoding/audioEffectModel";
   import { showUndo } from "#lib/stores/app/notice.svelte";
-  import { windows } from "#lib/stores/app/windows.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { AudioCodec } from "#lib/stores/types";
-  import { audioCell, type AudioCell } from "#lib/ui/settingCells";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
+  import ServicePage from "#components/setting/service/ServicePage.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import {
     DEFAULT_SRC,
     KNOWN_CODECS,
+    TARGET_CODECS,
     activeAudioPresetId as findActiveAudioPresetId,
     anyReencode as hasReencodeRule,
     applyAction,
@@ -27,7 +27,7 @@
     type CodecSrc,
     type RuleAction,
   } from "#lib/stores/encoding/audioCodecTable";
-  import { Ellipsis } from "@lucide/svelte";
+  import { Ellipsis, Music } from "@lucide/svelte";
 
   let audioCodecRules = $derived(encoder.audioCodecRules);
   let audioBitrate = $derived(encoder.audioBitrate);
@@ -60,31 +60,20 @@
     ...allAudioPresets.map((p) => ({ value: p.id, label: p.builtin ? p.label : `${p.label} (perso)` })),
   ]);
 
-  /* ── Cases ──────────────────────────────────────────────────────────────── */
-  let cell = $state<AudioCell>("rules");
-  // Réglage choisi dans la palette ou la recherche : ouvre sa case avant que l'espace n'y défile.
-  $effect(() => {
-    const p = windows.pendingAnchor;
-    const id = p?.id === "encoding-audio" ? audioCell(p.anchor) : null;
-    if (id) untrack(() => { cell = id; });
+  /* ── En-tête et bilan ───────────────────────────────────────────────────── */
+  const head = $derived.by(() => {
+    const re = ALL.map((c) => rule(c.id)).filter((r) => r.action === "reencode");
+    const profile = active ? `Profil ${active.label}` : "Règles modifiées, sans profil";
+    if (!re.length) return { title: "Toutes les pistes audio sont copiées", detail: profile };
+    const targets = [...new Set(re.map((r) => r.targetCodec))];
+    const to = targets.length === 1 ? ` en ${TARGET_CODECS.find((t) => t.id === targets[0])?.label ?? targets[0]}` : "";
+    return {
+      title: `${re.length} format${re.length > 1 ? "s" : ""} audio sur ${ALL.length} ${re.length > 1 ? "sont convertis" : "est converti"}${to}`,
+      detail: `${profile}, ${audioBitrate} kb/s.${re.length < ALL.length ? " Les autres sont copiés tels quels." : ""}`,
+    };
   });
-  const cells = $derived.by((): StatCell<AudioCell>[] => {
-    const re = ALL.filter((c) => rule(c.id).action === "reencode").length;
-    const tracks = ready.flatMap((f) => f.tracks);
-    const copied = tracks.filter((t) => t.copy).length, conv = tracks.length - copied;
-    return [
-      {
-        id: "rules", label: "Règles", tone: re ? "ok" : "off",
-        value: re ? `${re} format${re > 1 ? "s" : ""} sur ${ALL.length} converti${re > 1 ? "s" : ""}` : "Tout est copié",
-        detail: re === ALL.length ? "Aucun n'est copié" : re ? "Les autres sont copiés tels quels" : "Aucun format converti",
-      },
-      {
-        id: "effect", label: "Effet sur vos fichiers", tone: tracks.length ? "ok" : "off",
-        value: tracks.length ? `${copied} copiée${copied > 1 ? "s" : ""}, ${conv} convertie${conv > 1 ? "s" : ""}` : ready.length ? "Aucune piste gardée" : "Aucun fichier prêt",
-        detail: ready.length ? `${tracks.length} piste${tracks.length > 1 ? "s" : ""} dans ${countFiles(ready)}` : "Ajoutez des fichiers à la file",
-      },
-    ];
-  });
+  const tracks = $derived(ready.flatMap((f) => f.tracks));
+  const copied = $derived(tracks.filter((t) => t.copy).length);
 
   let menu = $state<{ x: number; y: number } | null>(null);
   function openMenu(e: MouseEvent) {
@@ -114,51 +103,56 @@
   }
 </script>
 
-<SettingPage title="Règles audio" heading description="Copier chaque piste audio telle quelle, ou la convertir dans un autre format.">
-  <section class="au-top" aria-label="Profil et débit">
-    <div class="au-cell">
-      <span class="au-lbl">Profil</span>
-      <div class="au-line">
-        {#if naming}
-          <Field class="au-grow" placeholder={naming === "save" ? "Nom du profil" : "Nouveau nom"} bind:value={nameInput}
-            aria-label={naming === "save" ? "Nom du nouveau profil" : "Nouveau nom du profil"}
-            onkeydown={(e) => {
-              if (e.key === "Enter") confirmName();
-              if (e.key === "Escape") naming = null;
-            }} />
-          <span class="au-acts">
+<ServicePage label="Règles audio">
+  {#snippet header()}
+    <ServiceHeader title={head.title} detail={head.detail} color="var(--color-success)">
+      {#snippet mark()}<Music class="ico" />{/snippet}
+    </ServiceHeader>
+  {/snippet}
+  <ServiceGrid cols="aside">
+    <ServiceGrid cols="stack">
+      <ServicePanel title="Profil">
+        <ServiceRow label="Profil audio">
+          <Select size="md" class="w-48" value={activeId ?? CUSTOM} options={profileOptions}
+            onchange={(id) => { if (id !== CUSTOM) encoder.applyAudioPreset(id); }} aria-label="Profil audio" />
+        </ServiceRow>
+        <ServiceRow label="Débit des pistes converties" detail={anyReencode ? undefined : "Aucun format n'est converti"}>
+          <Select size="md" class="w-48" options={BITRATES} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} aria-label="Débit des pistes converties" disabled={!anyReencode} />
+        </ServiceRow>
+        <div class="acts">
+          {#if naming}
+            <Field class="grow" placeholder={naming === "save" ? "Nom du profil" : "Nouveau nom"} bind:value={nameInput}
+              aria-label={naming === "save" ? "Nom du nouveau profil" : "Nouveau nom du profil"}
+              onkeydown={(e) => {
+                if (e.key === "Enter") confirmName();
+                if (e.key === "Escape") naming = null;
+              }} />
             <Button variant="primary" disabled={!nameInput.trim()} onclick={confirmName}>{naming === "save" ? "Enregistrer" : "Renommer"}</Button>
             <Button variant="ghost" onclick={() => (naming = null)}>Annuler</Button>
-          </span>
-        {:else}
-          <Select class="au-grow" value={activeId ?? CUSTOM} options={profileOptions}
-            onchange={(id) => { if (id !== CUSTOM) encoder.applyAudioPreset(id); }} aria-label="Profil audio" />
-          <span class="au-acts">
+          {:else}
             <Button variant="secondary" disabled={!!active} title={active ? "Ces règles sont déjà celles de ce profil" : undefined} onclick={() => startNaming("save")}>Enregistrer comme profil…</Button>
             <Button variant="ghost" aria-label="Renommer ou supprimer le profil" title={active?.builtin ? "Un profil intégré ne se modifie pas" : "Renommer ou supprimer le profil"} disabled={!active || active.builtin} aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}>
               <Ellipsis class="ico" />
             </Button>
-          </span>
+          {/if}
+        </div>
+      </ServicePanel>
+      <ServicePanel title="Effet sur vos fichiers">
+        {#if ready.length > 0}
+          <dl class="nums">
+            <div><dt>Pistes copiées</dt><dd>{copied}</dd></div>
+            <div><dt>Converties</dt><dd>{tracks.length - copied}</dd></div>
+            <div><dt>Fichiers</dt><dd>{ready.length}</dd></div>
+          </dl>
         {/if}
-      </div>
-    </div>
-    <div class="au-cell">
-      <span class="au-lbl">Débit des pistes converties</span>
-      <div class="au-line" title={anyReencode ? undefined : "Aucun format n'est converti"}>
-        <Select class="au-grow" options={BITRATES} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} aria-label="Débit des pistes converties" disabled={!anyReencode} />
-      </div>
-    </div>
-  </section>
-
-  <StatStrip items={cells} label="Règles et effet" value={cell} onpick={(id) => (cell = id)}>
-    {#if cell === "rules"}
+        <AudioEffect files={ready} />
+      </ServicePanel>
+    </ServiceGrid>
+    <ServicePanel title="Règles par format" note={container === "mp4" ? "OPUS n'existe pas en MP4 : il n'est proposé qu'avec MKV" : "Copier chaque piste telle quelle, ou la convertir"}>
       <AudioCodecTable {sources} {use} rules={audioCodecRules} {container} bitrate={audioBitrate} onaction={setAction} ontarget={setTarget} />
-      {#if container === "mp4"}<p class="au-foot">OPUS n'existe pas en MP4 : il n'est proposé qu'avec MKV.</p>{/if}
-    {:else}
-      <AudioEffect files={ready} />
-    {/if}
-  </StatStrip>
-</SettingPage>
+    </ServicePanel>
+  </ServiceGrid>
+</ServicePage>
 
 {#if menu && active && !active.builtin}
   <Menu x={menu.x} y={menu.y} label="Actions du profil audio" onclose={() => (menu = null)}>
@@ -168,17 +162,9 @@
 {/if}
 
 <style>
-  /* Deux cases égales, séparées par un filet (même dessin que StatStrip). */
-  .au-top {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden;
-    background: var(--color-border); border: 1px solid var(--color-border); border-radius: var(--r-card);
-  }
-  .au-cell { min-width: 0; padding: var(--sp-5) var(--sp-6) var(--sp-6); background: var(--color-layer-1); }
-  .au-lbl { font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
-  .au-line { display: flex; gap: var(--sp-4); margin-top: var(--sp-3); }
-  .au-line :global(.au-grow) { flex: 1 1 0; width: auto; min-width: 0; }
-  /* Même largeur pour « Enregistrer comme profil… » et pour la saisie d'un nom : la liste ne bouge pas. */
-  .au-acts { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); width: calc(var(--ctl-h-lg) * 6); }
-  .au-foot { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  @container win (max-width: 760px) { .au-top { grid-template-columns: minmax(0, 1fr); } }
+  .acts { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-lg); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
+  .acts :global(.grow) { flex: 1 1 0; width: auto; min-width: 0; }
+  .nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-5); margin: 0 0 var(--sp-5); }
+  .nums dt { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .nums dd { margin: 0; font-size: var(--fs-display); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text); }
 </style>

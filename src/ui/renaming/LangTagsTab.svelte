@@ -1,9 +1,14 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow, SettingStats, Switch } from "#components/base";
-  import type { StatItem } from "#components/base/SettingStats.svelte";
+  import { untrack } from "svelte";
+  import { Badge, Button, Field, Select, Switch } from "#components/base";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
+  import ServicePage from "#components/setting/service/ServicePage.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   /**
-   * Nommage › Langues : règles ordonnées (la première qui correspond gagne) en liste lisible + éditeur de la règle
-   * choisie, test sur pistes simulées, alias de région, restauration des défauts.
+   * Nommage › Langues : en-tête (règles actives, tags, alias ; restauration des défauts), puis deux onglets. « Règles » :
+   * liste ordonnée (la première qui correspond gagne), règle choisie et test sur pistes simulées. « Alias de région ».
    * Toute modification passe par `prefs.setLangTagMapping` (assaini + persisté
    * + transmis au backend).
    */
@@ -16,7 +21,12 @@
     normalizeAliasKey,
   } from "#lib/stores/files/langTags";
   import type { LangTagMapping, LangTagWhen } from "#lib/stores/types";
-  import { GripVertical, Trash2, X, Plus, RotateCcw, ChevronDown, ChevronUp, Headphones, MessageSquare } from "@lucide/svelte";
+  import { nameExample } from "#lib/renaming/nameExample.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { langTagsTab } from "#lib/ui/settingCells";
+  import { LANGTAGS_TABS, type LangTagsTabId } from "#lib/ui/windowTabs";
+  import { Globe, GripVertical, Trash2, X } from "@lucide/svelte";
 
   const LANGS = [
     "fre",
@@ -31,6 +41,8 @@
     "rus",
   ];
   const REGIONS = ["FR", "CA", "BE", "CH"];
+  /** Bloc Langue du modèle de nom. */
+  const LANG_VAR = /\{audio(?::[^{}]*)?\}/;
   // Options des listes déroulantes : codes en majuscules ; « — » (valeur vide) = indifférent / aucune.
   const NONE = { value: "", label: "—" };
   const LANG_OPTIONS = LANGS.map((l) => ({ value: l, label: l.toUpperCase() }));
@@ -200,19 +212,40 @@
       mapping,
     ),
   );
-  // Direction B : chiffres clés au-dessus des onglets.
-  const stats = $derived.by((): StatItem[] => {
-    const rules = mapping.rules;
-    const on = rules.filter((r) => r.enabled).length;
-    const tags = new Set(rules.filter((r) => r.enabled && r.tag).map((r) => r.tag)).size;
-    const n = aliasEntries.length;
-    return [
-      { label: "Règles actives", value: `${on} / ${rules.length}`, detail: "La première qui correspond gagne", tone: on ? "ok" : "off" },
-      { label: "Tags différents", value: String(tags), detail: "Produits par les règles actives", tone: tags ? "ok" : "off" },
-      { label: "Alias de région", value: String(n), detail: "Reconnus dans les pistes", tone: n ? "ok" : "off" },
-      { label: "Règle choisie", value: sel ? sel.tag || "aucun tag" : "—", detail: sel ? `Règle ${selIndex + 1}${sel.enabled ? "" : " · désactivée"}` : "Aucune règle", tone: sel?.enabled ? "ok" : "off" },
-    ];
+  /** Le tag obtenu, placé dans le nom de l'exemple ; vide quand le modèle n'a pas de bloc Langue. */
+  const pvName = $derived.by(() => {
+    const tpl = encoder.namingTemplates[nameExample.kind];
+    return LANG_VAR.test(tpl) ? nameExample.render(tpl.replace(LANG_VAR, pvRaw)) + nameExample.ext : "";
   });
+
+  // ── En-tête et onglets ────────────────────────────────────────────────────
+
+  let tab = $state<LangTagsTabId>("rules");
+  // Réglage choisi dans la palette ou la recherche : ouvre son onglet avant que l'espace n'y défile.
+  $effect(() => {
+    const p = windows.pendingAnchor;
+    const id = p?.id === "renaming-langtags" ? langTagsTab(p.anchor) : null;
+    if (id) untrack(() => { tab = id; });
+  });
+  const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+  const head = $derived.by(() => {
+    const on = mapping.rules.filter((r) => r.enabled);
+    const off = mapping.rules.length - on.length;
+    const tags = new Set(on.filter((r) => r.tag).map((r) => r.tag)).size;
+    return {
+      ok: on.length > 0,
+      title: on.length ? plural(on.length, "règle choisit le tag de langue", "règles choisissent le tag de langue") : "Aucune règle active : pas de tag de langue",
+      detail: [plural(tags, "tag différent", "tags différents"), plural(aliasEntries.length, "alias de région", "alias de région"), off && plural(off, "règle désactivée", "règles désactivées")].filter(Boolean).join(", "),
+    };
+  });
+
+  /** Retour aux valeurs d'origine, confirmé dans l'en-tête. */
+  let confirmReset = $state(false);
+  function doReset() {
+    prefs.resetLangTagMapping();
+    confirmReset = false;
+    selectedId = null;
+  }
 
   function togglePvSub(l: string) {
     pvSubs = pvSubs.includes(l)
@@ -221,315 +254,198 @@
   }
 </script>
 
-<!-- Page à navigation : Règles (liste lisible + éditeur de la règle choisie) · Alias de région · Réinitialisation. -->
-<SettingPage title="Langues" nav="tabs" heading description="Le tag de langue du nom (VFF, VOSTFR, MULTI…), choisi d'après les pistes audio et sous-titres du fichier.">
-  {#snippet intro()}<SettingStats items={stats} label="Langues" />{/snippet}
-  <!-- Direction B : une carte par section ; Règles = liste | règle choisie, séparées par un filet. -->
-  <SettingGroup
-    boxed
-    fill
-    title="Règles"
-    description="{mapping.rules.length} règle{mapping.rules.length > 1 ? 's' : ''} · la première qui correspond gagne ; glissez pour réordonner."
-  >
-    <div class="ld sg-flush">
-      <!-- Liste : une phrase par règle. -->
-      <div class="ld-list">
-        <ol class="rl" aria-label="Règles de tag de langue">
-          {#each mapping.rules as rule, i (rule.id)}
-            <li
-              class="rl-row"
-              class:rl-row--off={!rule.enabled}
-              class:rl-row--on={i === selIndex}
-              class:rl-row--over={dragOver === i && dragFrom !== i}
-              class:rl-row--dragging={dragFrom === i}
-              ondragover={(e) => {
-                e.preventDefault();
-                dragOver = i;
-              }}
-              ondrop={() => onDrop(i)}
+<ServicePage label="Langues" idPrefix="langtags" tabs={LANGTAGS_TABS} {tab} ontab={(id) => (tab = id)}>
+  {#snippet header()}
+    <ServiceHeader title={head.title} detail={head.detail} color={head.ok ? "var(--color-success)" : "var(--color-warning)"}
+      alert={confirmReset ? { title: "Rétablir les règles et les alias d'origine ?", text: "Vos règles et vos alias personnalisés seront perdus.", tone: "warning" } : null}>
+      {#snippet mark()}<Globe class="ico" />{/snippet}
+      {#snippet actions()}
+        <Button title="Voir ce que deviennent des noms de votre choix" onclick={() => void windows.open({ id: "renaming-preview" })}>Essayer un nom…</Button>
+        <Button disabled={confirmReset} onclick={() => (confirmReset = true)}>Valeurs par défaut…</Button>
+      {/snippet}
+      {#snippet alertActions()}
+        <Button variant="danger" size="sm" onclick={doReset}>Rétablir</Button>
+        <Button size="sm" onclick={() => (confirmReset = false)}>Annuler</Button>
+      {/snippet}
+    </ServiceHeader>
+  {/snippet}
+
+  {#if tab === "rules"}
+    <ServiceGrid cols="third">
+      <ServicePanel title="Règles" note="La première qui correspond gagne. Glissez pour changer l'ordre.">
+        {#snippet actions()}<Button variant="primary" title="Ajoutée en bas : remontez-la avant les règles plus générales" onclick={addAndSelect}>Ajouter une règle</Button>{/snippet}
+      <ol class="rl" aria-label="Règles de tag de langue">
+        {#each mapping.rules as rule, i (rule.id)}
+          <li
+            class="rl-row"
+            class:rl-row--off={!rule.enabled}
+            class:rl-row--on={i === selIndex}
+            class:rl-row--over={dragOver === i && dragFrom !== i}
+            class:rl-row--dragging={dragFrom === i}
+            ondragover={(e) => {
+              e.preventDefault();
+              dragOver = i;
+            }}
+            ondrop={() => onDrop(i)}
+          >
+            <span
+              class="grip"
+              role="button"
+              tabindex="-1"
+              aria-label="Glisser pour réordonner"
+              draggable="true"
+              ondragstart={() => (dragFrom = i)}
+              ondragend={() => {
+                dragFrom = null;
+                dragOver = null;
+              }}><GripVertical class="ico-sm" />{i + 1}</span
             >
-              <span
-                class="grip"
-                role="button"
-                tabindex="-1"
-                aria-label="Glisser pour réordonner"
-                draggable="true"
-                ondragstart={() => (dragFrom = i)}
-                ondragend={() => {
-                  dragFrom = null;
-                  dragOver = null;
-                }}><GripVertical class="ico-sm" /></span
-              >
-              <Switch checked={rule.enabled} onchange={() => toggle(i)} label="Activer la règle {i + 1}" />
-              <Button variant="ghost" class="rl-main" onclick={() => (selectedId = rule.id)} aria-pressed={i === selIndex}>
-                <span class="rl-rank">{i + 1}</span>
-                <span class="rl-cond">{describe(rule.when)}</span>
-                <span class="rl-tag" class:rl-tag--empty={!rule.tag}>{rule.tag || "aucun tag"}</span>
-              </Button>
-            </li>
-          {/each}
-        </ol>
-        <div class="rl-foot">
-          <Button variant="primary" size="sm" onclick={addAndSelect}><Plus class="ico-sm" /> Ajouter une règle</Button>
-          <span class="rl-hint">Ajoutée en bas : remontez-la avant les règles plus générales.</span>
-        </div>
-      </div>
-
-      <!-- Éditeur de la règle choisie, puis le test des règles sur des pistes simulées. -->
-      <div class="ld-edit">
-        {#if sel}
-          {@const i = selIndex}
-          <header class="ed-head">
-            <span class="ed-kicker">Règle {i + 1}{sel.enabled ? "" : " · désactivée"}</span>
-            <span class="ed-title">{describe(sel.when)} → <span>{sel.tag || "aucun tag"}</span></span>
-          </header>
-          <div class="ed-grid">
-            <div class="ed-f">
-              <span class="ed-l">Langue audio</span>
-              <Select
-                size="sm"
-                aria-label="Langue audio, règle {i + 1}"
-                value={sel.when.audioLang ?? ""}
-                onchange={(v) => setWhen(i, "audioLang", v)}
-                options={[
-                  { value: "", label: "Peu importe" },
-                  ...LANGS.map((l) => ({ value: l, label: `${l.toUpperCase()} · ${langName(l)}` })),
-                  ...(sel.when.audioLang && !LANGS.includes(sel.when.audioLang) ? [{ value: sel.when.audioLang, label: sel.when.audioLang.toUpperCase() }] : []),
-                ]}
-              />
-            </div>
-            <div class="ed-f">
-              <span class="ed-l">Région</span>
-              <Select
-                size="sm"
-                aria-label="Région audio, règle {i + 1}"
-                value={sel.when.audioRegion ?? ""}
-                onchange={(v) => setWhen(i, "audioRegion", v)}
-                options={[{ value: "", label: "Peu importe" }, ...REGIONS.map((r) => ({ value: r, label: `${r} · ${regionName(r)}` }))]}
-              />
-            </div>
-            <div class="ed-f">
-              <span class="ed-l">Nombre d'audios</span>
-              <Select
-                size="sm"
-                aria-label="Nombre d'audios, règle {i + 1}"
-                value={sel.when.audioCount ?? ""}
-                onchange={(v) => setWhen(i, "audioCount", v as "one" | "many" | "")}
-                options={[{ value: "", label: "Peu importe" }, { value: "one", label: "Un seul" }, { value: "many", label: "Plusieurs" }]}
-              />
-            </div>
-            <div class="ed-f">
-              <span class="ed-l">Nombre de sous-titres</span>
-              <Select
-                size="sm"
-                aria-label="Nombre de sous-titres, règle {i + 1}"
-                value={sel.when.subsCount ?? ""}
-                onchange={(v) => setWhen(i, "subsCount", v as "none" | "one" | "many" | "")}
-                options={[{ value: "", label: "Peu importe" }, { value: "none", label: "Aucun" }, { value: "one", label: "Un seul" }, { value: "many", label: "Plusieurs" }]}
-              />
-            </div>
-            <div class="ed-f ed-f--wide">
-              <span class="ed-l">Sous-titres contenant</span>
-              <Field
-                size="sm"
-                mono
-                placeholder="ex. fre, eng"
-                aria-label="Sous-titres contenant, règle {i + 1}"
-                value={(sel.when.subsInclude ?? []).join(", ")}
-                onchange={(e) => setSubsInclude(i, e.currentTarget.value)}
-              />
-            </div>
-            <div class="ed-f ed-f--wide">
-              <span class="ed-l">Tag produit</span>
-              <Field
-                size="sm"
-                mono
-                class="font-bold"
-                value={sel.tag}
-                placeholder="aucun tag"
-                maxlength={32}
-                onchange={(e) => setTag(i, e.currentTarget.value)}
-                aria-label="Texte du tag, règle {i + 1}"
-              />
-            </div>
-          </div>
-          <div class="ed-actions">
-            <Button size="sm" disabled={i === 0} onclick={() => move(i, i - 1)}><ChevronUp class="ico-sm" /> Monter</Button>
-            <Button size="sm" disabled={i === mapping.rules.length - 1} onclick={() => move(i, i + 1)}><ChevronDown class="ico-sm" /> Descendre</Button>
-            <Button size="sm" variant="ghost" class="btn-del ed-del" onclick={() => remove(i)}><Trash2 class="ico-sm" /> Supprimer</Button>
-          </div>
-        {:else}
-          <p class="ed-empty">Aucune règle : ajoutez-en une.</p>
-        {/if}
-
-        <!-- Tester les règles : pistes simulées → tag produit (toutes règles confondues). -->
-        <section class="pv-box" aria-label="Tester les règles">
-          <span class="ed-kicker">Tester les règles</span>
-          <div class="pv-block" title="Pistes audio simulées">
-            <Headphones class="ico-sm pv-ico" />
-            {#each pvAudio as a, j}
-              <span class="pv-track">
-                <Select size="sm" bind:value={a.lang} aria-label="Langue" options={LANG_OPTIONS} />
-                <Select size="sm" bind:value={a.region} aria-label="Région" options={[NONE, ...REGION_OPTIONS]} />
-                {#if pvAudio.length > 1}
-                  <Button variant="ghost" size="sm" class="btn-del" onclick={() => (pvAudio = pvAudio.filter((_, k) => k !== j))} aria-label="Retirer la piste">
-                    <Trash2 class="ico-sm" />
-                  </Button>
-                {/if}
-              </span>
-            {/each}
-            <Button size="sm" variant="ghost" onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "" }])} aria-label="Ajouter une piste audio" title="Ajouter une piste audio">
-              <Plus class="ico-sm" />
+            <Switch checked={rule.enabled} onchange={() => toggle(i)} label="Activer la règle {i + 1}" />
+            <Button variant="ghost" class="rl-main" onclick={() => (selectedId = rule.id)} aria-pressed={i === selIndex}>
+              <span class="rl-cond">{describe(rule.when)}</span>
+              <span class="rl-tag" class:rl-tag--empty={!rule.tag}>{rule.tag || "aucun tag"}</span>
             </Button>
+          </li>
+        {/each}
+      </ol>
+      </ServicePanel>
+
+      {#if sel}
+        {@const i = selIndex}
+        <ServicePanel title="Règle {i + 1}" note="{describe(sel.when)} → {sel.tag || 'aucun tag'}{sel.enabled ? '' : ' (désactivée)'}">
+          <ServiceRow label="Langue audio">
+            <Select class="w-40" aria-label="Langue audio, règle {i + 1}" value={sel.when.audioLang ?? ""}
+              onchange={(v) => setWhen(i, "audioLang", v)}
+              options={[
+                { value: "", label: "Peu importe" },
+                ...LANGS.map((l) => ({ value: l, label: `${l.toUpperCase()} · ${langName(l)}` })),
+                ...(sel.when.audioLang && !LANGS.includes(sel.when.audioLang) ? [{ value: sel.when.audioLang, label: sel.when.audioLang.toUpperCase() }] : []),
+              ]} />
+          </ServiceRow>
+          <ServiceRow label="Région">
+            <Select class="w-40" aria-label="Région audio, règle {i + 1}" value={sel.when.audioRegion ?? ""}
+              onchange={(v) => setWhen(i, "audioRegion", v)}
+              options={[{ value: "", label: "Peu importe" }, ...REGIONS.map((r) => ({ value: r, label: `${r} · ${regionName(r)}` }))]} />
+          </ServiceRow>
+          <ServiceRow label="Nombre d'audios">
+            <Select class="w-40" aria-label="Nombre d'audios, règle {i + 1}" value={sel.when.audioCount ?? ""}
+              onchange={(v) => setWhen(i, "audioCount", v as "one" | "many" | "")}
+              options={[{ value: "", label: "Peu importe" }, { value: "one", label: "Un seul" }, { value: "many", label: "Plusieurs" }]} />
+          </ServiceRow>
+          <ServiceRow label="Nombre de sous-titres">
+            <Select class="w-40" aria-label="Nombre de sous-titres, règle {i + 1}" value={sel.when.subsCount ?? ""}
+              onchange={(v) => setWhen(i, "subsCount", v as "none" | "one" | "many" | "")}
+              options={[{ value: "", label: "Peu importe" }, { value: "none", label: "Aucun" }, { value: "one", label: "Un seul" }, { value: "many", label: "Plusieurs" }]} />
+          </ServiceRow>
+          <ServiceRow label="Sous-titres contenant">
+            <Field mono class="w-40" placeholder="ex. fre, eng" aria-label="Sous-titres contenant, règle {i + 1}"
+              value={(sel.when.subsInclude ?? []).join(", ")} onchange={(e) => setSubsInclude(i, e.currentTarget.value)} />
+          </ServiceRow>
+          <ServiceRow label="Tag produit">
+            <Field mono class="w-40 font-bold" value={sel.tag} placeholder="aucun tag" maxlength={32}
+              onchange={(e) => setTag(i, e.currentTarget.value)} aria-label="Texte du tag, règle {i + 1}" />
+          </ServiceRow>
+          <div class="foot">
+            <Button disabled={i === 0} onclick={() => move(i, i - 1)}>Monter</Button>
+            <Button disabled={i === mapping.rules.length - 1} onclick={() => move(i, i + 1)}>Descendre</Button>
+            <Button variant="danger" onclick={() => remove(i)}>Supprimer</Button>
           </div>
-          <div class="pv-block" title="Sous-titres simulés">
-            <MessageSquare class="ico-sm pv-ico" />
+        </ServicePanel>
+      {:else}
+        <ServicePanel title="Règle choisie" note="Aucune règle : ajoutez-en une."><span></span></ServicePanel>
+      {/if}
+
+      <ServicePanel title="Tester les règles" note="Des pistes simulées, toutes les règles">
+        {#each pvAudio as a, j}
+          <ServiceRow label="Piste audio {j + 1}" stacked>
+            <div class="pv-track">
+              <Select bind:value={a.lang} aria-label="Langue de la piste {j + 1}" options={LANG_OPTIONS} />
+              <Select bind:value={a.region} aria-label="Région de la piste {j + 1}" options={[NONE, ...REGION_OPTIONS]} />
+              {#if pvAudio.length > 1}
+                <Button variant="ghost" class="btn-del" onclick={() => (pvAudio = pvAudio.filter((_, k) => k !== j))} aria-label="Retirer la piste {j + 1}" title="Retirer la piste"><Trash2 class="ico-sm" /></Button>
+              {/if}
+            </div>
+          </ServiceRow>
+        {/each}
+        <ServiceRow label="Sous-titres" stacked>
+          <div class="pv-subs">
             {#each ["fre", "eng", "jpn"] as l}
-              <Button variant="ghost" size="sm" class={pvSubs.includes(l) ? "pill pill--on" : "pill"} aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</Button>
+              <Button size="sm" class={pvSubs.includes(l) ? "pill pill--on" : "pill"} aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</Button>
             {/each}
           </div>
-          <p class="pv-result">Tag produit <span class="pv-tag" class:pv-tag--empty={!pvRaw}>{pvRaw || "aucun tag"}</span></p>
-        </section>
-      </div>
-    </div>
-  </SettingGroup>
-
-  <SettingGroup boxed fill title="Alias de région" description="{aliasEntries.length} alias" padded>
-    <div class="alias-body">
-      <Note>
-        Reconnu tel quel dans le tag langue brut (<code>fr-ca</code>) ou comme mot entier dans le titre de la piste
-        (<code>VFQ</code>, <code>Québec</code>). Appliqué à la prochaine analyse des fichiers.
-      </Note>
-      <div class="alias-add">
-        <Field
-          size="sm"
-          mono
-          class="flex-1 min-w-40"
-          placeholder="Nouvel alias (ex. vfq)"
-          aria-label="Nouvel alias"
-          bind:value={newAlias.key}
-          onkeydown={(e) => e.key === "Enter" && addAlias()}
-        />
-        <Select size="sm" bind:value={newAlias.lang} aria-label="Langue de l'alias" options={LANG_OPTIONS} />
-        <Select size="sm" bind:value={newAlias.region} aria-label="Région de l'alias" options={REGION_OPTIONS} />
-        <Button size="sm" onclick={addAlias}><Plus class="ico-sm" /> Ajouter</Button>
-      </div>
-      <div class="aliases">
-        {#each aliasEntries as [key, a] (key)}
-          <span class="alias">
-            <code>{key}</code>
-            <Badge tone="muted">{a.lang.toUpperCase()}{a.region ? ` · ${a.region}` : ""}</Badge>
-            <Button variant="ghost" class="btn-chip-x btn-del" onclick={() => removeAlias(key)} aria-label={`Supprimer l'alias ${key}`} title="Supprimer"><X class="ico-sm" /></Button>
-          </span>
-        {/each}
-      </div>
-    </div>
-  </SettingGroup>
-
-  <SettingGroup boxed title="Réinitialisation">
-    <SettingRow title="Valeurs par défaut" description="Rétablit les règles et les alias d'origine. Vos règles personnalisées sont perdues.">
-      <Button onclick={() => prefs.resetLangTagMapping()}><RotateCcw class="ico" /> Réinitialiser règles et alias</Button>
-    </SettingRow>
-  </SettingGroup>
-</SettingPage>
+        </ServiceRow>
+        <div class="pv-result" role="status" aria-live="polite">
+          <span>Tag produit</span>
+          <strong class:pv-none={!pvRaw}>{pvRaw || "aucun tag"}</strong>
+          {#if pvName}<span>Dans le nom</span><span class="pv-name">{pvName}</span>
+          {:else}<span>Votre modèle de nom n'a pas de bloc Langue : le tag n'y apparaît pas.</span>{/if}
+        </div>
+        <div class="foot"><Button onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "" }])}>Ajouter une piste</Button></div>
+      </ServicePanel>
+    </ServiceGrid>
+  {:else}
+    <ServiceGrid cols="stack">
+      <ServicePanel title="Alias de région" note="Reconnu tel quel dans le tag de langue brut (fr-ca) ou comme mot entier dans le titre de la piste (VFQ, Québec). Appliqué à la prochaine analyse des fichiers.">
+        <div class="alias-add">
+          <Field mono class="flex-1 min-w-40" placeholder="Nouvel alias, par exemple vfq" aria-label="Nouvel alias" bind:value={newAlias.key} onkeydown={(e) => e.key === "Enter" && addAlias()} />
+          <span class="w-28"><Select bind:value={newAlias.lang} aria-label="Langue de l'alias" options={LANG_OPTIONS} /></span>
+          <span class="w-28"><Select bind:value={newAlias.region} aria-label="Région de l'alias" options={REGION_OPTIONS} /></span>
+          <Button disabled={!newAlias.key.trim()} onclick={addAlias}>Ajouter</Button>
+        </div>
+        <div class="aliases">
+          {#each aliasEntries as [key, a] (key)}
+            <span class="alias">
+              <code>{key}</code>
+              <Badge tone="muted">{a.lang.toUpperCase()}{a.region ? ` · ${a.region}` : ""}</Badge>
+              <Button variant="ghost" class="btn-chip-x btn-del" onclick={() => removeAlias(key)} aria-label={`Supprimer l'alias ${key}`} title="Supprimer"><X class="ico-sm" /></Button>
+            </span>
+          {/each}
+        </div>
+      </ServicePanel>
+    </ServiceGrid>
+  {/if}
+</ServicePage>
 
 <style>
-  code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); }
-
-  /* ── Règles : liste lisible + éditeur ──────────────────────────────────── */
-  .ld { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
-  .ld-list { min-height: 0; display: flex; flex-direction: column; }
-  /* Maquette L4-11 : règles dans une carte (couche 1, filet, rayon), lignes de 40 px. */
-  .rl { flex: 0 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--row-line); }
+  /* ── Règles ────────────────────────────────────────────────────────────── */
+  .rl { flex: 1 1 0; min-height: calc(var(--ctl-h-lg) * 9); overflow-y: auto; list-style: none; margin: var(--sp-5) 0 0; padding: 0; border-top: 1px solid var(--color-border); }
   .rl-row {
-    position: relative; display: flex; align-items: center; gap: var(--sp-3);
-    min-height: var(--ctl-h-lg); padding: 0 var(--sp-4) 0 var(--sp-4);
-    transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
+    position: relative; display: flex; align-items: center; gap: var(--sp-3); min-height: calc(var(--ctl-h-lg) + var(--sp-2)); padding: 0 var(--sp-4) 0 var(--sp-2);
+    border-bottom: 1px solid var(--color-border); transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
-  .rl-row + .rl-row { border-top: 1px solid var(--row-line); }
   .rl-row:hover { background: var(--row-hover); }
-  .rl-row--on, .rl-row--on:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
-  .rl-row--off .rl-cond, .rl-row--off .rl-tag { opacity: 0.5; }
+  .rl-row--on, .rl-row--on:hover { background: var(--row-selected); }
+  .rl-row--off .rl-cond, .rl-row--off .rl-tag { opacity: 0.6; }
   .rl-row--dragging { opacity: 0.4; }
   .rl-row--over { box-shadow: var(--sh-drop-before); }
   .rl-row :global(.btn.rl-main) {
-    flex: 1 1 auto; min-width: 0; height: var(--ctl-h-md);
-    display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
-    padding: 0 var(--sp-2); border: 0; background: transparent; box-shadow: none;
-    font-weight: 400; text-align: left;
+    flex: 1 1 auto; min-width: 0; height: auto; min-height: var(--ctl-h-lg); display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
+    padding: var(--sp-2); border: 0; background: transparent; box-shadow: none; font-weight: 400; text-align: left; white-space: normal;
   }
-  .rl-rank { flex: none; min-width: var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
-  .rl-cond { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body-lg); color: var(--color-text); }
+  .rl-cond { flex: 1 1 auto; min-width: 0; font-size: var(--fs-body); line-height: 1.35; color: var(--color-text); }
   .rl-tag { flex: none; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
-  .rl-tag--empty { font-weight: 400; color: var(--color-subtext2); }
-  .grip { display: inline-flex; cursor: grab; color: var(--color-subtext); opacity: 0.6; }
-  .grip:hover { opacity: 1; }
+  .rl-tag--empty { font-weight: 400; color: var(--color-subtext); }
+  .grip { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: var(--sp-7); cursor: grab; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .grip:hover { color: var(--color-text); }
   .grip:active { cursor: grabbing; }
-  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
-  .rl-hint { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .foot { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-top: auto; padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
 
-  .ld { gap: 0; }
-  .ld-edit {
-    box-sizing: border-box; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5);
-    padding: var(--sp-5); border-left: 1px solid var(--color-border);
-  }
-  .ed-head { display: flex; flex-direction: column; gap: var(--sp-1); }
-  .ed-kicker { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ed-title { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
-  .ed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-5); }
-  .ed-f { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
-  .ed-f--wide { grid-column: span 2; }
-  .ed-l { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ed-f :global(input), .ed-f :global(select), .ed-f :global(.select) { width: 100%; min-width: 0; }
-  .ed-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
-  .ed-actions :global(.btn.ed-del) { margin-left: auto; }
-  .ed-empty { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); }
-
-  /* ── Tester les règles ─────────────────────────────────────────────────── */
-  /* « Tester les règles » : titre 14/600 au-dessus d'un filet, comme une carte dans la carte de l'éditeur. */
-  .pv-box { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
-  .pv-box > .ed-kicker { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .pv-block { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
-  :global(.pv-ico) { color: var(--color-subtext); }
-  .pv-track { display: inline-flex; align-items: center; gap: var(--sp-2); }
-  /* Le Select se dimensionne sur son conteneur : sans largeur mini, « FRE » est tronqué dans la ligne qui passe à la ligne. */
-  .pv-track :global(.select) { min-width: calc(var(--ctl-h-md) * 2); }
-  .pv-result { margin: 0; display: flex; align-items: baseline; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
-  /* Pastilles à bascule = <Button> : mêmes mesures qu'avant (filet, champ, police normale). */
-  .pv-block :global(.btn.pill) {
-    padding: var(--sp-1) var(--sp-4);
-    min-height: var(--ctl-h-sm);
-    font-size: var(--fs-xs);
-    font-weight: 400;
-    border-radius: var(--r-ctl);
-    border: 1px solid var(--color-border2);
-    background-color: var(--color-field);
-    color: var(--color-subtext);
-  }
-  .pv-block :global(.btn.pill:hover) { color: var(--color-text); }
-  .pv-block :global(.btn.pill--on),
-  .pv-block :global(.btn.pill--on:hover) { color: var(--color-text); background-color: var(--color-border2); }
-  .pv-tag { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); line-height: 1.2; }
-  .pv-tag--empty { font-size: var(--fs-sm); font-weight: 400; color: var(--color-subtext); }
-
-  @container win (max-width: 900px) {
-    .ld { grid-template-columns: minmax(0, 1fr); height: auto; }
-    .rl { flex: none; }
-    .ld-edit { border-left: 0; border-top: 1px solid var(--color-border); }
-  }
+  /* ── Test ──────────────────────────────────────────────────────────────── */
+  .pv-track { display: flex; gap: var(--sp-3); }
+  .pv-track :global(.select) { flex: 1 1 0; min-width: 0; }
+  .pv-subs { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+  .pv-subs :global(.btn.pill--on), .pv-subs :global(.btn.pill--on:hover) { background-color: var(--row-selected); border-color: var(--color-accent); }
+  .pv-result { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-5) 0; border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .pv-result strong { margin-bottom: var(--sp-4); font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.25; color: var(--color-text); }
+  .pv-result strong.pv-none { font-weight: 400; color: var(--color-subtext); }
+  .pv-name { font-size: var(--fs-sm); overflow-wrap: anywhere; color: var(--color-text); }
 
   /* ── Alias ─────────────────────────────────────────────────────────────── */
-  .alias-body { display: flex; flex-direction: column; gap: min(var(--win-gap, var(--sp-5)), var(--sp-5)); }
-  .aliases { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+  .alias-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-5) 0; }
+  .aliases { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
   .alias {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-3);
-    padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
-    border-radius: var(--r-ctl);
-    background: var(--color-field);
-    border: 1px solid var(--color-border2);
-    font-size: var(--fs-xs);
+    display: inline-flex; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-md); padding: 0 var(--sp-2) 0 var(--sp-4);
+    border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field); font-size: var(--fs-sm);
   }
-  .alias-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+  code { font-family: var(--font-mono); font-size: var(--fs-sm); }
 </style>

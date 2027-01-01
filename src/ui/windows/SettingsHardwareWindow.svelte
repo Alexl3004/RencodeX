@@ -1,9 +1,6 @@
-<!-- SettingsHardwareWindow.svelte — Paramètres › Matériel : lecture seule, rien n'est réglable ici. -->
+<!-- SettingsHardwareWindow.svelte — Paramètres › Matériel : lecture seule (voir HardwareTab). -->
 <script lang="ts">
-  import WindowBody from "./WindowBody.svelte";
-  import HardwareTab from "#components/setting/HardwareTab.svelte";
+  import Page from "#components/setting/HardwareTab.svelte";
 </script>
 
-<WindowBody dense>
-  <HardwareTab />
-</WindowBody>
+<Page />

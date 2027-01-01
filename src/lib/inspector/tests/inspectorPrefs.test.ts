@@ -31,11 +31,11 @@ describe("inspectorWidthBounds", () => {
 
 describe("défaut et bornage", () => {
   it("défaut et bornage", () => {
-    // défaut 540, borné par la fenêtre
+    // défaut 420, borné par la fenêtre
     {
       expect(defaultInspectorWidth(1366)).toBe(INSPECTOR_DEFAULT_WIDTH);
-      expect(defaultInspectorWidth(1100)).toBe(540);
-      expect(defaultInspectorWidth(1000)).toBe(500);
+      expect(defaultInspectorWidth(1100)).toBe(420);
+      expect(defaultInspectorWidth(1000)).toBe(420);
       expect(defaultInspectorWidth(700)).toBe(420);
     }
     // clamp : arrondi, bornes, non fini → défaut
@@ -43,12 +43,12 @@ describe("défaut et bornage", () => {
       expect(clampInspectorWidth(500.6, 1366)).toBe(501);
       expect(clampInspectorWidth(100, 1366)).toBe(420);
       expect(clampInspectorWidth(5000, 1366)).toBe(683);
-      expect(clampInspectorWidth(NaN, 1366)).toBe(540);
-      expect(clampInspectorWidth("x" as unknown as number, 1366)).toBe(540);
+      expect(clampInspectorWidth(NaN, 1366)).toBe(420);
+      expect(clampInspectorWidth("x" as unknown as number, 1366)).toBe(420);
     }
     // resolve : null → défaut ; sinon réglage borné
     {
-      expect(resolveInspectorWidth({ width: null, autoOpenInfos: true }, 1366)).toBe(540);
+      expect(resolveInspectorWidth({ width: null, autoOpenInfos: true }, 1366)).toBe(420);
       expect(resolveInspectorWidth({ width: 720, autoOpenInfos: true }, 1920)).toBe(720);
       expect(resolveInspectorWidth({ width: 720, autoOpenInfos: true }, 1100)).toBe(550);
     }

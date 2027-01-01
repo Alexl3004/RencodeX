@@ -5,6 +5,8 @@
 export const QUEUE_VIEWS_STORAGE_KEY = "rencodex.queueViews.collapsed";
 /** En dessous de cette largeur de fenêtre (px), la colonne de vues est repliée d'office ; le rail reste visible. */
 export const QUEUE_VIEWS_MIN_WIDTH = 1100;
+/** En dessous de celle-ci (px), la colonne ne montre que les affiches. */
+export const QUEUE_VIEWS_TEXT_MIN_WIDTH = 1320;
 
 /** Colonne affichée ? Choix de l'utilisateur ET place suffisante. Pur : testable. */
 export function queueViewsShown(collapsed: boolean, viewportWidth: number): boolean {
@@ -23,6 +25,11 @@ class QueueViewsStore {
   /** Assez de place pour afficher la colonne : le bouton de repli n'a de sens qu'à partir de là. */
   get roomy(): boolean {
     return this.viewportWidth >= QUEUE_VIEWS_MIN_WIDTH;
+  }
+
+  /** Affiches seules : fenêtre trop étroite pour les titres. */
+  get narrow(): boolean {
+    return this.viewportWidth < QUEUE_VIEWS_TEXT_MIN_WIDTH;
   }
 
   constructor() {

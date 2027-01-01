@@ -11,6 +11,8 @@
   import { revealPath } from "#lib/revealPath";
   import { Check } from "@lucide/svelte";
   import { Button, Field, Select } from "#components/base";
+  import Sides from "#components/fiche/Sides.svelte";
+  import { inFiche } from "#components/fiche/ficheContext";
   import ConfigRow from "./ConfigRow.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import DetailsFold from "./DetailsFold.svelte";
@@ -188,6 +190,7 @@
     e.preventDefault();
   }
 
+  const fiche = inFiche();
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -235,12 +238,20 @@
   {/if}
   {@render settings()}
 {:else}
-  <div bind:this={rootEl}>
+  {#snippet checks()}
+        {#each passed as g (g.id)}
+          <p class="vg">{g.label}</p>
+          {#each g.checks as c (c.id)}<ConfigRow label={VERIFY_CHECK_LABEL[c.id] ?? c.id} value={c.actual || c.message} title={c.message} />{/each}
+        {/each}
+  {/snippet}
+  {#snippet verdict()}
     <TracksHead title={head.title} note={head.note} />
     {#each bad as c (c.id)}
       <div class="vp" title={c.message}><b>{problemTitle(c)}</b><small class={c.status === "failed" ? "vp-e" : "vp-w"}>{problemText(c)}</small></div>
     {/each}
 
+  {/snippet}
+  {#snippet outcome()}
     <dl class="vf">
       {#each facts as f (f.label)}<div title={f.title}><dt>{f.label}</dt><dd class={f.warn ? "vf-w" : ""}>{f.value}</dd></div>{/each}
     </dl>
@@ -298,24 +309,35 @@
       {/if}
     </ConfigSection>
 
-    {#if passedCount > 0}
-      <DetailsFold title="Contrôles réussis" aside={String(passedCount)}>
-        {#each passed as g (g.id)}
-          <p class="vg">{g.label}</p>
-          {#each g.checks as c (c.id)}<ConfigRow label={VERIFY_CHECK_LABEL[c.id] ?? c.id} value={c.actual || c.message} title={c.message} />{/each}
-        {/each}
-      </DetailsFold>
-    {/if}
+  {/snippet}
+  {#snippet ending()}
     <div class="va va--end">
       <Button size="md" variant="secondary" onclick={reveal} disabled={!destination} title="Afficher le fichier encodé dans l'Explorateur">Ouvrir le dossier</Button>
       <Button size="md" variant="ghost" onclick={copyReport} title="Copier le rapport en texte brut">
         {#if copied}<span class="swap-in"><Check class="ico" aria-hidden="true" /> Copié</span>{:else}Copier le rapport{/if}
       </Button>
     </div>
-  </div>
+  {/snippet}
+  {#if fiche}
+    <!-- Fiche détaillée : les contrôles à gauche, tous visibles ; la qualité et les actions à droite. -->
+    <div class="vfiche" bind:this={rootEl}>
+      <Sides>
+        {#snippet left()}{@render verdict()}{@render checks()}{/snippet}
+        {#snippet right()}{@render outcome()}{@render ending()}{/snippet}
+      </Sides>
+    </div>
+  {:else}
+    <div bind:this={rootEl}>
+      {@render verdict()}
+      {@render outcome()}
+      {#if passedCount > 0}<DetailsFold title="Contrôles réussis" aside={String(passedCount)}>{@render checks()}</DetailsFold>{/if}
+      {@render ending()}
+    </div>
+  {/if}
 {/if}
 
 <style>
+  .vfiche { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   /* Un point à vérifier, ou un fichier à vérifier : son nom, ce qui ne va pas dessous. */
   .vp, div > :global(.btn.vp) { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); line-height: 1.42; }
   div > :global(.btn.vp--go) { width: 100%; height: auto; border-radius: 0; font-weight: 400; text-align: left; white-space: normal; }

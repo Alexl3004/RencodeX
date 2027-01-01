@@ -25,6 +25,8 @@
   interface TabItem {
     id: string;
     label: string;
+    /** Compteur affiché après le libellé. */
+    count?: number;
     disabled?: boolean;
     /** Infobulle (raccourci, ou raison pour laquelle l'onglet est indisponible). */
     title?: string;
@@ -146,7 +148,7 @@
       tabindex={t.id === stopId ? 0 : -1}
       onclick={() => select(t)}
     >
-      <span class="tab-label">{t.label}</span>
+      <span class="tab-label">{t.label}{#if t.count !== undefined}<span class="tab-count">{t.count}</span>{/if}</span>
     </button>
   {/each}
   {#if ind}
@@ -190,6 +192,11 @@
     border-radius: 0;
   }
   .tab:hover { color: var(--color-text); }
+  .tab-label { display: inline-flex; align-items: center; gap: var(--sp-3); }
+  .tab-count {
+    min-width: var(--sp-6); padding: var(--sp-1) var(--sp-3); border-radius: var(--radius-full); box-sizing: border-box;
+    background: var(--color-layer-3); font-size: var(--fs-xs); line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums;
+  }
   /* Appui : le libellé s'atténue (Pivot WinUI) ; le trait de l'onglet actif ne bouge pas. */
   .tab:active:not(.tab--off) { color: var(--color-subtext); }
   /* Variante bandeau : mêmes fond / hauteur / filet que l'en-tête du tableau, onglets alignés à gauche (Pivot Windows 11). */

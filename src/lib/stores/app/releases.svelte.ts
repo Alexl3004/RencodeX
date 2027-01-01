@@ -1,8 +1,9 @@
 // releases.svelte.ts — état de l'espace « Sorties » : listes lues, copie locale, semaine, filtres, titres suivis et masqués.
 //
-// Deux lectures indépendantes, seulement si l'espace est ouvert : séries et films auprès du Worker, au plus une fois par
+// Deux lectures indépendantes, si l'espace est ouvert ou si ce PC est relié au Worker : séries et films auprès du Worker, au plus une fois par
 // heure ; animes auprès d'AniList, au plus toutes les six heures. Si l'une échoue, ses dernières sorties restent
-// affichées. Les titres suivis et ce qui est masqué restent sur ce PC : rien n'est envoyé.
+// affichées. Les titres suivis et ce qui est masqué restent sur ce PC. Seul le PC relié au Worker lui envoie la liste
+// des animes, pour Discord (calendarSync.svelte.ts).
 // Lecteurs et stockage injectables : testable sans réseau.
 
 import { SvelteDate } from "svelte/reactivity";
@@ -111,6 +112,9 @@ export class ReleasesStore {
 
   get loaded(): boolean { return this.#list !== null; }
   get updatedAt(): number | null { return this.#list?.updatedAt ?? null; }
+  /** Animes lus chez AniList, sans filtre, et moment de cette lecture (0 : jamais). */
+  get anime(): Release[] { return (this.#list?.entries ?? []).filter((r) => r.source === "anime"); }
+  get animeAt(): number { return this.#animeAt; }
   get now(): number { return this.#now.getTime(); }
 
   count(day: string): number { return this.byDay.get(day)?.length ?? 0; }
@@ -161,7 +165,7 @@ export class ReleasesStore {
   async #readList(): Promise<ReleaseList> {
     const list = parseReleases(await this.fetcher());
     if (!list) throw new Error("réponse inattendue");
-    // Les animes du Worker servent au bot Discord : moins complets, et sans identifiant AniList.
+    // Un Worker pas encore mis à jour y joint ses propres animes, sans identifiant AniList.
     return { ...list, entries: list.entries.filter((r) => r.source !== "anime") };
   }
 

@@ -4,9 +4,9 @@
 // Ce qui est persisté ICI : la largeur choisie par l'utilisateur (globale, tous lancements).
 // Ce qui ne l'est PAS : l'onglet actif (mémoire du lancement, voir inspector.store).
 //
-// Largeur : défaut 540 px, minimum 420 px, maximum 50 % de la fenêtre (la liste n'impose plus de largeur minimale,
+// Largeur : défaut 420 px, minimum 420 px, maximum 50 % de la fenêtre (la liste n'impose plus de largeur minimale,
 // mais on lui garde au moins LIST_MIN_WIDTH quand la fenêtre est à sa taille minimale : voir le test « fenêtre minimale »).
-// Plus de seuil « fenêtre étroite » : le défaut est simplement borné par la fenêtre (à 1100 px : 540 ≤ 550).
+// Plus de seuil « fenêtre étroite » : le défaut est simplement borné par la fenêtre (à 1100 px : 420 ≤ 550).
 //
 // On stocke la largeur DEMANDÉE (non bornée par la fenêtre courante) : réduire puis
 // ré-agrandir la fenêtre ne perd pas le réglage. Le bornage se fait à la lecture.
@@ -20,7 +20,7 @@ export const INSPECTOR_PREFS_KEY = KEY;
 /** Largeur minimale de l'inspecteur (c'est aussi le minimum absolu d'une valeur stockée). */
 export const INSPECTOR_MIN_WIDTH = 420;
 /** Largeur par défaut (bornée par la fenêtre si celle-ci est très étroite). */
-export const INSPECTOR_DEFAULT_WIDTH = 540;
+export const INSPECTOR_DEFAULT_WIDTH = 420;
 /** Part maximale de la fenêtre occupée par l'inspecteur. */
 export const INSPECTOR_MAX_RATIO = 0.5;
 /** Maximum absolu d'une valeur stockée (fenêtres très larges) ; l'affichage est borné par INSPECTOR_MAX_RATIO. */
@@ -54,7 +54,7 @@ export function inspectorWidthBounds(viewportWidth: number): { min: number; max:
   return { min: INSPECTOR_MIN_WIDTH, max: Math.min(INSPECTOR_MAX_WIDTH, Math.max(INSPECTOR_MIN_WIDTH, max)) };
 }
 
-/** Défaut pour cette fenêtre : 540 px, borné. Valeur de fenêtre invalide → fenêtre supposée de 1366 px. */
+/** Défaut pour cette fenêtre : 420 px, borné. Valeur de fenêtre invalide → fenêtre supposée de 1366 px. */
 export function defaultInspectorWidth(viewportWidth: number): number {
   const { min, max } = inspectorWidthBounds(viewportWidth);
   return Math.min(max, Math.max(min, INSPECTOR_DEFAULT_WIDTH));

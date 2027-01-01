@@ -27,11 +27,12 @@
   import ConfigApplyDetails from "./ConfigApplyDetails.svelte";
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
   import ConfigRow from "./ConfigRow.svelte";
+  import { inFiche } from "#components/fiche/ficheContext";
   import ConfigSection from "./ConfigSection.svelte";
   import DetailsFold from "./DetailsFold.svelte";
 
   /** Lignes toujours visibles : vidéo et vitesse ; le reste est replié. */
-  const SHOWN = 2;
+  const SHOWN = inFiche() ? Infinity : 2;
 
   const multiFiles = $derived.by<AppFile[]>(() => {
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));

@@ -10,9 +10,9 @@
   Clic, Ctrl/Maj+clic, double-clic, menu contextuel : gestionnaires de FileTable, les MÊMES que pour les lignes.
 -->
 <script lang="ts">
-  import { splitFromEpisode, splitMiddle } from "#lib/fileTable/middleTrim";
+  import { episodeMark, tileTitle } from "#lib/fileTable/middleTrim";
   import { fadeIn } from "#lib/actions/fadeIn";
-  import { Captions, Check, CircleCheck, CircleX, ImageOff, TriangleAlert, Volume2 } from "@lucide/svelte";
+  import { Captions, Check, ImageOff, Volume2 } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
   import { Button } from "#components/base";
   import Loader from "#components/Loader.svelte";
@@ -52,13 +52,11 @@
     variant?: "cards" | "tiles";
     /** File groupée par œuvre : le titre est dans l'en-tête du bloc, le nom part de l'épisode. */
     workGrouped?: boolean;
-    /** Titre dans les lignes › Épisode : une ligne sous le nom (réservée même vide, pour garder des cellules égales). */
-    showEpisodeTitle?: boolean;
     onclick: (e: MouseEvent, file: AppFile) => void;
     ondblclick: (e: MouseEvent, file: AppFile) => void;
     oncontextmenu: (e: MouseEvent, file: AppFile) => void;
   };
-  let { file, isCurrentEncoding, isPending, isFocused, tabStop = false, variant = "cards", workGrouped = false, showEpisodeTitle = false, onclick, ondblclick, oncontextmenu }: Props = $props();
+  let { file, isCurrentEncoding, isPending, isFocused, tabStop = false, variant = "cards", workGrouped = false, onclick, ondblclick, oncontextmenu }: Props = $props();
 
   const selected = $derived(
     encoder.selectedForEncoding.has(file.path) || encoder.selectedForState.has(file.path) || encoder.selectedForExtraction.has(file.path),
@@ -81,21 +79,20 @@
   /** Fichier prêt : taille de sortie estimée (« 1,7 Go → ≈ 0,8 Go »), détail et base de calcul dans l'infobulle. */
   const estimate = $derived(fileEstimates.forFile(file));
   const name = $derived(file.output_name + file.output_ext);
-  // Coupé au milieu : la tête (titre) cède la place en premier, la fin du nom (épisode, langue…) reste lisible.
-  // Groupée par œuvre : nom à partir de l'épisode, une seule coupe (à droite), extension visible.
-  const nameParts = $derived(workGrouped ? splitFromEpisode(name, file.cleaned?.season_episode) : splitMiddle(name, file.cleaned?.season_episode));
-  const fromEpisode = $derived(workGrouped && !name.startsWith(nameParts.head));
-  // Le nom affiché commence par l'épisode (coupé dessus, ou nom qui commence déjà par lui) : ne pas le répéter en méta.
-  const leadsWithEpisode = $derived(
-    workGrouped && nameParts.head.toLowerCase().startsWith((file.cleaned?.season_episode ?? "").trim().toLowerCase() || "\u0000"),
-  );
-  // La durée est posée en badge sur l'image (« 23:40 ») : la méta ne la répète pas.
-  const meta = $derived(tileMeta({ ...file, duration_secs: 0 }, leadsWithEpisode));
+  /** Bande : repère du fichier en tête, le reste dessous (le nom complet est dans l'infobulle). */
+  const title = $derived(tileTitle(name, file.cleaned?.season_episode, workGrouped, episodeTitleOf(file.filename, file.cleaned)));
+  const mark = $derived(episodeMark(file.cleaned?.season_episode));
+  const meta = $derived(tileMeta({ ...file, duration_secs: 0 }, true));
   /** Durée du fichier en horloge (« 23:40 », « 1:05:12 ») pour le badge de l'image. */
   const durationBadge = $derived(durationClock(file.duration_secs));
   /** Prêt avec estimation : ligne « Prêt … ≈ −55 % » (même lecture que la colonne État de la liste). */
   const readyGain = $derived(file.status === "ready" && !isPending && estimate?.kind === "encode" ? formatGain(estimate.gainPct) : null);
-  const epTitle = $derived(showEpisodeTitle ? episodeTitleOf(file.filename, file.cleaned) : "");
+  /** Terminé sans alerte : gain réel, sorti de l'état pour s'aligner sur les gains estimés. */
+  const doneGain = $derived.by(() => {
+    if (file.status !== "done" || !file.result || file.result.size_guard?.video_kept || shownSignal) return null;
+    const g = sizeDeltaText(file.result.original_mb, file.result.encoded_mb);
+    return g === "—" ? null : g;
+  });
 
   // Signal d'alerte : même calcul et même priorité que la ligne de liste (FileListRow).
   const settings = $derived(encoder.fileSettings(file));
@@ -177,7 +174,26 @@
   /** Tailles comme la colonne Taille de la liste : sans décimale sous 1 Go (« 1,35 Go → ≈ 606 Mo »). */
   const sizeFrom = $derived(estimate?.kind === "encode" ? formatSize(estimate.sourceMb, 0) : file.size_mb > 0 ? formatSize(file.size_mb, 0) : "");
 
+  /** Bande : « 237 → ≈ 193 Mo » (unité écrite une fois si c'est la même). `long` : la source cède la place en case étroite. */
+  const sizes = $derived.by(() => {
+    const to = estimate?.kind === "encode" ? formatSize(estimate.expectedMb, 0) : doneGain && file.result ? formatSize(file.result.encoded_mb, 0) : null;
+    if (!to) return null;
+    const unit = to.slice(-3);
+    const from = sizeFrom || formatSize(file.result?.original_mb ?? file.size_mb, 0);
+    const same = from.endsWith(unit);
+    return { from: same ? from.slice(0, -unit.length) : from, to: estimate?.kind === "encode" ? `≈\u00a0${to}` : to, long: !same };
+  });
+
   const percent = $derived(isCurrentEncoding && encoder.progress ? Math.max(0, Math.min(100, encoder.progress.percent)) : null);
+
+  /** Une image est affichée (affiche ou capture) : sinon le texte posé dessus reprend les couleurs du fond. */
+  const hasImage = $derived(!!posterUrl || thumb?.status === "ok");
+  const failure = $derived(fileFailure(file));
+  /** Barre d'une vignette : avancement pendant l'encodage, part de la taille source restante une fois terminé ; rien avant. */
+  const barPart = $derived.by((): number | null => {
+    if (percent !== null) return percent / 100;
+    return doneGain && file.result && file.result.original_mb > 0 ? Math.min(1, file.result.encoded_mb / file.result.original_mb) : null;
+  });
 
   /** Demande la vignette quand la tuile entre à l'écran (fichier analysé) ; annule si elle en sort avant son tour. */
   function visible(node: HTMLElement) {
@@ -197,7 +213,7 @@
 
 <Button
   variant="ghost"
-  class="tile {variant === 'tiles' ? 'tile--v' : ''} {selected ? 'tile--sel' : ''} {isFocused ? 'tile--focus' : ''} {isCurrentEncoding ? 'tile--run' : ''} {justDone ? 'tile--done' : ''} {rowFlash.has(file.path) ? 'tile--hit' : ''} {isCurrentEncoding && encoder.paused ? 'tile--paused' : ''} {edge ? `tile--edge-${edge}` : ''}"
+  class="tile {variant === 'tiles' ? 'tile--v' : 'tile--band'} {selected ? 'tile--sel' : ''} {isFocused ? 'tile--focus' : ''} {isCurrentEncoding ? 'tile--run' : ''} {justDone ? 'tile--done' : ''} {rowFlash.has(file.path) ? 'tile--hit' : ''} {isCurrentEncoding && encoder.paused ? 'tile--paused' : ''} {edge ? `tile--edge-${edge}` : ''}"
   data-file-path={file.path}
   tabindex={tabStop ? 0 : -1}
   aria-pressed={selected}
@@ -206,13 +222,13 @@
   ondblclick={(e) => ondblclick(e, file)}
   oncontextmenu={(e) => oncontextmenu(e, file)}
 >
-  <span class="tile-img" use:visible>
+  <span class={["tile-img", !hasImage && "tile-img--none"]} use:visible>
     {#if posterUrl}
       <img use:fadeIn src={posterUrl} alt="" draggable="false" loading="lazy" onerror={() => (failedPoster = posterUrl)} />
     {:else if thumb?.status === "ok"}
       <img use:fadeIn class:tile-veiled={spoilerGuard.blur} src={thumb.src} alt="" draggable="false" />
     {:else if thumb?.status === "error"}
-      <ImageOff class="tile-ph" aria-hidden="true" />
+      {#if variant === "tiles"}<!-- le repère est déjà posé sur l'image -->{:else if mark}<span class="tile-mark" aria-hidden="true">{mark}</span>{:else}<ImageOff class="tile-ph" aria-hidden="true" />{/if}
     {:else if thumb?.status === "loading"}
       <Loader size={14} stroke={2} color="var(--color-subtext)" />
     {/if}
@@ -229,49 +245,86 @@
         {#if codecBadgeText}<span class="tile-badge tile-badge--codec"><span class="sr-only">Codec </span>{codecBadgeText}</span>{/if}
       </span>
     {/if}
-    {#if durationBadge && percent === null}
+    {#if durationBadge && (percent === null || variant === "tiles")}
       <span class="tile-dur"><span class="sr-only">Durée </span>{durationBadge}</span>
     {/if}
-    {#if percent !== null}
+    {#if variant === "tiles"}
+      <span class="tile-ov">
+        <span class="tile-head">{title.head}</span>
+        <span class="tile-sub">{title.sub || "\u00a0"}</span>
+      </span>
+      {#if badge}
+        <span class="tile-state tile-pill {inSelMode && selectable ? 'tile-pill--shift' : ''} {justDone && badge.tone === 'success' ? 'anim-done-in' : ''}" title={badge.title}>
+          <span class="tile-dot tile-state--{badge.tone}" aria-hidden="true"></span>
+          <span class="tile-state-text">{doneGain ? "Terminé" : badge.text}</span>
+        </span>
+      {/if}
+    {:else if percent !== null}
       <span class="tile-prog" role="progressbar" aria-label="Encodage" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(percent)}>
         <span class="tile-prog-fill progress-fill" style:transform="scaleX({percent / 100})"></span>
       </span>
     {/if}
   </span>
+  {#if variant === "cards"}
+  <!-- Bande (maquette du 2027-01-01) : repère, sous-titre, tailles et gain, état et langues. -->
   <span class="tile-body">
-    <span class={["tile-name", fromEpisode && "tile-name--ep"]} title={name}><span class="tile-name-head">{nameParts.head}</span>{#if nameParts.tail}<span class="tile-name-tail">{nameParts.tail}</span>{/if}</span>
-    {#if showEpisodeTitle}<span class="tile-ep" title={epTitle || undefined}>{epTitle || "\u00a0"}</span>{/if}
-    <!-- Ligne 2 : tailles (source → sortie estimée). -->
+    <span class="tile-top">
+      <span class="tile-head">{title.head}</span>
+      <span class="tile-sub">{title.sub || "\u00a0"}</span>
+    </span>
     <span class="tile-meta tile-meta--size">
       <span class="tile-info" title={estimate ? estimateTitle(estimate) : undefined}>
-        {sizeFrom || "\u00a0"}{#if estimate?.kind === "encode"}<span class="tile-size-arrow" aria-hidden="true">→</span><span class="tile-size-out"><span class="sr-only">, sortie estimée </span>≈&nbsp;{formatSize(estimate.expectedMb, 0)}</span>{/if}
+        {#if sizes}<span class={["tile-from", sizes.long && "tile-from--long"]}>{sizes.from}<span class="tile-size-arrow" aria-hidden="true">→</span></span><span class="sr-only">, sortie </span>{sizes.to}{:else}{sizeFrom || "\u00a0"}{/if}
       </span>
+      {#if readyGain}<span class="tile-size tile-gain"><span class="sr-only">gain estimé </span>≈&nbsp;{readyGain}</span>
+      {:else if doneGain}<span class="tile-size tile-gain tile-state--success">{doneGain}</span>{/if}
     </span>
-    <!-- Ligne 3 : état à gauche, gain à droite (« Prêt … ≈ −55 % »). Sans état à dire : la méta (« 1080p · 47m »). -->
     <span class="tile-meta tile-meta--state">
-      {#if badge}
-        <span class="tile-state tile-state--{badge.tone} {justDone && badge.tone === 'success' ? 'anim-done-in' : ''}" title={badge.title}>
-          {#if badge.tone === "danger"}<CircleX class="ico-sm" aria-hidden="true" />{:else if badge.tone === "warn"}<TriangleAlert class="ico-sm" aria-hidden="true" />{:else if badge.tone === "success"}<CircleCheck class="ico-sm" aria-hidden="true" />{/if}
-          <span class="tile-state-text">{badge.text}</span>
-        </span>
-      {:else if file.status === "ready" && !isPending}
-        <span class="tile-info tile-info--state">Prêt{#if estimate?.kind === "copy"}{" · copie"}{/if}</span>
-        {#if readyGain}<span class="tile-size"><span class="sr-only">gain estimé </span>≈&nbsp;{readyGain}</span>{/if}
-      {:else}
-        <span class="tile-info tile-info--state">{meta.info || "\u00a0"}</span>
-      {/if}
-    </span>
+      <span class="tile-state tile-state--{badge?.tone ?? 'ready'} {justDone && badge?.tone === 'success' ? 'anim-done-in' : ''}" title={badge?.title}>
+        <span class="tile-dot" aria-hidden="true"></span>
+        <span class="tile-state-text">{doneGain ? "Terminé" : badge ? badge.text : file.status === "ready" ? `Prêt${estimate?.kind === "copy" ? " · copie" : ""}` : meta.info || "\u00a0"}</span>
+      </span>
     {#if audioB && subsB && (!audioB.empty || !subsB.empty)}
       <span class="tile-langs">
         <span class="tile-lang" title={audioB.title}><Volume2 class="ico-sm" aria-hidden="true" /><span class="sr-only">Audio : </span><span class:tile-lang--off={!audioB.empty && audioB.chips[0].excluded}>{audioB.empty ? "—" : langSummaryLabel(audioB)}</span></span>
         <span class="tile-lang" title={subsB.title}><Captions class="ico-sm" aria-hidden="true" /><span class="sr-only">Sous-titres : </span><span class:tile-lang--off={!subsB.empty && subsB.chips[0].excluded}>{subsB.empty ? "—" : langSummaryLabel(subsB)}</span></span>
       </span>
     {/if}
+    </span>
   </span>
+  {:else}
+  <!-- Vignette (maquette du 2027-01-01) : l'image porte le repère et l'état ; dessous, barre (avancement, puis taille finale), tailles et gain, format et langues. -->
+  <span class={["tile-bar", barPart === null && "tile-bar--none"]} role={percent !== null ? "progressbar" : undefined} aria-label={percent !== null ? "Encodage" : undefined} aria-valuemin={percent !== null ? 0 : undefined} aria-valuemax={percent !== null ? 100 : undefined} aria-valuenow={percent !== null ? Math.round(percent) : undefined}>
+    <span class={["tile-bar-fill", percent !== null ? "tile-bar-fill--run progress-fill" : "tile-bar-fill--done"]} style:transform="scaleX({barPart ?? 0})"></span>
+  </span>
+  <span class="tile-body">
+    <span class="tile-meta tile-meta--size">
+      {#if failure}
+        <span class="tile-info tile-fail" title={failure.detail || failure.short}>{failure.short}</span>
+      {:else}
+        <span class="tile-info" title={estimate ? estimateTitle(estimate) : undefined}>
+          {#if sizes}<span class={["tile-from", sizes.long && "tile-from--long"]}>{sizes.from}<span class="tile-size-arrow" aria-hidden="true">→</span></span><span class="sr-only">, sortie </span>{sizes.to}{:else}{sizeFrom || "\u00a0"}{/if}
+        </span>
+        {#if readyGain}<span class="tile-size tile-gain"><span class="sr-only">gain estimé </span>≈&nbsp;{readyGain}</span>
+        {:else if doneGain}<span class="tile-size tile-gain tile-state--success">{doneGain}</span>
+        {:else if file.status === "ready" && estimate?.kind === "copy"}<span class="tile-size">copie</span>{/if}
+      {/if}
+    </span>
+    <span class="tile-meta">
+      <span class="tile-info">{[resBadge, codecBadgeText].filter(Boolean).join(" · ") || "\u00a0"}</span>
+    {#if audioB && subsB && (!audioB.empty || !subsB.empty)}
+      <span class="tile-langs">
+        <span class="tile-lang" title={audioB.title}><Volume2 class="ico-sm" aria-hidden="true" /><span class="sr-only">Audio : </span><span class:tile-lang--off={!audioB.empty && audioB.chips[0].excluded}>{audioB.empty ? "—" : langSummaryLabel(audioB)}</span></span>
+        <span class="tile-lang" title={subsB.title}><Captions class="ico-sm" aria-hidden="true" /><span class="sr-only">Sous-titres : </span><span class:tile-lang--off={!subsB.empty && subsB.chips[0].excluded}>{subsB.empty ? "—" : langSummaryLabel(subsB)}</span></span>
+      </span>
+    {/if}
+    </span>
+  </span>
+  {/if}
 </Button>
 
 <style>
-  /* Cellule : vignette à gauche, texte à droite ; aucune bordure au repos. Survol, sélection et focus se dessinent sur
+  /* Cellule : aucune bordure au repos (bande : voir plus bas). Survol, sélection et focus se dessinent sur
      une plaque arrondie (::before, rayon du réglage « Arrondi des coins ») ; seule la cellule active (sélectionnée, en
      cours) prend une bordure. `isolation` garde la plaque sous le contenu. */
   :global(.btn.tile) {
@@ -280,21 +333,73 @@
     border: 0; border-radius: 0;
     text-align: left; font-weight: 400; position: relative; isolation: isolate;
   }
-  /* Vignette : image pleine largeur au-dessus, texte dessous (aligné à gauche). */
-  :global(.btn.tile.tile--v) {
-    grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: var(--sp-3);
-    padding: var(--sp-4);
+  /* Bande : carte à contour, image sur toute la hauteur à gauche, quatre lignes à droite. */
+  :global(.btn.tile.tile--band) {
+    grid-template-columns: 37% minmax(0, 1fr); align-items: stretch; gap: 0; padding: 0; overflow: hidden;
+    height: calc(var(--cell-thumb, 96px) * var(--grid-k, 1));
+    border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-layer-1);
   }
+  :global(.btn.tile:is(.tile--band, .tile--v):is(.tile--sel, .tile--run)) { border-color: var(--color-accent); }
+  :global(.btn.tile.tile--focus) { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+  :global(.btn.tile.tile--band) .tile-img { height: 100%; aspect-ratio: auto; border-radius: 0; }
+  :global(.btn.tile.tile--band) .tile-body { justify-content: space-between; padding: var(--sp-4) var(--sp-5); line-height: 1.35; }
+  :global(.btn.tile.tile--band) .tile-langs { flex: none; margin-left: auto; gap: var(--sp-4); }
+  .tile-body { container-type: inline-size; }
+  @container (max-width: 175px) { .tile-from--long { display: none; } }
+  .tile-top { display: flex; flex-direction: column; min-width: 0; }
+  .tile-head, .tile-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile-head { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .tile-sub { font-size: var(--fs-xs); color: var(--color-subtext); }
+  :global(.btn.tile.tile--band) .tile-meta--size { gap: var(--sp-3); }
+  .tile-gain { font-size: var(--fs-body); font-weight: 600; color: var(--color-text); }
+  .tile-gain.tile-state--success { color: var(--color-success); }
+  .tile-dot { flex: none; width: 8px; height: 8px; border-radius: var(--radius-full); background: currentColor; }
+  .tile-state--ready { color: var(--color-text); }
+  .tile-state--ready .tile-dot { background: var(--color-subtext2); }
+  /* Image absente : repère de l'épisode sur un fond visible. */
+  .tile-mark { font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-subtext); }
+  /* Vignette : carte à contour, image pleine largeur au-dessus, barre de taille puis deux lignes dessous. */
+  :global(.btn.tile.tile--v) {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 4px auto; align-items: stretch; gap: 0; padding: 0; overflow: hidden;
+    border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-layer-1);
+  }
+  :global(.btn.tile.tile--v) .tile-img { border-radius: 0; }
+  :global(.btn.tile.tile--v) .tile-body { padding: var(--sp-4) var(--sp-5); gap: var(--sp-2); }
+  :global(.btn.tile.tile--v) .tile-langs { flex: none; margin-left: auto; gap: var(--sp-4); }
+  /* Même hauteur avec ou sans gain affiché (le gain est écrit plus grand). */
+  :global(.btn.tile.tile--v) .tile-meta--size { min-height: calc(var(--fs-body) * 1.6); }
+  :global(.btn.tile.tile--v) .tile-meta--size .tile-info { color: var(--color-text); }
+  .tile-bar { display: block; height: 4px; overflow: hidden; background: var(--color-track); }
+  /* Place gardée avant le lancement : rien ne bouge quand la barre apparaît. */
+  .tile-bar--none { background: none; }
+  .tile-bar-fill { display: block; width: 100%; height: 100%; transform-origin: left; background: var(--color-accent-fill); }
+  .tile-bar-fill--done { background: var(--color-success); }
+  :global(.btn.tile--paused) .tile-bar-fill--run { background: var(--color-warning); }
+  /* Repère et sous-titre posés sur l'image : dégradé sombre et texte clair dans les deux modes (jetons du lecteur). */
+  .tile-ov {
+    position: absolute; inset: auto 0 0; display: flex; flex-direction: column; padding: var(--sp-7) var(--sp-5) var(--sp-3);
+    background: var(--player-caption); line-height: 1.3;
+  }
+  .tile-ov .tile-head { font-size: var(--fs-subtitle); color: var(--player-fg); }
+  .tile-ov .tile-sub { color: var(--player-fg); }
+  .tile-img--none .tile-ov { background: none; }
+  .tile-img--none .tile-head { color: var(--color-text); }
+  .tile-img--none .tile-sub { color: var(--color-subtext); }
+  /* État : pastille en haut à gauche, décalée quand la case de sélection s'affiche. */
+  .tile-pill {
+    position: absolute; top: var(--sp-3); left: var(--sp-3); max-width: 65%; box-sizing: border-box; padding: var(--sp-1) var(--sp-3);
+    border-radius: var(--radius-sm); background: var(--color-layer-3); box-shadow: var(--sh-badge); font-size: var(--fs-2xs); color: var(--color-text);
+  }
+  .tile-pill--shift, :global(.btn.tile--v:is(:hover, :focus-visible):has(.tile-check)) .tile-pill { left: calc(var(--sp-3) * 2 + 16px); }
+  :global(.btn.tile.tile--v) .tile-check { top: var(--sp-3); left: var(--sp-3); }
+  :global(.btn.tile.tile--v) .tile-dur { top: var(--sp-3); right: var(--sp-3); bottom: auto; }
+  :global(.btn.tile.tile--v) .tile-badges { top: calc(var(--sp-3) + 20px); right: var(--sp-3); left: auto; bottom: auto; }
   :global(.btn.tile:hover:not(:disabled)), :global(.btn.tile:not(:disabled):active) { background-image: none; }
   :global(.btn.tile::before) {
-    content: ""; position: absolute; inset: var(--sp-1); z-index: -1; border-radius: var(--radius-md); pointer-events: none;
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   }
   :global(.btn.tile:hover:not(:disabled)::before) { background: var(--row-hover); }
-  :global(.btn.tile--sel::before), :global(.btn.tile--run::before) { background: var(--row-selected); border: 1px solid var(--color-accent); }
-  /* Fichier courant en vignette (maquette L1-04) : contour d'accent autour de l'image au lieu de l'anneau sur la plaque. */
-  :global(.btn.tile--v.tile--focus::before) { box-shadow: none; }
-  :global(.btn.tile--v.tile--focus) .tile-img { outline: 2px solid var(--color-accent); outline-offset: 0; }
-  :global(.btn.tile--focus::before) { box-shadow: var(--sh-focus-ring); }
+  :global(.btn.tile--sel::before), :global(.btn.tile--run::before) { background: var(--row-selected); }
   /* Fin d'encodage : la plaque prend la teinte de succès qui s'efface (keyframes et garde-fous dans app.css). */
   /* Calques des teintes passagères (fin d'encodage, action groupée) : transparents au repos. */
   :global(.btn.tile::before) { background-image: linear-gradient(var(--hit-tint), var(--hit-tint)), linear-gradient(var(--done-tint), var(--done-tint)); }
@@ -307,17 +412,15 @@
   :global(html:is([data-m-progress="instant"], [data-motion="none"], [data-motion="reduced"]) .btn.tile--done::before) { animation: none; }
   /* Liseré d'état (erreur, alerte) : barre arrondie à gauche, dans la plaque, comme l'indicateur des menus latéraux. */
   :global(.btn.tile--edge-danger::after), :global(.btn.tile--edge-warn::after) {
-    content: ""; position: absolute; left: var(--sp-1); top: var(--sp-5); bottom: var(--sp-5); width: 3px;
-    border-radius: 2px; background: var(--color-warning); pointer-events: none;
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; width: 3px;
+    background: var(--color-warning); pointer-events: none;
   }
   :global(.btn.tile--edge-danger::after) { background: var(--color-danger); }
-  /* Vignette : le liseré d'état passe sous l'image, le long du texte. */
-  :global(.btn.tile--v.tile--edge-danger::after), :global(.btn.tile--v.tile--edge-warn::after) { top: auto; height: var(--sp-7); bottom: var(--sp-4); }
 
   .tile-img {
     position: relative; display: flex; align-items: center; justify-content: center;
     aspect-ratio: 16 / 9; width: 100%; overflow: hidden;
-    border-radius: var(--radius-sm); background: var(--color-layer-2);
+    border-radius: var(--radius-sm); background: var(--color-track);
     color: var(--color-subtext);
   }
   .tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -360,15 +463,14 @@
   :global(html[data-qd~="badge-duration-off"]) .tile-dur { display: none; }
   /* Affiche 2:3 : image en hauteur ; en cartes (image à gauche), plus étroite pour garder la hauteur de cellule. */
   :global(html[data-qd~="tile-poster"]) .tile-img { aspect-ratio: 2 / 3; }
-  :global(html[data-qd~="tile-poster"] .btn.tile:not(.tile--v)) { grid-template-columns: calc(var(--cell-thumb, 96px) * var(--grid-k, 1) * 0.6) minmax(0, 1fr); }
+  :global(html[data-qd~="tile-poster"] .btn.tile.tile--band) { grid-template-columns: calc(var(--cell-thumb, 96px) * var(--grid-k, 1) * 0.667) minmax(0, 1fr); }
   /* Espacement (Affichage de la file) : « Serré » réduit la marge intérieure des cellules (l'écart entre cellules est
      réglé par FileTable). */
-  :global(html[data-qd~="gap-tight"] .btn.tile) { padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-3); }
-  :global(html[data-qd~="gap-tight"] .btn.tile.tile--v) { padding: var(--sp-2); }
+  :global(html[data-qd~="gap-tight"] .btn.tile.tile--band) .tile-body { padding: var(--sp-3) var(--sp-4); }
+  :global(html[data-qd~="gap-tight"] .btn.tile.tile--v) .tile-body { padding: var(--sp-3) var(--sp-4); }
   /* Infos sous l'image masquées par l'utilisateur. */
   :global(html[data-qd~="tile-size-off"]) .tile-meta--size,
   :global(html[data-qd~="tile-state-off"]) .tile-state,
-  :global(html[data-qd~="tile-state-off"]) .tile-info--state,
   :global(html[data-qd~="tile-gain-off"]) .tile-size,
   :global(html[data-qd~="tile-langs-off"]) .tile-langs { display: none; }
   :global(html[data-qd~="tile-state-off"][data-qd~="tile-gain-off"]) .tile-meta--state { display: none; }
@@ -381,16 +483,6 @@
   :global(.btn.tile--paused) .tile-prog-fill { background: var(--color-warning); }
 
   .tile-body { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .tile-ep { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .tile-name { display: flex; min-width: 0; white-space: pre; font-size: var(--fs-sm); color: var(--color-text); }
-  /* Tête (titre) : jusqu'à la moitié de la carte ; queue (épisode…) : le reste. Chacune se termine par « … » si besoin. */
-  .tile-name-head, .tile-name-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .tile-name-head { max-width: 50%; }
-  /* Nom court, sans queue : la tête prend toute la largeur (sinon « Heart of the Beast (… » sur une carte à moitié vide). */
-  .tile-name-head:only-child { max-width: none; }
-  /* Nom à partir de l'épisode : seule la tête se coupe, l'extension reste entière. */
-  .tile-name--ep .tile-name-head { max-width: none; }
-  .tile-name--ep .tile-name-tail { flex: none; }
   /* Méta : état (ou infos) à gauche, tronqué si besoin, taille épinglée à droite, toujours visible. */
   .tile-meta { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .tile-info { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

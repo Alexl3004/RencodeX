@@ -47,6 +47,8 @@ export type SavedConfig = {
   discord_custom_notes: Record<string, string>;
   output_dir_presets: string[];
   default_output_dir: string;
+  /** Fonction « Encodage » du bot coupée : ni messages, ni commandes. */
+  discord_encoding_off: boolean;
   discord_bot_stopped: boolean;
   /** ID Discord (chaîne de chiffres) de l'utilisateur / du rôle à mentionner. */
   discord_mention_user_id: string;
@@ -98,6 +100,7 @@ function defaultForm(): SavedConfig {
     discord_custom_notes: {},
     output_dir_presets: [],
     default_output_dir: "",
+    discord_encoding_off: false,
     discord_bot_stopped: false,
     discord_mention_user_id: "",
     discord_mention_role_id: "",
@@ -195,6 +198,7 @@ class SettingsConfig {
         discord_custom_notes: g("discord_custom_notes", "discordCustomNotes") ?? f.discord_custom_notes,
         output_dir_presets: g("output_dir_presets", "outputDirPresets") ?? f.output_dir_presets,
         default_output_dir: g("default_output_dir", "defaultOutputDir") ?? f.default_output_dir,
+        discord_encoding_off: g("discord_encoding_off", "discordEncodingOff") ?? f.discord_encoding_off,
         discord_bot_stopped: g("discord_bot_stopped", "discordBotStopped") ?? f.discord_bot_stopped,
         discord_mention_user_id: g("discord_mention_user_id", "discordMentionUserId") ?? f.discord_mention_user_id,
         discord_mention_role_id: g("discord_mention_role_id", "discordMentionRoleId") ?? f.discord_mention_role_id,
@@ -253,6 +257,7 @@ class SettingsConfig {
       discord_custom_notes: form.discord_custom_notes,
       output_dir_presets: overridePresets ?? form.output_dir_presets,
       default_output_dir: overrideDefaultOutputDir !== undefined ? overrideDefaultOutputDir : form.default_output_dir,
+      discord_encoding_off: form.discord_encoding_off,
       discord_bot_stopped: form.discord_bot_stopped,
       discord_mention_user_id: form.discord_mention_user_id,
       discord_mention_role_id: form.discord_mention_role_id,

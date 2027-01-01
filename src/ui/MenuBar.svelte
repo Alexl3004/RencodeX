@@ -471,7 +471,7 @@
           <span class="preset-label">Lot en cours au lancement</span>
         </MenuItem>
         <MenuItem checked={encoder.batchSummaryAuto} checkbox
-          title="Ouvrir la synthèse à la fin des lots de plusieurs fichiers, hors annulation ; décoché : bouton « Synthèse » du bandeau du bas"
+          title="Ouvrir la synthèse à la fin des lots de plusieurs fichiers, hors annulation ; décoché : bouton « Voir le bilan » de la barre du bas"
           onclick={() => encoder.setBatchSummaryAuto(!encoder.batchSummaryAuto)}>
           <span class="preset-label">Synthèse à la fin du lot</span>
         </MenuItem>

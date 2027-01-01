@@ -1,6 +1,6 @@
 <!--
   WorkChooserModal — fenêtre « Choisir l'œuvre » : recherche TMDB par titre, identifiant ou lien, fiches proches à gauche,
-  détails à droite. Ouverte par l'inspecteur (onglet Détection) et le menu d'un fichier ; une seule instance, dans la page.
+  détails à droite, au format des grandes fenêtres. Ouverte par l'inspecteur (onglet Détection) et le menu d'un fichier ; une seule instance, dans la page.
   Rien n'est appliqué avant « Valider ». Plusieurs œuvres dans la sélection : l'une après l'autre, « Passer » laisse telle quelle.
   Clavier : ↑ ↓ changent de fiche depuis le champ, Entrée valide, Échap ferme.
 -->
@@ -36,7 +36,7 @@
 {#if c.work}
   <Modal
     title="Choisir l'œuvre" subtitle="{c.work.filename}{others > 0 ? ` et ${others} autre${others > 1 ? 's' : ''}` : ''}"
-    width={820} height={600} dim flush busy={c.applying} initialFocus="[data-work-query]" onclose={() => c.close()}
+    width={1000} height={620} lead dim flush busy={c.applying} initialFocus="[data-work-query]" onclose={() => c.close()}
   >
     {#snippet headerActions()}
       {#if c.count > 1}<span class="wc-step">Œuvre {c.index + 1} sur {c.count}</span>{/if}
@@ -54,7 +54,8 @@
     <div class="wc-cols" aria-busy={c.searching}>
       <div class="wc-list" class:wc-list--old={c.searching}>
         {#if c.results.length > 0}
-          <WorkOptions options={c.results} selected={c.selected} current={c.work.current} nearest={c.results.length > 1 ? c.results[0]! : null} onpick={(p) => c.pick(p)} />
+          <p class="wc-count">{c.results.length > 1 ? `${c.results.length} fiches proches` : "1 fiche proche"}</p>
+          <WorkOptions framed options={c.results} selected={c.selected} current={c.work.current} nearest={c.results.length > 1 ? c.results[0]! : null} onpick={(p) => c.pick(p)} />
         {:else if c.searching}
           <EmptyState title="Recherche sur TMDB…" busy delay={200} />
         {:else if c.error}
@@ -76,7 +77,7 @@
               {#if length}<p>{length}</p>{/if}
               {#if d.genres?.length}<p>{d.genres.join(", ")}</p>{/if}
               {#if d.original_title && d.original_title !== d.remote.title}<p>Titre original : {d.original_title}</p>{/if}
-              {#if url}<Button variant="ghost" class="wc-link" onclick={() => void openTmdbPage(url)}>Voir sur TMDB</Button>{/if}
+              {#if url}<Button class="wc-link" onclick={() => void openTmdbPage(url)}>Voir sur TMDB</Button>{/if}
             </div>
           </div>
           <p class="wc-overview select-text">{d.overview || "Pas de résumé en français."}</p>
@@ -104,24 +105,23 @@
 {/if}
 
 <style>
-  .wc-step { flex: none; padding-right: var(--sp-4); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
-  .wc-search { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .wc-step { flex: none; padding: var(--sp-1) var(--sp-4); border: 1px solid var(--color-border2); border-radius: var(--r-ctl); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .wc-search { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-7); border-bottom: 1px solid var(--color-border); }
   .wc-search :global(.wc-field) { flex: 1; min-width: 0; }
-  /* Sur le fond d'une fenêtre, le gris des options non choisies passe sous 4,5:1 avec certains thèmes. */
-  .wc-search :global(.segmented-btn) { color: var(--color-text); }
-  .wc-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); }
-  .wc-list { overflow-y: auto; border-right: 1px solid var(--color-border); transition: opacity calc(0.12s * var(--motion-scale, 1)) ease-out; }
+  .wc-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 24rem; }
+  .wc-list { min-width: 0; padding: var(--sp-5) var(--sp-7) var(--sp-6); overflow-y: auto; transition: opacity calc(0.12s * var(--motion-scale, 1)) ease-out; }
   /* Résultats de la recherche précédente, le temps que la nouvelle arrive. */
   .wc-list--old { opacity: 0.6; }
-  .wc-detail { overflow-y: auto; padding: var(--sp-7); background: var(--color-layer-0); }
+  .wc-count { margin: 0 0 var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .wc-detail { min-width: 0; overflow-y: auto; padding: var(--sp-6); background: var(--color-layer-2); border-left: 1px solid var(--color-border); }
   .wc-head { --poster-w: 120px; --poster-h: 180px; display: grid; grid-template-columns: var(--poster-w) minmax(0, 1fr); gap: var(--sp-6); }
   .wc-id { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
   .wc-id h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; color: var(--color-text); }
   .wc-id p { margin: 0; font-size: var(--fs-sm); line-height: 1.42; color: var(--color-subtext); }
-  .wc-id :global(.btn.wc-link) { margin: var(--sp-2) 0 0 calc(var(--sp-5) * -1); color: var(--color-subtext); }
-  .wc-overview { margin: var(--sp-6) 0 0; font-size: var(--fs-body-lg); line-height: 1.5; color: var(--color-text); }
-  .wc-note { margin: 0; padding: var(--sp-6); font-size: var(--fs-sm); line-height: 1.42; color: var(--color-subtext); }
-  .wc-foot { min-width: 0; padding-left: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .wc-id :global(.btn.wc-link) { margin-top: var(--sp-3); }
+  .wc-overview { margin: var(--sp-6) 0 0; padding-top: var(--sp-6); border-top: 1px solid var(--color-border); font-size: var(--fs-sm); line-height: 1.5; color: var(--color-text); }
+  .wc-note { margin: 0; font-size: var(--fs-sm); line-height: 1.42; color: var(--color-subtext); }
+  .wc-foot { min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .wc-all { display: flex; align-items: center; gap: var(--sp-4); }
   .wc-actions { flex: none; display: flex; align-items: center; gap: var(--sp-4); }
 </style>

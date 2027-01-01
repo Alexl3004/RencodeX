@@ -7,6 +7,7 @@
 import type { AppFile } from "../types";
 import type { EncodeSettings } from "./filePreset";
 import { getRule, KNOWN_CODECS } from "./audioCodecTable";
+import { SPEED_LABELS } from "./presetCompare";
 
 export interface SettingsScope {
   /** Codecs audio présents (id = clé des règles), avec leur nombre de pistes, dans l'ordre d'apparition. */
@@ -62,10 +63,54 @@ const SHOWN = [
 /** Les réglages visibles dans la fenêtre sont-ils identiques ? */
 export function sameShown(a: EncodeSettings, b: EncodeSettings, scope: SettingsScope): boolean {
   if (SHOWN.some((k) => a[k] !== b[k])) return false;
-  return scope.audio.every((c) => {
-    const x = getRule(a.audioCodecRules, c.id), y = getRule(b.audioCodecRules, c.id);
-    return x.action === y.action && (x.action === "copy" || x.targetCodec === y.targetCodec);
-  });
+  return scope.audio.every((c) => sameRule(a, b, c.id));
+}
+
+// ── Colonne « Résultat de ces paramètres » ───────────────────────────────────
+
+/** Une ligne du résultat ; `was` : valeur d'avant, seulement si elle change. */
+export interface ResultRow { label: string; value: string; was: string | null }
+
+const sameRule = (a: EncodeSettings, b: EncodeSettings, id: string): boolean => {
+  const x = getRule(a.audioCodecRules, id), y = getRule(b.audioCodecRules, id);
+  return x.action === y.action && (x.action === "copy" || x.targetCodec === y.targetCodec);
+};
+
+function audioText(s: EncodeSettings, scope: SettingsScope): string {
+  if (scope.audio.length === 0 && !scope.externalAudio) return "Aucun";
+  if (!encodesAudio(s, scope)) return "Copié";
+  const parts = new Set(scope.audio.map((c) => {
+    const r = getRule(s.audioCodecRules, c.id);
+    return r.action === "reencode" ? r.targetCodec.toUpperCase() : scope.cut ? "Réencodé" : "Copié";
+  }));
+  return `${[...parts].join(" et ") || "Réencodé"}, ${s.audioBitrate} kbps`;
+}
+
+/** Réglages qui ont leur propre ligne dans le résultat ; les autres sont comptés ensemble. */
+const LISTED = new Set<string>(["videoMode", "videoCodec", "crf", "preset", "audioBitrate", "container"]);
+
+/** Nombre de réglages que le brouillon change (chaque codec audio compte pour un). */
+export const changeCount = (from: EncodeSettings, to: EncodeSettings, scope: SettingsScope): number =>
+  SHOWN.filter((k) => from[k] !== to[k]).length + scope.audio.filter((c) => !sameRule(from, to, c.id)).length;
+
+/** Ce que donneront les réglages de la fenêtre, avec la valeur d'avant pour ceux qui changent. */
+export function resultRows(from: EncodeSettings, to: EncodeSettings, scope: SettingsScope): ResultRow[] {
+  const row = (label: string, text: (s: EncodeSettings) => string): ResultRow => {
+    const value = text(to), was = text(from);
+    return { label, value, was: was === value ? null : was };
+  };
+  const out = [row("Vidéo", (s) => (s.videoMode === "encode" ? "Encoder" : scope.cut ? "Encoder (coupes)" : "Copier"))];
+  if (encodesVideo(to, scope)) {
+    out.push(
+      row("Codec", (s) => (s.videoCodec === "h264" ? "H.264" : "H.265")),
+      row("Qualité", (s) => `CQ ${s.crf}`),
+      row("Vitesse", (s) => `${s.preset.toUpperCase()} · ${SPEED_LABELS[s.preset] ?? s.preset}`),
+    );
+  }
+  out.push(row("Audio", (s) => audioText(s, scope)), row("Conteneur", (s) => s.container.toUpperCase()));
+  const others = SHOWN.filter((k) => !LISTED.has(k) && from[k] !== to[k]).length;
+  if (others > 0) out.push({ label: "Autres", value: `${others} réglage${others > 1 ? "s" : ""} modifié${others > 1 ? "s" : ""}`, was: null });
+  return out;
 }
 
 /** Réglages d'un fichier après « Appliquer » : ceux de la fenêtre ; ce qu'elle ne montre pas reste celui du fichier. */

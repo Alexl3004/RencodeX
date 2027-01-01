@@ -1,25 +1,27 @@
-<!-- MotionOption.svelte — une ligne de réglage de Paramètres › Apparence › Animations (SettingRow + Select) :
+<!-- MotionOption.svelte — une ligne de réglage de Paramètres › Animations (ServiceRow + liste, segments ou interrupteur) :
      libellé, liste de choix, aide et mention « limité par le niveau ».
      Générique : `value` et `onpick` portent le type de l'option (« fade », « slide »…). -->
 <script lang="ts" generics="T extends string | boolean">
-  import type { Snippet } from "svelte";
-  import { SettingRow, Select } from "#components/base";
+  import { Segmented, Select, Switch } from "#components/base";
+  import ServiceRow from "./service/ServiceRow.svelte";
   import { fromSegments } from "#lib/ui/selectModel";
 
   type Opt = { id: T; label: string; hint?: string };
 
   let {
     label,
-    options,
+    options = [],
     value,
     onpick,
     hint,
     limited = false,
     limitedNote = "",
-    extra,
+    segmented = false,
+    help,
   }: {
     label: string;
-    options: readonly Opt[];
+    /** Inutile pour un interrupteur (`value` booléen). */
+    options?: readonly Opt[];
     value: T;
     onpick: (v: T) => void;
     /** Aide sous le libellé. */
@@ -27,18 +29,22 @@
     /** Le niveau global (Réduit / Aucun) neutralise ce réglage : choix atténués + mention. */
     limited?: boolean;
     limitedNote?: string;
-    /** Contenu libre sous la ligne (aperçu, bouton « Tester »…). */
-    extra?: Snippet;
+    /** Deux ou trois choix courts côte à côte au lieu d'une liste. */
+    segmented?: boolean;
+    /** Détail dans une bulle. */
+    help?: string;
   } = $props();
 
   const note = $derived(limited && limitedNote ? limitedNote : hint);
 </script>
 
-<SettingRow title={label} description={note} descriptionTone={limited && limitedNote ? "warn" : "default"} below={extra}>
+<ServiceRow {label} detail={note} {help} wrap tone={limited && limitedNote ? "warn" : undefined}>
   <div class:dim={limited}>
-    <Select size="sm" class="w-48" options={fromSegments(options)} {value} onchange={onpick} aria-label={label} />
+    {#if typeof value === "boolean"}<Switch {label} checked={value} onchange={(v) => onpick(v as T)} />
+    {:else if segmented}<Segmented {label} {options} {value} onchange={onpick} />
+    {:else}<Select class="w-40" options={fromSegments(options)} {value} onchange={onpick} aria-label={label} />{/if}
   </div>
-</SettingRow>
+</ServiceRow>
 
 <style>
   .dim { opacity: 0.55; }

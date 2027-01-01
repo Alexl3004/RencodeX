@@ -164,18 +164,19 @@
   .bt-l { font-size: var(--fs-2xs); font-weight: 600; color: var(--color-text); }
   .bt-g { font-size: var(--fs-2xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .bt :global(.btn.bt-b--next .bt-l) { font-weight: 400; color: var(--color-subtext); }
-  /* Variante barre du bas : frise fine (comme la barre segmentée qu'elle remplace), couleurs pleines. */
+  /* Variante barre du bas : trait de 4 px au bord supérieur, couleurs pleines ; les blocs restent cliquables sur 12 px
+     (le fond s'arrête au trait, le reste de la hauteur est transparent). */
   .bt--strip { background: none; border: 0; }
-  .bt-row--strip { height: 8px; gap: 2px; }
-  .bt-row--strip :global(.btn.bt-b) { padding: 0; border: 0; border-radius: 1px; }
-  .bt-row--strip :global(.btn.bt-b--done) { background: var(--color-success); }
-  .bt-row--strip :global(.btn.bt-b--done.bt-b--warn) { background: var(--color-warning); }
-  .bt-row--strip :global(.btn.bt-b--run) { background: var(--color-track); }
-  .bt-row--strip :global(.btn.bt-b--next), .bt-row--strip :global(.btn.bt-b--skipped), .bt-row--strip :global(.btn.bt-b--cancelled) { background: var(--color-track); }
-  .bt-row--strip :global(.btn.bt-b--error) { background: var(--color-danger); }
-  .bt-row--strip .bt-fill { background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
+  .bt-row--strip { height: 12px; gap: 2px; }
+  .bt-row--strip :global(.btn.bt-b) { padding: 0 0 8px; border: 0; border-radius: 0; background-clip: content-box; }
+  .bt-row--strip :global(.btn.bt-b--done) { background-color: var(--color-success); }
+  .bt-row--strip :global(.btn.bt-b--done.bt-b--warn) { background-color: var(--color-warning); }
+  .bt-row--strip :global(.btn.bt-b--run) { background-color: var(--color-track); }
+  .bt-row--strip :global(.btn.bt-b--next), .bt-row--strip :global(.btn.bt-b--skipped), .bt-row--strip :global(.btn.bt-b--cancelled) { background-color: var(--color-track); }
+  .bt-row--strip :global(.btn.bt-b--error) { background-color: var(--color-danger); }
+  .bt-row--strip .bt-fill { bottom: 8px; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
   .bt--paused .bt-row--strip .bt-fill { background: var(--color-warning); }
-  .bt-row--strip .bt-now { top: -3px; bottom: -3px; }
+  .bt-row--strip .bt-now { top: 0; bottom: 5px; }
   /* « Maintenant » : trait fin d'accent lisible, au-dessus des blocs. */
   .bt-now { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--color-accent); border-radius: 1px; pointer-events: none; z-index: 2; }
 </style>

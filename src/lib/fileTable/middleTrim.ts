@@ -45,3 +45,36 @@ export function splitMiddle(name: string, episode?: string | null): { head: stri
   const cut = stem - TAIL_FALLBACK;
   return { head: name.slice(0, cut), tail: name.slice(cut) };
 }
+
+const trimSeps = (s: string) => s.replace(/^[\s\-–—·._,+]+|[\s\-–—·._,+]+$/g, "");
+
+/**
+ * Nom d'une case de grille sur deux lignes, sans rien couper au milieu : ce qui distingue le fichier d'abord, le reste dessous.
+ *  - épisode : « S01E01 » (titre de l'œuvre dans l'en-tête, `dropTitle`) ou « Mushishi · S01E01 » ; puis le titre de l'épisode
+ *    s'il est connu, sinon la fin du nom (« VF 1080P H265 ») ;
+ *  - film : « Arrival (2016) », puis la fin du nom ;
+ *  - sinon le nom entier.
+ */
+export function tileTitle(name: string, episode: string | null | undefined, dropTitle: boolean, episodeTitle = ""): { head: string; sub: string } {
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const i = episodeIndex(stem, episode);
+  if (episode && i >= 0) {
+    const wanted = episode.trim();
+    // Écriture différente dans le nom (« 1x02 ») : sa propre longueur.
+    const ep = stem.slice(i).toLowerCase().startsWith(wanted.toLowerCase()) ? stem.slice(i, i + wanted.length) : (EPISODE_FORMS.exec(stem.slice(i))?.[0] ?? wanted);
+    const work = dropTitle ? "" : trimSeps(stem.slice(0, i));
+    return { head: work ? `${work} · ${ep}` : ep, sub: episodeTitle || trimSeps(stem.slice(i + ep.length)) };
+  }
+  const year = /\(?\b(?:19|20)\d{2}\b\)?/.exec(stem);
+  if (year && year.index > 0) {
+    const end = year.index + year[0].length;
+    return { head: trimSeps(stem.slice(0, end)), sub: trimSeps(stem.slice(end)) };
+  }
+  return { head: stem, sub: "" };
+}
+
+/** Repère court d'un épisode (« E02 »), affiché à la place d'une image absente ; vide pour un film. */
+export function episodeMark(episode: string | null | undefined): string {
+  return /E\d+/i.exec(episode ?? "")?.[0].toUpperCase() ?? "";
+}

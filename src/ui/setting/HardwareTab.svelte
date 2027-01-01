@@ -2,14 +2,17 @@
   HardwareTab — matériel de la machine : processeur, cartes graphiques, mémoire, système, encodeurs NVENC et disques.
   Les encodeurs sont essayés pour de vrai (1 s chacun) à la première ouverture, jamais pendant un encodage ; le résultat
   est partagé avec Paramètres › FFmpeg et gardé jusqu'à la fermeture de l'app.
-  Page de lecture : deux colonnes de même hauteur, sans défilement à la taille minimale de l'app ; dans une grande
-  fenêtre, les lignes se partagent la hauteur au lieu de laisser le bas vide.
+  Page de lecture : trois panneaux de même hauteur, dont les lignes se partagent la place.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { Copy, RefreshCw } from "@lucide/svelte";
-  import { Button, SettingGroup, SettingPage } from "#components/base";
+  import { Cpu } from "@lucide/svelte";
+  import { Button } from "#components/base";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
+  import ServicePage from "#components/setting/service/ServicePage.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { encoderTest, HARDWARE_ENCODERS } from "#lib/stores/app/encoderTest.svelte";
   import { encoderState, hardwareReport, hardwareRows, temporalAqNote, volumeRows, type HardwareInfo } from "#lib/stores/app/hardwareModel";
@@ -45,6 +48,18 @@
     aq: e.codec !== "av1" && encoderTest.results[e.codec]?.ok ? temporalAqNote(encoderTest.temporalAq[e.codec]) : "",
   })));
 
+  // H.265 est l'encodeur de RenCodeX : c'est lui qui décide de l'état affiché.
+  const head = $derived.by(() => {
+    const [hevc, h264] = encoders;
+    const gpu = info?.measured_gpu ?? info?.gpus.find((g) => g.nvidia)?.name ?? null;
+    const usable = [hevc, h264].filter((e) => e.state.tone === "ok").map((e) => e.label);
+    const detail = [gpu ?? (loading ? "Lecture du matériel…" : "Aucune carte NVIDIA trouvée"), usable.length ? `${usable.join(" et ")} ${usable.length > 1 ? "utilisables" : "utilisable"}` : hevc.state.note].filter(Boolean).join(", ");
+    if (hevc.state.tone === "ok") return { title: "Cette carte graphique peut encoder", color: "success", detail };
+    if (encoderTest.testing) return { title: "Test des encodeurs en cours", color: "subtext2", detail };
+    if (hevc.state.tone === "error" || encoderTest.results.hevc) return { title: "Cette carte graphique ne peut pas encoder en H.265", color: "danger", detail };
+    return { title: encoder.encoding ? "Encodeurs testés après l'encodage en cours" : "Encodeurs non testés", color: "subtext2", detail };
+  });
+
   async function copy() {
     const text = hardwareReport(info ?? null, encoders.map((e) => ({ label: e.label, value: [e.state.value, e.aq].filter(Boolean).join(" · ") })));
     try {
@@ -57,102 +72,73 @@
   }
 </script>
 
-<SettingPage title="Matériel" heading description="Ce que RenCodeX a trouvé sur cet ordinateur." class="hw-page">
-  {#snippet actions()}
-    <Button variant="secondary" disabled={loading || encoderTest.testing !== null} onclick={copy}>
-      <Copy class="ico" aria-hidden="true" /> Copier le détail
-    </Button>
-    <Button variant="secondary" disabled={encoder.encoding || encoderTest.testing !== null} onclick={() => void encoderTest.retestAll()}
-      title="Utile après une mise à jour du pilote ou de FFmpeg">
-      <RefreshCw class="ico" aria-hidden="true" /> Tester les encodeurs
-    </Button>
+<ServicePage label="Matériel">
+  {#snippet header()}
+    <ServiceHeader title={head.title} detail={head.detail} color="var(--color-{head.color})">
+      {#snippet mark()}<Cpu class="ico" />{/snippet}
+      {#snippet actions()}
+        <Button variant="secondary" disabled={loading || encoderTest.testing !== null} onclick={copy}>Copier le détail</Button>
+        <Button variant="secondary" disabled={encoder.encoding || encoderTest.testing !== null} onclick={() => void encoderTest.retestAll()}
+          title="Utile après une mise à jour du pilote ou de FFmpeg">Tester les encodeurs</Button>
+      {/snippet}
+    </ServiceHeader>
   {/snippet}
-
-  <div class="hw">
-    <SettingGroup title="Ordinateur" boxed padded class="hw-card">
-      <dl class="hw-list">
+  <ServiceGrid cols="third">
+    <ServicePanel title="Ordinateur">
+      <dl>
         {#each rows as r (r.id)}
-          <div class="hw-row">
+          <div class="row">
             <dt>{r.label}</dt>
-            <dd class:hw-off={loading || r.unavailable}>
-              {loading ? "Lecture…" : r.value}
-              {#if r.detail}<small>{r.detail}</small>{/if}
+            <dd class:off={loading || r.unavailable}>{loading ? "Lecture…" : r.value}{#if r.detail}<small>{r.detail}</small>{/if}</dd>
+          </div>
+        {/each}
+      </dl>
+    </ServicePanel>
+    <ServicePanel title="Encodeurs NVIDIA">
+      <dl>
+        {#each encoders as e (e.codec)}
+          <div class="row">
+            <dt>{e.label}{#if e.codec === "av1"}<small>RenCodeX n'encode pas en AV1</small>{/if}</dt>
+            <dd class={e.state.tone}>
+              {e.state.value}
+              {#if e.state.note}<small>{e.state.note}</small>{/if}
+              {#if e.aq}<small title="Améliore les plans fixes. Sans elle, RenCodeX encode normalement.">{e.aq}</small>{/if}
             </dd>
           </div>
         {/each}
       </dl>
-    </SettingGroup>
-
-    <div class="hw-col">
-      <SettingGroup title="Encodeurs NVIDIA (NVENC)" boxed padded class="hw-card hw-card--enc">
-        <dl class="hw-list">
-          {#each encoders as e (e.codec)}
-            <div class="hw-row">
-              <dt>{e.label}</dt>
-              <dd class:hw-off={e.state.tone === "off" || e.state.tone === "busy"}>
-                <span class="hw-state"><span class="hw-dot hw-dot--{e.state.tone}" aria-hidden="true"></span>{e.state.value}</span>
-                {#if e.state.note}<small>{e.state.note}</small>{/if}
-                {#if e.aq}<small title="Améliore les plans fixes. Sans elle, RenCodeX encode normalement.">{e.aq}</small>{/if}
-                {#if e.codec === "av1"}<small>RenCodeX n'encode pas en AV1</small>{/if}
-              </dd>
-            </div>
-          {/each}
-        </dl>
-      </SettingGroup>
-
-      <SettingGroup title="Stockage" boxed padded class="hw-card">
-        <dl class="hw-list">
-          {#each volumes as v (v.id)}
-            <div class="hw-row">
-              <dt>{v.label}</dt>
-              <dd class:hw-off={v.unavailable}>{v.value}</dd>
-              {#if v.usedPct !== null}
-                <dd class="hw-bar" role="meter" aria-label="Espace occupé sur {v.label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(v.usedPct)}>
-                  <span class="hw-fill" style:width="{v.usedPct}%"></span>
-                </dd>
-              {/if}
-            </div>
-          {:else}
-            <div class="hw-row"><dt>Disques</dt><dd class="hw-off">{loading ? "Lecture…" : "Indisponible"}</dd></div>
-          {/each}
-        </dl>
-      </SettingGroup>
-    </div>
-  </div>
-</SettingPage>
+    </ServicePanel>
+    <ServicePanel title="Stockage">
+      <dl>
+        {#each volumes as v (v.id)}
+          <div class="row">
+            <dt>{v.label}</dt>
+            <dd class:off={v.unavailable}>{v.value}</dd>
+            {#if v.usedPct !== null}
+              <dd class="bar" role="meter" aria-label="Espace occupé sur {v.label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(v.usedPct)}><span style:width="{v.usedPct}%"></span></dd>
+            {/if}
+          </div>
+        {:else}
+          <div class="row"><dt>Disques</dt><dd class="off">{loading ? "Lecture…" : "Indisponible"}</dd></div>
+        {/each}
+      </dl>
+    </ServicePanel>
+  </ServiceGrid>
+</ServicePage>
 
 <style>
-  /* La page prend au moins toute la hauteur ; les cartes puis leurs lignes se la partagent. */
-  :global(.hw-page) { min-height: 100%; }
-  .hw { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
-  .hw-col { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-5); }
-  .hw-col > :global(.hw-card) { flex: 2 0 auto; }
-  .hw-col > :global(.hw-card--enc) { flex-grow: 3; }
-  @container win (min-width: 600px) {
-    .hw { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  dl { flex: 1 0 auto; margin: 0; display: flex; flex-direction: column; }
+  .row {
+    flex: 1 0 auto; min-height: calc(var(--ctl-h-lg) + var(--sp-2)); max-height: calc(var(--ctl-h-lg) * 3); box-sizing: border-box; padding: var(--sp-4) 0;
+    display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5);
+    border-top: 1px solid var(--color-border); font-size: var(--fs-body-lg); line-height: 1.42;
   }
-  .hw :global(.hw-card > .sg-body) { flex: 1 0 auto; display: flex; flex-direction: column; padding-block: 0; }
-
-  .hw-list { flex: 1 0 auto; margin: 0; display: flex; flex-direction: column; }
-  .hw-row {
-    flex: 1 0 auto; padding-block: var(--sp-4);
-    display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: space-between;
-    gap: var(--sp-2) var(--sp-5); font-size: var(--fs-body); line-height: 1.35;
-  }
-  .hw-row + .hw-row { border-top: 1px solid var(--row-line); }
-  @media (min-height: 860px) {
-    .hw-row { --hw-small: var(--fs-body); --hw-value: var(--fs-subtitle); --hw-bar: var(--sp-3); font-size: var(--fs-body-lg); }
-  }
-  .hw-row dt { color: var(--color-subtext); }
-  .hw-row dd { flex: 1 1 0; min-width: 60%; margin: 0; text-align: right; font-size: var(--hw-value, inherit); color: var(--color-text); font-variant-numeric: tabular-nums; user-select: text; }
-  .hw-row small { display: block; font-size: var(--hw-small, var(--fs-xs)); color: var(--color-subtext); }
-  .hw-row dd.hw-off { color: var(--color-subtext); }
-
-  .hw-state { display: inline-flex; align-items: center; gap: var(--sp-3); }
-  .hw-dot { flex: none; width: var(--sp-3); height: var(--sp-3); border-radius: 50%; background: var(--color-subtext2); }
-  .hw-dot--ok { background: var(--color-success); }
-  .hw-dot--error { background: var(--color-danger); }
-
-  .hw-row dd.hw-bar { flex: 1 1 100%; height: var(--hw-bar, var(--sp-2)); border-radius: var(--sp-1); background: var(--color-track); overflow: hidden; }
-  .hw-fill { display: block; height: 100%; border-radius: inherit; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
+  dt { max-width: 62%; color: var(--color-subtext); }
+  dd { flex: 1 1 0; min-width: 30%; margin: 0; text-align: right; color: var(--color-text); font-variant-numeric: tabular-nums; user-select: text; }
+  small { display: block; font-size: var(--fs-xs); color: var(--color-subtext); }
+  dd.off, dd.busy { color: var(--color-subtext); }
+  dd.ok { color: var(--color-success); }
+  dd.error { color: var(--color-danger); }
+  dd.bar { flex: 1 1 100%; height: var(--sp-2); border-radius: var(--sp-1); background: var(--color-track); overflow: hidden; }
+  .bar span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
 </style>

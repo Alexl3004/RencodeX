@@ -1,17 +1,23 @@
 <!--
-  VerifyTab — Encodage › Vérification des encodages. D'abord le niveau (Aucune, Essentielle, Complète, et Personnalisée
-  quand elle existe), puis l'écart de durée et le tableau des critères, replié. En dessous : ce qui se passe ensuite, et
-  les contrôles plus longs. Ce que tout cela donne se lit dans le bandeau fixe (VerifyHeadline).
+  VerifyTab — Encodage › Vérification des encodages. En-tête : ce qui se passera après chaque encodage. Deux onglets :
+  « Contrôles » (le niveau, le sort des fichiers, les contrôles plus longs) et « Tous les critères » (sévérité de chacun).
   Un niveau n'est qu'un jeu de réglages par critère (voir encoding/verifyLevels.ts). Choisir la sévérité par défaut d'un
   critère efface son réglage (`setVerifyCheckOverride(ids, null)`).
 -->
 <script lang="ts">
-  import { Button, ChoiceCards, Field, Note, SettingPage, SettingRow, Switch, Select } from "#components/base";
+  import { untrack } from "svelte";
+  import { Button, EmptyState, Field, Note, Switch, Select } from "#components/base";
+  import ServiceChoices from "#components/setting/service/ServiceChoices.svelte";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
+  import ServicePage from "#components/setting/service/ServicePage.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { verifyLevels } from "#lib/stores/app/verifyLevels.svelte";
   import { parseTolerance } from "#lib/stores/encoding/verify";
   import {
-    VERIFY_COLUMNS, matchVerifyLevel, rowLevel, verifyCards, verifyCountsLabel, verifyLevelOf, verifyTrashCaution,
+    VERIFY_COLUMNS, matchVerifyLevel, rowLevel, verifyCards, verifyCountsLabel, verifyHeadlineOf, verifyLevelOf, verifyTrashCaution,
     type VerifyRow,
   } from "#lib/stores/encoding/verifyLevels";
   import type { SizeGuardMode, SourceAction, VerifyCheckOverride } from "#lib/stores/types";
@@ -21,13 +27,28 @@
     QUALITY_OPTIONS, QUALITY_COST_WARNING, QUALITY_THRESHOLD_OPTIONS,
     defaultQualityThreshold, parseQualityThreshold,
   } from "#lib/stores/encoding/qualityMetric";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { verifyTab } from "#lib/ui/settingCells";
+  import { VERIFY_TABS, type VerifyTabId } from "#lib/ui/windowTabs";
   import { fromSegments } from "#lib/ui/selectModel";
-  import { ChevronRight, FolderOpen, RotateCcw } from "@lucide/svelte";
+  import { FolderOpen, ShieldCheck } from "@lucide/svelte";
 
   let enabled = $derived(encoder.verifyEnabled);
   let overrides = $derived(encoder.verifyCheckOverrides);
   let level = $derived(verifyLevelOf(enabled, overrides));
   let cards = $derived(verifyCards(enabled, overrides, verifyLevels.savedCustom));
+
+  let tab = $state<VerifyTabId>("checks");
+  // Réglage choisi dans la palette ou la recherche : ouvre son onglet avant que l'espace n'y défile.
+  $effect(() => {
+    const p = windows.pendingAnchor;
+    const id = p?.id === "encoding-verify" ? verifyTab(p.anchor) : null;
+    if (id) untrack(() => { tab = id; });
+  });
+  const headline = $derived(verifyHeadlineOf({
+    level, quality: encoder.qualityMetric, audioCheck: encoder.audioCheckEnabled, sizeGuard: encoder.sizeGuardMode,
+    sourceAction: encoder.sourceAction, moveDir: encoder.sourceMoveDir.trim() || DEFAULT_SOURCE_MOVE_DIR,
+  }));
 
   let tolSecs = $derived(encoder.verifyDurationTolSecs);
   let tolPct = $derived(encoder.verifyDurationTolPct);
@@ -99,173 +120,152 @@
   }
 </script>
 
-<SettingPage title="Vérification des encodages">
-  <ChoiceCards
-    title="Que vérifier après chaque encodage ?"
-    hint="Le nouveau fichier est relu et comparé à l'original. Sans effet sur l'encodage."
-    {cards} onpick={(id) => verifyLevels.pick(id)}
-  >
-    {#snippet extra(c)}{c.detail}{/snippet}
-  </ChoiceCards>
+<ServicePage label="Vérification des encodages" tabs={VERIFY_TABS} {tab} ontab={(id) => (tab = id)} idPrefix="verify">
+  {#snippet header()}
+    <ServiceHeader title={headline.after.replace(/\.$/, "")} detail={headline.problem} color="var(--color-{enabled ? 'success' : 'subtext2'})">
+      {#snippet mark()}<ShieldCheck class="ico" />{/snippet}
+    </ServiceHeader>
+  {/snippet}
 
-  {#if enabled}
-    <div class="vb">
-      <SettingRow title="Écart de durée accepté" description="Le plus large des deux s'applique. 0 = ne pas en tenir compte.">
-        <label class="unit">
-          <Field size="md" class="w-16" type="number" min="0" step="0.5" inputmode="decimal"
-            aria-label="Écart de durée accepté, en secondes" value={tolSecs}
-            onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolSecs(v), tolSecs)} />
-          <span>s</span>
-        </label>
-        <label class="unit">
-          <Field size="md" class="w-16" type="number" min="0" step="0.1" inputmode="decimal"
-            aria-label="Écart de durée accepté, en pourcentage de l'original" value={tolPct}
-            onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolPct(v), tolPct)} />
-          <span>%</span>
-        </label>
-      </SettingRow>
+  {#if tab === "checks"}
+    <ServiceGrid cols="third">
+      <ServicePanel title="Après chaque encodage" note="Le nouveau fichier est relu et comparé à l'original. Sans effet sur l'encodage.">
+        <ServiceChoices label="Que vérifier après chaque encodage ?" value={level} onchange={(id) => verifyLevels.pick(id)}
+          options={cards.map((c) => ({ id: c.id, label: c.label, desc: `${c.description} ${c.detail}.` }))} />
+        <ServiceRow wrap label="Écart de durée accepté" detail="Le plus large des deux. 0 : ignoré." disabled={!enabled}>
+          <label class="unit">
+            <Field size="md" class="w-16" type="number" min="0" step="0.5" inputmode="decimal" disabled={!enabled}
+              aria-label="Écart de durée accepté, en secondes" value={tolSecs}
+              onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolSecs(v), tolSecs)} />
+            <span>s</span>
+          </label>
+          <label class="unit">
+            <Field size="md" class="w-16" type="number" min="0" step="0.1" inputmode="decimal" disabled={!enabled}
+              aria-label="Écart de durée accepté, en pourcentage de l'original" value={tolPct}
+              onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolPct(v), tolPct)} />
+            <span>%</span>
+          </label>
+        </ServiceRow>
+      </ServicePanel>
 
-      <details class="vf" open={verifyLevels.tableOpen} ontoggle={(e) => verifyLevels.setTableOpen(e.currentTarget.open)}>
-        <summary><ChevronRight class="vf-chev" aria-hidden="true" /><span>Tous les critères</span><span class="hint">{verifyCountsLabel(overrides)}</span></summary>
-        <div class="vm-cols">
-          {#each VERIFY_COLUMNS as col, ci (ci)}
-            <div class="vm-col">
-              <div class="vm-colhead" aria-hidden="true">
-                <span>Si le critère n'est pas respecté</span>
-                {#each LEVELS as l (l)}<span class="lv">{LEVEL_LABEL[l]}</span>{/each}
-              </div>
-              {#each col as g (g.title)}
-                <h3 class="vm-group">{g.title}</h3>
-                {#each g.rows as r (r.label)}
-                  {@const eff = rowLevel(r, overrides)}
-                  <div class={["vm-row", level === "custom" && r.ids.length > 0 && eff !== r.severity && "vm-row--changed"]}>
-                    <div class="vm-name" title={r.detail}><span class="vm-label">{r.label}</span><span class="hint">{r.desc}</span></div>
-                    {#if r.ids.length > 0}
-                      <div class="vm-radios" role="radiogroup" aria-label="{r.label}, si le critère n'est pas respecté" tabindex="-1" onkeydown={(e) => onRadioKey(e, r)}>
-                        {#each LEVELS as l (l)}
-                          <Button
-                            variant="ghost"
-                            role="radio"
-                            class="vm-radio {eff === l ? 'vm-radio--on' : ''} {r.severity === l && eff !== l ? 'vm-radio--def' : ''}"
-                            aria-checked={eff === l}
-                            aria-label="{LEVEL_LABEL[l]}{r.severity === l ? ' (par défaut)' : ''}"
-                            title="{LEVEL_LABEL[l]}{r.severity === l ? ' · par défaut' : ''}"
-                            tabindex={eff === l ? 0 : -1}
-                            onclick={() => choose(r, l)}
-                          ><span class="vm-dot" aria-hidden="true"></span></Button>
-                        {/each}
-                      </div>
-                    {:else}
-                      <div class="vm-radios vm-radios--fixed" role="img" aria-label="{LEVEL_LABEL[eff]}, suit « Piste par défaut »" title="Suit « Piste par défaut »">
-                        {#each LEVELS as l (l)}
-                          <span class={["vm-radio", eff === l && "vm-radio--on"]}><span class="vm-dot" aria-hidden="true"></span></span>
-                        {/each}
-                      </div>
-                    {/if}
-                  </div>
-                {/each}
-              {/each}
+      <ServicePanel title="Et ensuite ?" note="Ce que deviennent l'original et le nouveau fichier">
+        <ServiceRow wrap stacked label="Fichier d'origine{enabled ? ', si tout va bien' : ''}" detail={sourceDesc}>
+          <Select size="md" disabled={!enabled} options={fromSegments(SOURCE_ACTION_OPTIONS)}
+            value={enabled ? sourceAction : ("keep" as SourceAction)} onchange={(id) => encoder.setSourceAction(id)} aria-label="Fichier d'origine, si tout va bien" />
+        </ServiceRow>
+        {#if enabled && sourceAction === "move"}
+          <div class="vb-extra">
+            <div class="path">
+              <Field size="md" mono class="flex-1 min-w-0" value={sourceMoveDir} placeholder={DEFAULT_SOURCE_MOVE_DIR}
+                aria-label="Dossier où déplacer les fichiers d'origine" spellcheck="false"
+                oninput={(e) => encoder.setSourceMoveDir((e.target as HTMLInputElement).value)} />
+              <Button variant="secondary" size="md" onclick={browseMoveDir}><FolderOpen class="ico" aria-hidden="true" />Parcourir</Button>
             </div>
-          {/each}
-        </div>
-        <div class="vm-foot">
-          <Note>« Échec » et « Avertir » signalent le fichier ; dans les deux cas, l'original est conservé. Le cercle en pointillés marque le choix par défaut.</Note>
-          <Button variant="ghost" size="sm" disabled={matchVerifyLevel(overrides) === "complete"} onclick={() => verifyLevels.reset()}><RotateCcw class="ico-sm" aria-hidden="true" />Tout remettre par défaut</Button>
-        </div>
-      </details>
-    </div>
-  {/if}
-
-  <div class="two">
-    <section class="vb" aria-labelledby="vb-next">
-      <header class="vb-head"><h2 id="vb-next">Et ensuite ?</h2></header>
-      <SettingRow title={enabled ? "Fichier d'origine, si tout va bien" : "Fichier d'origine"} description={sourceDesc}>
-        <Select size="md" class="w-40" disabled={!enabled} options={fromSegments(SOURCE_ACTION_OPTIONS)}
-          value={enabled ? sourceAction : ("keep" as SourceAction)} onchange={(id) => encoder.setSourceAction(id)} aria-label="Fichier d'origine, si tout va bien" />
-      </SettingRow>
-      {#if enabled && sourceAction === "move"}
-        <div class="vb-extra">
-          <div class="path">
-            <Field size="md" mono class="flex-1 min-w-0" value={sourceMoveDir} placeholder={DEFAULT_SOURCE_MOVE_DIR}
-              aria-label="Dossier où déplacer les fichiers d'origine" spellcheck="false"
-              oninput={(e) => encoder.setSourceMoveDir((e.target as HTMLInputElement).value)} />
-            <Button variant="secondary" size="md" onclick={browseMoveDir}><FolderOpen class="ico" aria-hidden="true" />Parcourir</Button>
+            <Note>
+              Un nom simple (ex. <code>{DEFAULT_SOURCE_MOVE_DIR}</code>) crée ce dossier à côté de chaque original ; un chemin
+              complet les réunit tous au même endroit. Un fichier du même nom n'est jamais écrasé : un numéro est ajouté.
+              Les sous-titres externes restent en place.
+            </Note>
           </div>
-          <Note>
-            Un nom simple (ex. <code>{DEFAULT_SOURCE_MOVE_DIR}</code>) crée ce dossier à côté de chaque original ; un chemin
-            complet les réunit tous au même endroit. Un fichier du même nom n'est jamais écrasé : un numéro est ajouté.
-            Les sous-titres externes restent en place.
-          </Note>
-        </div>
-      {:else if enabled && sourceAction === "trash"}
-        <div class="vb-extra">
-          {#if caution}<Note tone="warn">{caution}</Note>{/if}
-          <Note tone="warn">Un fichier trop gros pour la corbeille, ou sur un disque réseau ou amovible, peut être supprimé définitivement.</Note>
-        </div>
-      {/if}
-      <SettingRow title="Si le nouveau fichier est plus lourd" description={sizeGuardDesc}>
-        <Select size="md" class="w-40" options={sizeOptions} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id as SizeGuardMode)} aria-label="Si le nouveau fichier est plus lourd" />
-      </SettingRow>
-    </section>
+        {:else if enabled && sourceAction === "trash"}
+          <div class="vb-extra">
+            {#if caution}<Note tone="warn">{caution}</Note>{/if}
+            <Note tone="warn">Un fichier trop gros pour la corbeille, ou sur un disque réseau ou amovible, peut être supprimé définitivement.</Note>
+          </div>
+        {/if}
+        <ServiceRow wrap stacked label="Si le nouveau fichier est plus lourd" detail={sizeGuardDesc}>
+          <Select size="md" options={sizeOptions} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id as SizeGuardMode)} aria-label="Si le nouveau fichier est plus lourd" />
+        </ServiceRow>
+      </ServicePanel>
 
-    <section class="vb" aria-labelledby="vb-slow">
-      <header class="vb-head"><h2 id="vb-slow">Contrôles plus longs</h2><span class="hint">facultatifs, ils rallongent chaque fichier</span></header>
-      <SettingRow title="Score de qualité" description={qualityDesc} help={QUALITY_COST_WARNING}>
-        <Select size="md" class="w-40" options={fromSegments(QUALITY_OPTIONS)} value={quality} onchange={(id) => encoder.setQualityMetric(id)} aria-label="Score de qualité" />
-      </SettingRow>
-      {#if quality !== "none"}
-        <SettingRow title="Score minimal" description={`Vide = ${String(thresholdDefault).replace(".", ",")}.`}>
-          <Field size="md" class="w-16" type="number" min="0" step={quality === "ssim" ? 0.01 : 0.5} inputmode="decimal"
-            aria-label="Score minimal accepté"
-            disabled={thresholdMode === "off"}
-            placeholder={String(thresholdDefault)}
-            value={threshold === 0 ? "" : threshold}
-            onchange={commitThreshold} />
-        </SettingRow>
-        <SettingRow title="En dessous" description={!enabled && thresholdMode !== "off" ? "Sans vérification, un simple avertissement est affiché." : thresholdDesc}>
-          <Select size="md" class="w-40" options={fromSegments(QUALITY_THRESHOLD_OPTIONS)} value={thresholdMode} onchange={(id) => encoder.setQualityThresholdMode(id)} aria-label="Si le score est en dessous du minimum" />
-        </SettingRow>
-      {/if}
-      <SettingRow title="Volume du son" description="Repère une piste muette ou saturée. Quelques secondes à quelques dizaines par fichier.">
-        <Switch checked={encoder.audioCheckEnabled} label="Contrôler le volume du son de chaque piste" onchange={(v) => encoder.setAudioCheckEnabled(v)} />
-      </SettingRow>
-    </section>
-  </div>
-</SettingPage>
+      <ServicePanel title="Contrôles plus longs" note="Facultatifs, ils rallongent chaque fichier">
+        <ServiceRow wrap stacked label="Score de qualité" detail={qualityDesc} help={QUALITY_COST_WARNING}>
+          <Select size="md" options={fromSegments(QUALITY_OPTIONS)} value={quality} onchange={(id) => encoder.setQualityMetric(id)} aria-label="Score de qualité" />
+        </ServiceRow>
+        {#if quality !== "none"}
+          <ServiceRow label="Score minimal" detail={`Vide = ${String(thresholdDefault).replace(".", ",")}.`}>
+            <Field size="md" class="w-16" type="number" min="0" step={quality === "ssim" ? 0.01 : 0.5} inputmode="decimal"
+              aria-label="Score minimal accepté"
+              disabled={thresholdMode === "off"}
+              placeholder={String(thresholdDefault)}
+              value={threshold === 0 ? "" : threshold}
+              onchange={commitThreshold} />
+          </ServiceRow>
+          <ServiceRow wrap stacked label="En dessous" detail={!enabled && thresholdMode !== "off" ? "Sans vérification, un simple avertissement est affiché." : thresholdDesc}>
+            <Select size="md" options={fromSegments(QUALITY_THRESHOLD_OPTIONS)} value={thresholdMode} onchange={(id) => encoder.setQualityThresholdMode(id)} aria-label="Si le score est en dessous du minimum" />
+          </ServiceRow>
+        {/if}
+        <ServiceRow wrap label="Volume du son" detail="Repère une piste muette ou saturée. Quelques secondes à quelques dizaines par fichier.">
+          <Switch checked={encoder.audioCheckEnabled} label="Contrôler le volume du son de chaque piste" onchange={(v) => encoder.setAudioCheckEnabled(v)} />
+        </ServiceRow>
+      </ServicePanel>
+    </ServiceGrid>
+  {:else if !enabled}
+    <ServicePanel label="Tous les critères">
+      <EmptyState title="Rien n'est vérifié" description="Choisissez une vérification dans « Contrôles » pour régler ses critères." />
+    </ServicePanel>
+  {:else}
+    <ServiceGrid>
+      {#each VERIFY_COLUMNS as col, ci (ci)}
+        <ServicePanel title={ci === 0 ? "Fichier et vidéo" : "Pistes et titres"}
+          note={ci === 0 ? "Si le critère n'est pas respecté. Le cercle en pointillés est le choix par défaut." : "« Échec » et « Avertir » signalent le fichier. L'original est toujours conservé."}>
+          {#snippet actions()}
+            {#if ci === 0}<span class="hint">{verifyCountsLabel(overrides)}</span>
+            {:else}<Button variant="secondary" disabled={matchVerifyLevel(overrides) === "complete"} onclick={() => verifyLevels.reset()}>Remettre par défaut</Button>{/if}
+          {/snippet}
+          <div class="vm-colhead" aria-hidden="true">
+            <span>Critère</span>
+            {#each LEVELS as l (l)}<span class="lv">{LEVEL_LABEL[l]}</span>{/each}
+          </div>
+          {#each col as g (g.title)}
+            <h3 class="vm-group">{g.title}</h3>
+            {#each g.rows as r (r.label)}
+              {@const eff = rowLevel(r, overrides)}
+              <div class={["vm-row", level === "custom" && r.ids.length > 0 && eff !== r.severity && "vm-row--changed"]}>
+                <div class="vm-name" title={r.detail}><span class="vm-label">{r.label}</span><span class="hint">{r.desc}</span></div>
+                {#if r.ids.length > 0}
+                  <div class="vm-radios" role="radiogroup" aria-label="{r.label}, si le critère n'est pas respecté" tabindex="-1" onkeydown={(e) => onRadioKey(e, r)}>
+                    {#each LEVELS as l (l)}
+                      <Button
+                        variant="ghost"
+                        role="radio"
+                        class="vm-radio {eff === l ? 'vm-radio--on' : ''} {r.severity === l && eff !== l ? 'vm-radio--def' : ''}"
+                        aria-checked={eff === l}
+                        aria-label="{LEVEL_LABEL[l]}{r.severity === l ? ' (par défaut)' : ''}"
+                        title="{LEVEL_LABEL[l]}{r.severity === l ? ' · par défaut' : ''}"
+                        tabindex={eff === l ? 0 : -1}
+                        onclick={() => choose(r, l)}
+                      ><span class="vm-dot" aria-hidden="true"></span></Button>
+                    {/each}
+                  </div>
+                {:else}
+                  <div class="vm-radios vm-radios--fixed" role="img" aria-label="{LEVEL_LABEL[eff]}, suit « Piste par défaut »" title="Suit « Piste par défaut »">
+                    {#each LEVELS as l (l)}
+                      <span class={["vm-radio", eff === l && "vm-radio--on"]}><span class="vm-dot" aria-hidden="true"></span></span>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            {/each}
+          {/each}
+        </ServicePanel>
+      {/each}
+    </ServiceGrid>
+  {/if}
+</ServicePage>
 
 <style>
   .hint { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .unit { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-body); color: var(--color-subtext); }
-
-  /* Cartes : lignes à plat séparées par des filets. */
-  .vb { --sr-pad-x: var(--sp-6); --sr-min-h: 52px; min-width: 0; overflow: hidden; background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
-  .vb :global(.sr-title) { font-size: var(--fs-body); font-weight: 600; }
-  .vb > :global(.setting-row:not(:first-child)) { border-top: 1px solid var(--color-border); }
-  .vb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-4); min-height: 40px; padding: var(--sp-2) var(--sp-6); box-sizing: border-box; border-bottom: 1px solid var(--color-border); }
-  .vb-head h2 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); }
-  .vb-head + :global(.setting-row:not(:first-child)) { border-top: 0; }
-  .vb-extra { display: flex; flex-direction: column; gap: var(--sp-4); padding: 0 var(--sp-6) var(--sp-5); }
+  .unit { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-body); color: var(--color-subtext); }
+  .vb-extra { display: flex; flex-direction: column; gap: var(--sp-4); padding: 0 0 var(--sp-5); }
   .path { display: flex; align-items: center; gap: var(--sp-3); }
   .path :global(.btn) { gap: var(--sp-3); }
-  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--sp-5); }
 
-  /* Tableau replié (<details> natif) : la recherche des réglages le déplie d'elle-même. */
-  .vf { border-top: 1px solid var(--color-border); }
-  .vf > summary { display: flex; align-items: center; gap: var(--sp-4); min-height: 40px; padding: 0 var(--sp-6); list-style: none; color: var(--color-text); }
-  .vf > summary::-webkit-details-marker { display: none; }
-  .vf > summary:hover { background-color: var(--hover-veil); }
-  .vf > summary:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
-  summary :global(.vf-chev) { width: 16px; height: 16px; flex: none; transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
-  .vf[open] > summary :global(.vf-chev) { transform: rotate(90deg); }
-
-  .vm-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .vm-col { min-width: 0; }
-  .vm-col + .vm-col { border-left: 1px solid var(--color-border); }
-  .vm-colhead, .vm-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 64px); align-items: center; padding: 0 var(--sp-6); border-top: 1px solid var(--color-border); }
-  .vm-colhead { min-height: 32px; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .vm-colhead, .vm-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 64px); align-items: center; border-bottom: 1px solid var(--color-border); }
+  .vm-colhead { min-height: var(--ctl-h-lg); margin-top: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
   .lv { text-align: center; }
-  .vm-group { display: flex; align-items: center; min-height: 32px; margin: 0; padding: 0 var(--sp-6); border-top: 1px solid var(--color-border); background: var(--color-layer-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
-  .vm-row { min-height: 44px; }
+  .vm-group { margin: 0; padding: var(--sp-5) 0 var(--sp-3); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .vm-row { flex: 1 0 auto; min-height: 44px; max-height: calc(var(--ctl-h-lg) * 2); }
   .vm-row:hover { background: var(--row-hover); }
   .vm-row--changed, .vm-row--changed:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
   .vm-name { min-width: 0; display: flex; flex-direction: column; padding: var(--sp-2) 0; line-height: 1.4; }
@@ -281,11 +281,4 @@
   /* Choix par défaut, quand un autre est retenu. */
   .vm-radios :global(.vm-radio--def .vm-dot) { border: 2px dashed var(--color-subtext); }
   .vm-radios--fixed { opacity: 0.6; }
-  .vm-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding: var(--sp-4) var(--sp-5) var(--sp-4) var(--sp-6); border-top: 1px solid var(--color-border); }
-
-  /* Fenêtre étroite : une seule colonne. */
-  @container win (max-width: 860px) {
-    .two, .vm-cols { grid-template-columns: minmax(0, 1fr); }
-    .vm-col + .vm-col { border-left: 0; }
-  }
 </style>
