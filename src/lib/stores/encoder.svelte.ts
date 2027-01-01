@@ -623,6 +623,7 @@ function createEncoder() {
     // Encodage
     get encoding()           { return encodingStore.encoding; },
     get paused()             { return encodingStore.paused; },
+    get pausePending()       { return encodingStore.pausePending; },
     get progress()           { return encodingStore.progress; },
     get currentPath()        { return encodingStore.currentPath; },
     get summary()            { return encodingStore.summary; },

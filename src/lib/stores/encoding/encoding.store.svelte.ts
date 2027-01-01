@@ -1,3 +1,4 @@
+import { requestPause } from "./pauseRequest";
 import { expandAllLangs } from "./allLangs";
 import { plainOutput } from "./outputPath";
 import { invoke } from "@tauri-apps/api/core";
@@ -86,6 +87,10 @@ export interface LogSection {
 function createEncodingStore() {
   let encoding           = $state(false);
   let paused             = $state(false);
+  /** Pause demandée, pas encore obtenue : aucun fichier ne s'encode à cet instant (entre deux fichiers). */
+  let pausePending       = $state(false);
+  /** Numéro de la demande en cours : toute fin de lot l'invalide, même si un autre lot repart aussitôt. */
+  let pauseRequestId     = 0;
   let progress           = $state<ProgressEvent | null>(null);
   // Bilan du dernier lot terminé : relu au démarrage (lastBatch) pour survivre à un rechargement.
   let summary            = $state<EncodeSummary | null>(loadLastBatch()?.summary ?? null);
@@ -220,6 +225,7 @@ function createEncodingStore() {
     });
     const u3 = await listen<boolean>("encode-paused", (e) => {
     paused = e.payload;
+    dropPauseRequest();
     if (e.payload) {
         log("Encodage mis en pause (Discord)", "info");
     } else {
@@ -230,6 +236,7 @@ function createEncodingStore() {
     const u4 = await listen("encode-cancelled", () => {
         encoding = false;
         paused   = false;
+        dropPauseRequest();
         progress = null;
         // Remettre les fichiers bloqués en "ready" pour qu'un nouveau batch
         // puisse être lancé — ce chemin était absent du handler Discord.
@@ -575,6 +582,7 @@ function createEncodingStore() {
       openSection("idle");   // ce qui suit n'appartient plus au lot
       encoding              = false;
       paused                = false;
+      dropPauseRequest();
       progress              = null;
       encodingFilePaths     = [];
       currentPath           = null;
@@ -766,6 +774,7 @@ function createEncodingStore() {
 
   async function cancelEncoding() {
     manuallyCancelled = true;
+    dropPauseRequest();
     // On envoie cancel_encoding directement : le backend gère lui-même le resume
     // si le process est en pause, ce qui ferme la fenêtre de race entre resume ①
     // et kill ② pendant laquelle FFmpeg pouvait encore tenir le handle du fichier.
@@ -777,14 +786,26 @@ function createEncodingStore() {
     log("Encodage annulé par l'utilisateur", "info");
   }
 
+  function dropPauseRequest() {
+    pauseRequestId++;
+    pausePending = false;
+  }
+
+  /** Sans effet pendant la revue (rien n'est lancé). Entre deux fichiers, la demande est retenue et s'applique dès que le suivant démarre (voir pauseRequest.ts). */
   async function pauseEncoding() {
-    if (!encoding || paused) return;
-    const ok = await invoke<boolean>("pause_encoding");
-    if (ok) {
-      paused = true;
-      log("Encodage mis en pause", "info");
-    } else {
-      log("Impossible de mettre en pause (process introuvable ?)", "warn");
+    if (!encoding || paused || pausePending || encodingFilePaths.length === 0) return;
+    const id = ++pauseRequestId;
+    pausePending = true;
+    try {
+      const outcome = await requestPause(() => invoke<boolean>("pause_encoding"), () => id === pauseRequestId && encoding && !paused);
+      if (outcome === "paused") {
+        paused = true;
+        log("Encodage mis en pause", "info");
+      }
+    } catch (e) {
+      log(`Impossible de mettre en pause : ${e}`, "error");
+    } finally {
+      if (id === pauseRequestId) pausePending = false;
     }
   }
 
@@ -978,6 +999,7 @@ function createEncodingStore() {
   return {
     get encoding()           { return encoding; },
     get paused()             { return paused; },
+    get pausePending()       { return pausePending; },
     get progress()           { return progress; },
     get currentPath()        { return currentPath; },
     get summary()            { return summary; },

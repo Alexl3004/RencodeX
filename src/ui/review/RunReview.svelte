@@ -48,10 +48,19 @@
   import type { HardwareInfo } from "#lib/stores/app/hardwareModel";
   import { pushSample, type Series } from "#lib/encoding/liveSeries";
   import { clock } from "#lib/encoding/batchTimeline";
+  import { isStrayClick } from "#lib/ui/clickGuard";
   import { formatSize, frNum } from "#lib/utils";
   import type { AppFile } from "#lib/stores/types";
 
   const p = $derived(encoder.progress);
+  /** « Pause » et « Reprendre » se remplacent au même endroit : un clic de trop ne doit pas annuler le premier. */
+  let pauseShownAt = 0;
+  $effect(() => { void encoder.paused; pauseShownAt = performance.now(); });
+  function togglePause() {
+    if (isStrayClick(pauseShownAt, performance.now())) return;
+    void (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding());
+  }
+
   const title = $derived(encoder.paused ? "Encodage en pause" : "Encodage en cours");
 
   const files = $derived.by(() => {
@@ -237,7 +246,7 @@
 {#snippet headActions()}
   <Button size="md" onclick={close} title="Revenir à la file (Échap) ; l'encodage continue"><ArrowLeft class="ico" aria-hidden="true" />Retour à la file</Button>
   <Button size="md" variant={encoder.paused ? "primary" : "default"} title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
-    onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
+    onclick={togglePause}>
     {#if encoder.paused}<Play class="ico" aria-hidden="true" />Reprendre{:else}<Pause class="ico" aria-hidden="true" />Pause{/if}
   </Button>
   <Button size="md" title="Annuler l'encodage du lot" onclick={() => void confirmCancelEncoding()}><X class="ico" aria-hidden="true" />Annuler</Button>

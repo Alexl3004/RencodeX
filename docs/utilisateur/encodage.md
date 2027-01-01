@@ -27,7 +27,7 @@ Commande générée : seul le premier flux vidéo est conservé (`-map 0:v:0`), 
 - **Crash** : un marqueur `encoding_in_progress.json` est écrit à chaque fichier. S'il subsiste au démarrage suivant, le fichier partiel est supprimé et l'utilisateur est prévenu.
 - **Vérification** : contrôle de chaque sortie (activé par défaut sur une nouvelle installation), score VMAF / SSIM, garde « sortie ≥ source » et rangement de la source : voir [Vérification](verification.md).
 - **Veille** : `ES_SYSTEM_REQUIRED` est posé pour toute la durée du lot (l'écran peut s'éteindre).
-- **Pause** : `NtSuspendProcess` / `NtResumeProcess` ; en cas d'annulation pendant une pause, FFmpeg est repris puis tué.
+- **Pause** : `NtSuspendProcess` / `NtResumeProcess` ; en cas d'annulation pendant une pause, FFmpeg est repris puis tué. Demandée entre deux fichiers, la pause est retenue et s'applique dès que le suivant démarre (« Mise en pause… » dans la barre du bas).
 
 ### Progression et ETA
 

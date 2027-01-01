@@ -114,15 +114,23 @@
     : "idle",
   );
 
-  // Revue, « Lancer » puis « Pause » se succèdent au même endroit : la fin d'un double-clic ne doit pas toucher le suivant.
+  // Revue, « Lancer », « Pause » puis « Reprendre » se succèdent au même endroit : la fin d'un double-clic ne doit pas
+  // toucher le suivant (un clic de trop sur Pause relançait aussitôt l'encodage).
   let shownAt = 0;
-  $effect(() => { void mode; shownAt = performance.now(); });
+  $effect(() => { void mode; void encoder.paused; shownAt = performance.now(); });
   const deliberate = (run: () => void) => () => { if (!isStrayClick(shownAt, performance.now())) run(); };
 
   let p = $derived(encoder.progress);
   let sp = $derived(encoder.subExtractProgress);
   let s = $derived(encoder.summary);
   let paused = $derived(encoder.paused);
+  /** Pause demandée entre deux fichiers : dite seulement si elle tarde, pour ne pas clignoter à chaque pause. */
+  let pausing = $state(false);
+  $effect(() => {
+    if (!encoder.pausePending) { pausing = false; return; }
+    const t = setTimeout(() => { pausing = true; }, 150);
+    return () => clearTimeout(t);
+  });
   let extractPaused = $derived(encoder.extractPaused);
   let isPaused = $derived((mode === "encoding" && paused) || (mode === "extracting" && extractPaused));
 
@@ -317,7 +325,7 @@
         {@const name = currentFile ? outputName(currentFile) : p.file_name}
         {@const gainTip = batchGain ? ` ; gain estimé sur le lot : ${batchGain.gainPct.toFixed(1)} %` : ""}
         <span class="state" title={`Lot : ${Math.floor(linePct)} % ; fichier en cours : ${Math.floor(p.percent)} %${gainTip}`}>
-          {#if paused}En pause{" · "}{/if}<Num value={p.file_index + 1} />{" sur "}<Num value={p.file_total} />
+          {#if paused}En pause{" · "}{:else if pausing}Mise en pause…{" · "}{/if}<Num value={p.file_index + 1} />{" sur "}<Num value={p.file_total} />
           {#if p.file_total > 1}{" · "}<Num value={Math.floor(linePct)} suffix=" %" />{/if}
         </span>
         {#if currentFile}
