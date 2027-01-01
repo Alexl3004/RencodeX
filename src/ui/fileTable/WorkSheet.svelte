@@ -11,6 +11,8 @@
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { workChooser } from "#lib/inspector/workChooser.svelte";
+  import { refreshableFiles } from "#lib/inspector/detectionView";
+  import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import { compactSize } from "#lib/fileTable/gridModel";
   import { longDuration, queueSummary } from "#lib/fileTable/queueSummary";
   import { workSizes } from "#lib/fileTable/queueHead";
@@ -39,7 +41,14 @@
   const only = (t: string) => (t.includes(" · ") ? t : t.replace(/ ×\d+$/, ""));
   const meta = $derived([sum.meta.split(" · ")[0], sum.season, sum.year, only(tech.codecs), only(tech.resolutions)].filter(Boolean).join(" · "));
   const ready = $derived(files.filter((f) => f.status === "ready").map((f) => f.path));
-  const choosable = $derived(encoder.encoding ? [] : files.filter((f) => encoder.canSetContentKind(f)));
+  // ── Choix de l'œuvre : mêmes fichiers et mêmes garde-fous que le menu du clic droit ──
+  const choosable = $derived(refreshableFiles(files, encoder.canSetContentKind).filter((f) => !encoder.isKindRefreshing(f.path)));
+  const chooseBlocked = $derived(
+    encoder.encoding ? "Indisponible pendant un encodage"
+      : choosable.length === 0 ? "Aucun fichier modifiable (en file, terminé, ou recherche en cours)"
+      : !detectionSettings.hasKey ? "Il faut une clé API TMDB (Paramètres › Détection)"
+      : null,
+  );
   const settingsBlocked = $derived(fileSettingsUi.blockedReason(files));
   const facts = $derived([
     { label: "Aujourd'hui", value: compactSize(sizes.before) || "—" },
@@ -68,7 +77,7 @@
         <Button variant="secondary" disabled={!!settingsBlocked} title={settingsBlocked ?? "Réglages d'encodage de toute l'œuvre"} onclick={() => fileSettingsUi.open(files)}>
           <SlidersHorizontal class="ico" aria-hidden="true" />Réglages…
         </Button>
-        <Button variant="secondary" disabled={choosable.length === 0} title="Chercher une autre œuvre sur TMDB pour ces fichiers" onclick={() => workChooser.open(choosable)}>
+        <Button variant="secondary" disabled={!!chooseBlocked} title={chooseBlocked ?? "Chercher une autre œuvre sur TMDB pour ces fichiers"} onclick={() => workChooser.open(choosable)}>
           <Search class="ico" aria-hidden="true" />Changer l'œuvre…
         </Button>
         <Button variant="ghost" disabled={ready.length === 0} title="Sélectionner les fichiers prêts de l'œuvre" onclick={() => onselect(ready)}>

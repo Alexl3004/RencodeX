@@ -13,6 +13,9 @@
   import { statusViews } from "#lib/fileTable/queueViewsModel";
   import { useBatchEstimate } from "#lib/stores/encoding/useBatchEstimate.svelte";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
+  import { workChooser } from "#lib/inspector/workChooser.svelte";
+  import { refreshableFiles } from "#lib/inspector/detectionView";
+  import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import type { ListLines } from "#lib/stores/appearance/appearanceModel";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
@@ -28,7 +31,7 @@
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import ShowInspectorButton from "#components/inspector/ShowInspectorButton.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
-  import { Captions, Check, ListFilter, ListVideo, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, Ellipsis, List, LayoutGrid, Plus, SlidersHorizontal, Trash2 } from "@lucide/svelte";
+  import { Captions, Check, ListFilter, Search, ListVideo, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, Ellipsis, List, LayoutGrid, Plus, SlidersHorizontal, Trash2 } from "@lucide/svelte";
   import { FACET_ALL, PRESET_GLOBAL, type GroupBy, type StatusCounts, type StatusFilter, computeFacets } from "#lib/fileTable/sortFilter";
   import { formatSize } from "#lib/utils";
   import type { AppFile } from "#lib/stores/types";
@@ -99,6 +102,14 @@
 
   // ── Sélection : réglages communs et retrait ──
   const settingsBlocked = $derived(selFiles.length === 0 ? "Aucun fichier sélectionné" : fileSettingsUi.blockedReason(selFiles));
+  // ── Choix de l'œuvre : mêmes fichiers et mêmes garde-fous que le menu du clic droit ──
+  const choosable = $derived(refreshableFiles(selFiles, encoder.canSetContentKind).filter((f) => !encoder.isKindRefreshing(f.path)));
+  const chooseBlocked = $derived(
+    selFiles.length === 0 ? "Aucun fichier sélectionné" : encoder.encoding ? "Indisponible pendant un encodage"
+      : choosable.length === 0 ? "Aucun fichier modifiable (en file, terminé, ou recherche en cours)"
+      : !detectionSettings.hasKey ? "Il faut une clé API TMDB (Paramètres › Détection)"
+      : null,
+  );
   /** Groupes proposés dans le menu « Filtres » (uniquement ceux qui ont un vrai choix, ou déjà actifs). */
   const facetGroups = $derived.by(() => {
     const groups: { key: FacetKey; title: string; value: string; options: { value: string; label: string }[] }[] = [];
@@ -178,6 +189,7 @@
         <Button variant="ghost" size="sm" class="bar-btn" onclick={onclearselection} disabled={selCount === 0} title={withShortcut("Tout désélectionner", "deselect-all")}>Aucun</Button>
         <span class="bar-sep" aria-hidden="true"></span>
         <Button variant="ghost" size="sm" class="bar-btn" disabled={encoder.encoding || selCount === 0} title={withShortcut("Extraire les sous-titres", "extract-subs")} onclick={() => runShortcut("extract-subs")}><Captions class="ico" aria-hidden="true" /><span class="q-lbl">Extraire les sous-titres…</span></Button>
+        <Button variant="ghost" size="sm" class="bar-btn" disabled={!!chooseBlocked} title={chooseBlocked ?? "Choisir l'œuvre de ces fichiers sur TMDB ; rien ne change avant votre validation"} onclick={() => workChooser.open(choosable)}><Search class="ico" aria-hidden="true" /><span class="q-lbl">Choisir l'œuvre…</span></Button>
         <Button variant="ghost" size="sm" class="bar-btn" disabled={!!settingsBlocked} title={settingsBlocked ?? "Réglages d'encodage de ces fichiers"} onclick={() => fileSettingsUi.open(selFiles)}><SlidersHorizontal class="ico" aria-hidden="true" /><span class="q-lbl">Réglages…</span></Button>
         <Button variant="ghost" size="sm" class="bar-btn" disabled={encoder.encoding || selCount === 0} title={withShortcut("Retirer de la file", "delete-selected")} onclick={() => onremove(selFiles.map((f) => f.path))}><Trash2 class="ico" aria-hidden="true" /><span class="q-lbl">Retirer de la file</span></Button>
         <Button variant="secondary" size="sm" title="Quitter la sélection (Échap)" onclick={onexitselection}>Terminer</Button>
