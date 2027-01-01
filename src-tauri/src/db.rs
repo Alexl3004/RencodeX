@@ -52,6 +52,21 @@ pub fn sqlite_url(path: &std::path::Path) -> String {
     format!("sqlite:{}?mode=rwc", path.display().to_string().replace('%', "%25"))
 }
 
+/// Message d'un échec d'ouverture. Le conseil « autre instance, lecture seule » n'est donné que si SQLite a vraiment
+/// buté sur le fichier : ailleurs, il enverrait sur une fausse piste.
+pub fn open_error(path: &std::path::Path, error: &str) -> String {
+    let low = error.to_lowercase();
+    let file_problem = ["unable to open", "locked", "busy", "readonly", "read-only", "access is denied", "accès refusé"]
+        .iter()
+        .any(|m| low.contains(m));
+    let advice = if file_problem {
+        "Vérifiez qu'aucune autre instance de RenCodeX n'est ouverte et que le fichier n'est pas en lecture seule."
+    } else {
+        "Cette version de RenCodeX n'arrive pas à lire la base. Ne supprimez pas ce fichier : il contient votre historique."
+    };
+    format!("Impossible d'ouvrir la base de données « {} » : {error}\n\n{advice}", path.display())
+}
+
 // ── Initialisation ────────────────────────────────────────────────────────────
 
 /// Point d'entrée appelé depuis `main.rs`.
@@ -89,12 +104,7 @@ pub async fn init() -> Result<(), String> {
                 tokio::time::sleep(Duration::from_millis(500)).await;
             }
             Err(e) => {
-                return Err(format!(
-                    "Impossible d'ouvrir la base de données « {} » : {e}\n\n\
-                     Vérifiez qu'aucune autre instance de RenCodeX n'est ouverte \
-                     et que le fichier n'est pas en lecture seule.",
-                    path.display()
-                ));
+                return Err(open_error(&path, &e.to_string()));
             }
         }
     };

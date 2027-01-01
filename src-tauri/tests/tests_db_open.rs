@@ -1,7 +1,7 @@
 //! Ouverture de la base sur un vrai fichier. Les autres suites utilisent `sqlite::memory:` et n'ont pas vu
 //! la 2.5.0 échouer au démarrage : `url` 2.5.9 refusait l'adresse `sqlite://C:\…`.
 
-use rencodex::db::{apply_migrations, sqlite_url};
+use rencodex::db::{apply_migrations, open_error, sqlite_url};
 use sea_orm::Database;
 
 #[tokio::test]
@@ -22,4 +22,15 @@ async fn ouvre_et_rouvre_la_base_sur_un_chemin_reel() {
             assert!(path.is_file(), "base créée ailleurs que dans « {name} »");
         }
     }
+}
+
+#[test]
+fn le_conseil_suit_la_cause() {
+    let path = std::path::Path::new("data.db");
+    for e in ["(code: 14) unable to open database file", "(code: 5) database is locked", "attempt to write a readonly database"] {
+        assert!(open_error(path, e).contains("lecture seule"), "{e}");
+    }
+    // Panne de la 2.5.0 : le fichier n'y était pour rien.
+    let parse = open_error(path, "Connection Error: The connection string 'sqlite://C:\\data.db?mode=rwc' cannot be parsed.");
+    assert!(!parse.contains("lecture seule") && parse.contains("Ne supprimez pas ce fichier"), "{parse}");
 }
