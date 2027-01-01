@@ -1,8 +1,6 @@
 <!--
-  FilesTab.svelte — Statistiques › Historique par fichier (direction Studio, comme Statistiques › Encodage).
-  Exploite l'historique détaillé par fichier (table `encoded_files`) : bandeau des chiffres principaux, ligne compacte
-  (réglage le plus utilisé, meilleur gain), tableau « Par réglages » compact, puis le tableau de TOUS les fichiers, qui
-  prend la hauteur restante et défile dans son bloc (en-tête et colonne « Fichier » collés, colonnes triables).
+  FilesTab.svelte — Statistiques › Historique par fichier (table `encoded_files`) : quatre chiffres, puis « Par réglages » à
+  côté du tableau de TOUS les fichiers, qui défile dans son panneau (en-tête et colonne « Fichier » collés, colonnes triables).
   Filtre Codec actif : les copies n'ont pas de codec, elles sont exclues des lignes reçues ; le mode « Copie » est alors
   grisé (et ramené à « Tous ») au lieu d'afficher un tableau vide sans explication.
   Cases à cocher dans la colonne « Fichier » (Maj + clic : plage ; l'en-tête coche les lignes filtrées) puis
@@ -33,7 +31,7 @@
   import { sublineFields } from "#lib/stores/app/sublineFields.store.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import SortButton from "./parts/SortButton.svelte";
-  import StatsPage from "./parts/StatsPage.svelte";
+  import StatsFrame from "./parts/StatsFrame.svelte";
   import KpiCard from "./charts/KpiCard.svelte";
   import StatPanel from "./charts/StatPanel.svelte";
   import BarCell from "./charts/BarCell.svelte";
@@ -177,12 +175,14 @@
   );
 </script>
 
+<StatsFrame section="fichiers" label="Historique par fichier"
+  title={!loaded ? "Lecture de l'historique…" : rows.length ? `${plural(summary.count, "fichier")} ${summary.count > 1 ? "encodés" : "encodé"}` : "Aucun fichier enregistré"}
+  detail={loaded && rows.length ? `${formatSize(savedTotal)} économisés${avgVariation !== null ? ` · ${formatVariation(avgVariation)} en moyenne` : ""}` : ""}>
 {#if !loaded}
   <DashEmpty loading />
 {:else if rows.length === 0}
-  <DashEmpty label="Aucun fichier enregistré" sub="Chaque fichier encodé avec succès apparaîtra ici avec ses réglages." />
+  <DashEmpty sub="Chaque fichier encodé avec succès apparaîtra ici avec ses réglages." />
 {:else}
-  <StatsPage label="Historique par fichier">
     <div class="spg-kpis">
       <KpiCard hero label="Fichiers" value={String(summary.count)} num={{ value: summary.count }} note={copyCount > 0 ? `dont ${plural(copyCount, "copie")}` : undefined} />
       <KpiCard hero label="Économisé" value={formatSize(savedTotal)} note="source − sortie" />
@@ -190,17 +190,8 @@
       <KpiCard hero label="Vitesse moyenne" value={formatSpeed(summary.avgSpeedX)} note="temps réel · hors copies" />
     </div>
 
-    <div class="spg-minor">
-      <span class="mi"><span class="mi-l">Réglage le plus utilisé</span><span class="mi-v" class:mi-v--idle={!summary.mostUsed}>{summary.mostUsed?.label ?? "—"}</span>{#if summary.mostUsed}<span class="mi-n">{plural(summary.mostUsed.count, "fichier")}</span>{/if}</span>
-      <span class="mi"><span class="mi-l">Meilleur gain moyen</span><span class="mi-v" class:mi-v--idle={!summary.bestGroup}>{summary.bestGroup?.label ?? "au moins 2 fichiers requis"}</span>{#if summary.bestGroup}<span class="mi-n">{formatVariation(summary.bestGroup.avgRatioPct)} · {plural(summary.bestGroup.count, "fichier")}</span>{/if}</span>
-      {#if summary.legacyCount > 0}
-        <span class="mi" title="Encodés avant l'enregistrement des réglages"><span class="mi-l">Sans réglages</span><span class="mi-v">{summary.legacyCount}</span></span>
-      {/if}
-      <span class="mi-foot">{v.isFiltered ? v.filterLabel : "tout l'historique"}</span>
-    </div>
-
-    <div class="spg-row row-groups">
-      <StatPanel fill title="Par réglages" sub={plural(groups.length, "réglage")}>
+    <div class="spg-row" style:--cols="minmax(0, 1fr) minmax(0, 1.7fr)">
+      <StatPanel title="Par réglages" sub={plural(groups.length, "réglage")}>
         <div class="dt-wrap spg-scroll">
           <table class="dt dt--groups">
             <thead>
@@ -225,11 +216,14 @@
             </tbody>
           </table>
         </div>
+        <p class="spg-foot">
+          Réglage le plus utilisé : {summary.mostUsed ? `${summary.mostUsed.label}, ${plural(summary.mostUsed.count, "fichier")}` : "—"}<br />
+          Meilleur gain moyen : {summary.bestGroup ? `${summary.bestGroup.label}, ${formatVariation(summary.bestGroup.avgRatioPct)} sur ${plural(summary.bestGroup.count, "fichier")}` : "au moins 2 fichiers requis"}
+          {#if summary.legacyCount > 0}<br />{plural(summary.legacyCount, "fichier")} sans réglages : encodés avant leur enregistrement{/if}
+        </p>
       </StatPanel>
-    </div>
 
-    <div class="spg-row spg-grow">
-      <StatPanel fill title="Fichiers encodés">
+      <StatPanel title="Fichiers encodés">
         {#snippet actions()}
           <SelectionActions count={chosen.length} noun="fichier" sub={filtered.length === rows.length ? plural(rows.length, "fichier") : `${filtered.length} / ${plural(rows.length, "fichier")}`}
             onclear={() => { picked = new Set(); anchor = null; }} ondelete={() => { deleteError = null; confirmOpen = true; }} />
@@ -307,7 +301,6 @@
         </div>
       </StatPanel>
     </div>
-  </StatsPage>
   <HistoryRowMenu menu={rowMenu} onclose={() => (rowMenu = null)} noun="fichier" count={chosen.length} total={order.length}
     copyLabel={chosen.length > 1 ? "Copier les noms" : "Copier le nom"} copyText={() => chosen.map((r) => r.name).join("\n")}
     onselectAll={() => (picked = new Set(order))} onclear={() => { picked = new Set(); anchor = null; }}
@@ -323,12 +316,9 @@
     />
   {/if}
 {/if}
+</StatsFrame>
 
 <style>
-  /* Par réglages : hauteur réelle du tableau, plafonnée (il défile au-delà) ; les fichiers prennent le reste. */
-  .spg-row.row-groups { flex: none; min-height: calc(var(--ctl-h-md) * 4); max-height: 34%; grid-template-rows: minmax(0, 1fr); }
-  .spg-row.row-groups :global(.spg-scroll) { flex: 0 1 auto; }
-
   .ft-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-4); }
   .ft-gap { flex: 1 1 auto; }
   :global(.search-field.search) { flex: 1 1 160px; max-width: 280px; }
@@ -343,7 +333,8 @@
   .dm-reset { display: flex; justify-content: flex-end; padding-top: var(--sp-2); }
 
   /* Tableaux */
-  .dt--groups { min-width: 340px; }
+  .dt--groups { min-width: 0; }
+  .dt--groups :global(.spg-bar) { min-width: calc(var(--ctl-h-md) * 3); }
   .dt--files { min-width: 760px; }
   .td-name { max-width: 280px; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); }
   .name-sub { display: none; }
@@ -353,12 +344,12 @@
   /* Défilement horizontal : colonne « Fichier » collée, pour garder le nom sous les yeux. Son fond doit être opaque
      (les autres colonnes passent dessous) : celui de la carte (StatPanel), plus les voiles de la ligne. */
   .dt--files th:first-child,
-  .dt--files td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-layer-1); }
+  .dt--files td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-layer-2); }
   .dt--files thead th:first-child { z-index: 2; background: var(--color-layer-2); }
   /* L'en-tête collé passe au-dessus de la colonne collée (même z-index sinon : la colonne, plus loin dans le DOM, le recouvrait). */
   .dt--files thead { z-index: 3; }
   .dt--files tbody tr:hover td:first-child { background-image: linear-gradient(var(--row-hover), var(--row-hover)); }
-  .dt--files tbody tr.dt-picked td:first-child { background-color: var(--color-layer-1); background-image: linear-gradient(var(--row-selected), var(--row-selected)); }
+  .dt--files tbody tr.dt-picked td:first-child { background-color: var(--color-layer-2); background-image: linear-gradient(var(--row-selected), var(--row-selected)); }
   .dt--files tbody tr.dt-picked:hover td:first-child { background-image: linear-gradient(var(--row-selected), var(--row-selected)), linear-gradient(var(--row-hover), var(--row-hover)); }
   .td-empty { padding: var(--sp-6) 0; text-align: center; color: var(--color-subtext2); }
 
@@ -368,8 +359,8 @@
   .dt--subline .name-sub { margin-top: 2px; font-size: var(--fs-xs); color: var(--color-subtext2); }
 
   /* ── Responsive (largeur de la page, pas de la fenêtre) ───────────────── */
-  /* < 760 px : colonnes secondaires masquées, rendues sous le nom du fichier → plus de défilement horizontal. */
-  @container (max-width: 759px) {
+  /* < 1000 px : colonnes secondaires masquées, rendues sous le nom du fichier → plus de défilement horizontal. */
+  @container win (max-width: 1000px) {
     .dt--files { min-width: 0; }
     .dt--files .col-wide { display: none; }
     .dt--files td.td-name { width: 100%; max-width: 0; }
@@ -378,10 +369,10 @@
     .dt--files .name-sub { margin-top: 2px; font-size: var(--fs-xs); color: var(--color-subtext2); }
     .dt--files td { height: auto; padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
   }
-  /* < 480 px : colonne « Vitesse » des réglages masquée. */
-  @container (max-width: 479px) {
+  /* < 540 px : colonne « Vitesse » des réglages masquée. */
+  @container win (max-width: 540px) {
     .col-opt { display: none; }
-    .dt--groups, .dt--files { min-width: 0; }
+    .dt--files { min-width: 0; }
     :global(.search-field.search) { flex-basis: 100%; max-width: none; }
   }
 </style>

@@ -1,26 +1,23 @@
 <!--
-  SettingsHomeWindow.svelte — Paramètres › Vue d'ensemble (direction C) : page d'accueil des Paramètres.
-    Haut : « État des outils et services » — une ligne par service (état, détail, action rapide existante). La recherche
-           dans les réglages passe par le champ de la barre de titre (palette, Ctrl+K) : pas de second champ ici.
-    Puis : « Modifiés par rapport aux valeurs par défaut » (modifiedSettings) — valeur, défaut, emplacement (ouvre la
-           section sur la ligne, surlignée) et « Rétablir » (mêmes setters que la section).
-    Bas  : les 4 familles (spacesModel) en deux colonnes ; chaque section résume ses valeurs actuelles, un clic l'ouvre.
-  Défile si la fenêtre est trop basse. Lecture seule sur les stores ; à l'ouverture, ne relance que les lectures que
-  les pages concernées lancent déjà à leur montage (binaire FFmpeg, cache TMDB, quota OpenSubtitles, sauvegardes).
+  SettingsHomeWindow.svelte — Paramètres › Vue d'ensemble : en-tête d'état (tout est prêt, ou ce qui demande une action),
+  puis trois panneaux.
+    État : une ligne par outil ou service (détail, état, action rapide) ; un clic ouvre sa page.
+    Réglages modifiés : ce qui diffère des valeurs d'origine (modifiedSettings) ; un clic ouvre la section sur la ligne,
+      « Rétablir » passe par les mêmes setters que la section.
+    En bref : les autres sections résumées, et le clic droit de l'Explorateur.
+  Lecture seule sur les stores ; à l'ouverture, ne relance que les lectures que les pages concernées lancent déjà à leur
+  montage (binaire FFmpeg, cache TMDB, quota OpenSubtitles, sauvegardes).
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Captions, ChevronRight, Cpu, Globe, RotateCcw, Save, ScanSearch, SquareTerminal } from "@lucide/svelte";
-  /** Maquette L5-01 : une icône par carte d'état. */
-  const STATUS_ICON: Partial<Record<string, typeof Cpu>> = {
-    "settings-ffmpeg": SquareTerminal, "settings-detection": ScanSearch, "settings-opensubtitles": Captions,
-    "settings-discord": Globe, "settings-backups": Save,
-  };
-  /** Carte « Encodeur NVENC » : même page que FFmpeg, mais une clé de liste à part. */
-  const NVENC_KEY = "nvenc";
-  import { Button, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { ChevronRight, House } from "@lucide/svelte";
+  import { Button, Switch } from "#components/base";
   import { explorerMenu } from "#lib/stores/app/explorerMenu.svelte";
-  import WindowBody from "./WindowBody.svelte";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
+  import ServicePage from "#components/setting/service/ServicePage.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { SPACES } from "#lib/stores/app/spacesModel";
   import type { WindowId } from "#lib/stores/app/windowsModel";
@@ -73,8 +70,6 @@
 
   const open = (id: WindowId) => void windows.open({ id });
 
-  // ── Recherche : la palette indexe chaque réglage (settingsIndex) ─────────
-
   // ── Réglages modifiés ────────────────────────────────────────────────────
   const modified = $derived(
     modifiedSettings({
@@ -110,8 +105,8 @@
   };
   const openAt = (r: ModifiedRow) => void windows.open({ id: r.windowId, ...(r.anchor ? { anchor: r.anchor } : {}) });
 
-  const FREQ: Record<number, string> = { 6: "toutes les 6 h", 12: "toutes les 12 h", 24: "quotidienne", 72: "tous les 3 jours", 168: "hebdomadaire" };
-  const freqLabel = (h: number) => FREQ[h] ?? `toutes les ${h} h`;
+  const FREQ: Record<number, string> = { 6: "Toutes les 6 h", 12: "Toutes les 12 h", 24: "Quotidienne", 72: "Tous les 3 jours", 168: "Hebdomadaire" };
+  const freqLabel = (h: number) => FREQ[h] ?? `Toutes les ${h} h`;
   const fmtDate = (ms: number) =>
     new Date(ms).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const latestBackup = $derived(backups?.reduce<BackupInfo | null>((a, b) => (!a || b.createdAt > a.createdAt ? b : a), null) ?? null);
@@ -125,7 +120,7 @@
     if (!c.exists || !c.executable) {
       return {
         ...base, tone: "error", state: c.exists ? "Non exécutable" : "Introuvable", detail: c.path || "Aucun binaire",
-        action: { label: "Détecter ou télécharger…", run: () => ffmpegSetup.open() },
+        action: { label: "Détecter…", run: () => ffmpegSetup.open() },
       };
     }
     return { ...base, tone: "ok", state: "Prêt", detail: [c.version, c.path].filter(Boolean).join(" · ") };
@@ -133,10 +128,10 @@
 
   // Maquette L5-01 : carte « Encodeur NVENC » (test de 1 s par codec, lancé à la demande ; résultat partagé avec FFmpeg).
   const nvencRow = $derived.by((): StatusRow => {
-    const base = { id: "settings-ffmpeg" as const, key: NVENC_KEY, name: "Encodeur NVENC" };
+    const base = { id: "settings-ffmpeg" as const, key: "nvenc", name: "Encodeur NVENC" };
     const ffOk = !!cfg.ffmpegCheck?.executable;
     const action: Action = {
-      label: "Tester l'encodeur", run: () => encoderTest.testAll(cfg.form.ffmpeg_path),
+      label: "Tester", run: () => encoderTest.testAll(cfg.form.ffmpeg_path),
       disabled: !ffOk || cfg.ffmpegChecking || encoderTest.testing !== null,
     };
     const t = encoderTest.testing;
@@ -171,7 +166,7 @@
     return {
       ...base, tone: out ? "warn" : "ok", state: out ? "Quota épuisé" : "Actif",
       detail: `Quota : ${os.quotaLoading ? "…" : quotaLine(os.quota)}`,
-      action: { label: "Actualiser le quota", run: () => os.refreshQuota(), disabled: os.quotaLoading },
+      action: { label: "Actualiser", run: () => os.refreshQuota(), disabled: os.quotaLoading },
     };
   });
 
@@ -205,13 +200,28 @@
       backupSettings.enabled ? freqLabel(backupSettings.intervalHours) : "",
       latestBackup ? `dernière : ${fmtDate(latestBackup.createdAt)}` : backups ? "aucune sauvegarde" : "",
     ].filter(Boolean).join(" · "),
-    action: { label: "Sauvegarder maintenant", run: backupNow, disabled: backupBusy },
+    action: { label: "Sauvegarder", run: backupNow, disabled: backupBusy },
   }));
 
   const statusRows = $derived([ffmpegRow, nvencRow, tmdbRow, osRow, botRow, backupRow]);
 
+  // ── En-tête : ce qui demande une action, sinon ce qui fonctionne ──────────
+  const todo = $derived(statusRows.filter((r) => r.tone === "error" || r.tone === "warn"));
+  const failing = $derived(todo.some((r) => r.tone === "error"));
+  const busy = $derived(statusRows.some((r) => r.tone === "busy"));
+  const head = $derived.by(() => {
+    const ready = statusRows.filter((r) => r.tone === "ok").map((r) => r.name);
+    const off = statusRows.filter((r) => r.tone === "off").map((r) => `${r.name} ${r.state.toLowerCase()}`);
+    return {
+      title: todo.length ? plural(todo.length, "point à vérifier", "points à vérifier") : busy ? "Vérification en cours…" : "Tout est prêt",
+      detail: [ready.length ? `En service : ${ready.join(", ")}` : "", ...off].filter(Boolean).join(" · "),
+      color: `var(--color-${failing ? "danger" : todo.length ? "warning" : busy ? "subtext2" : "success"})`,
+      alert: todo.length ? { title: `${todo[0]!.name} :`, text: [todo[0]!.state.toLowerCase(), todo[0]!.detail].filter(Boolean).join(". ") + (todo.length > 1 ? `. Aussi : ${todo.slice(1).map((r) => r.name).join(", ")}.` : "."), tone: failing ? ("danger" as const) : ("warning" as const) } : null,
+    };
+  });
+
   // ── Résumés des sections ──────────────────────────────────────────────────
-  const MOTION: Record<string, string> = { full: "animations complètes", reduced: "animations réduites", none: "sans animation" };
+  const MOTION: Record<string, string> = { full: "Complètes", reduced: "Réduites", none: "Désactivées" };
   const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
   const activeThemeName = $derived(
@@ -227,205 +237,90 @@
       encoder.nativeNotifyFile && "chaque fichier",
     ].filter(Boolean) as string[];
     const codec = [appearance.codecAlert.hevc && "HEVC", appearance.codecAlert.av1 && "AV1"].filter(Boolean).join(" et ");
-    const langs = os.languages.map(languageLabel).join(", ");
     return {
-      "settings-appearance": `${activeThemeName} · interface ${appearance.uiScale} % · ${MOTION[appearance.motion.level] ?? ""}`,
+      "settings-appearance": `${activeThemeName} · interface ${appearance.uiScale} %`,
+      "settings-motion": MOTION[appearance.motion.level] ?? "",
       "settings-shortcuts": `${plural(shortcutsStore.shortcuts.length, "raccourci", "raccourcis")}${custom ? ` · ${plural(custom, "personnalisé", "personnalisés")}` : ""}`,
-      "settings-notifications": [notifs.length ? `Windows : ${notifs.join(", ")}` : "aucune notification Windows", codec ? `alertes ${codec}` : ""].filter(Boolean).join(" · "),
-      "settings-ffmpeg": cfg.form.ffmpeg_path || "Détection automatique du binaire",
+      "settings-notifications": [notifs.length ? `Windows : ${notifs.join(", ")}` : "Aucune notification Windows", codec ? `alertes ${codec}` : ""].filter(Boolean).join(" · "),
       "settings-hardware": "Processeur, carte graphique, encodeurs et disques",
-      "settings-detection": det.active ? "Détection du type de contenu active" : det.enabled ? "Activée, clé API manquante" : "Détection désactivée",
-      "settings-opensubtitles": os.enabled ? (langs ? `Langues : ${langs}` : "Aucune langue préférée") : "Recherche désactivée",
-      "settings-discord": bot.enabled ? `Bot ${bot.status === "connected" ? "connecté" : "hors ligne"}` : "Bot désactivé",
-      "settings-backups": backups ? `${plural(backups.length, "sauvegarde conservée", "sauvegardes conservées")} · export et import` : "Export, import et historique",
     };
   });
 
-  /** Familles de l'espace Paramètres (l'accueil, sans famille, n'y figure pas). */
-  const families = $derived.by(() => {
-    const sections = SPACES.find((s) => s.id === "settings")?.sections ?? [];
-    const out: { label: string; items: { id: WindowId; label: string }[] }[] = [];
-    for (const s of sections) {
-      if (!s.group) continue;
-      let f = out.find((x) => x.label === s.group);
-      if (!f) out.push((f = { label: s.group, items: [] }));
-      f.items.push({ id: s.windowId, label: s.label });
-    }
-    return out;
-  });
+  /** Sections sans ligne d'état : résumées dans « En bref ». */
+  const brief = $derived((SPACES.find((s) => s.id === "settings")?.sections ?? []).filter((s) => s.windowId in summaries));
 </script>
 
-<WindowBody>
-  <div class="home">
-    <header class="home-head">
-      <h1>Vue d'ensemble</h1>
-      <p>L'état des outils et des services, et un accès direct à chaque réglage.</p>
-    </header>
+<ServicePage label="Vue d'ensemble des paramètres">
+  {#snippet header()}
+    <ServiceHeader title={head.title} detail={head.detail} color={head.color} alert={head.alert}>
+      {#snippet mark()}<House class="ico" />{/snippet}
+      {#snippet alertActions()}<Button variant="secondary" size="sm" onclick={() => open(todo[0]!.id)}>Ouvrir {todo[0]!.name}</Button>{/snippet}
+    </ServiceHeader>
+  {/snippet}
 
-    <!-- Maquette L5-01 : « État » en grille de cartes (icône, nom, pastille d'état, détail, action ou accès). -->
-    <section class="block" aria-labelledby="home-status">
-      <h2 class="cap" id="home-status">État</h2>
-      <div class="cards">
+  <ServiceGrid cols="third">
+    <ServicePanel title="État" note="Cliquez une ligne pour ouvrir sa page.">
+      <div class="rows">
         {#each statusRows as r (r.key ?? r.id)}
-          {@const Icon = r.key === NVENC_KEY ? Cpu : STATUS_ICON[r.id]}
-          <div class="card">
-            <div class="card-head">
-              {#if Icon}<Icon class="ico card-ico" aria-hidden="true" />{/if}
-              <span class="card-name">{r.name}</span>
-              <span class="st-state st-state--{r.tone}"><span class="dot" aria-hidden="true"></span>{r.state}</span>
-            </div>
-            <!-- Détail en police normale ; seule la ligne FFmpeg (version, chemin) se lit comme du code. -->
-            <span class={["st-detail", r.id === "settings-ffmpeg" && !r.key && "font-mono"]} title={r.detail}>{r.detail || " "}</span>
-            <div class="card-acts">
-              {#if r.action}
-                <Button variant="secondary" size="md" disabled={r.action.disabled} onclick={() => void r.action?.run()}>{r.action.label}</Button>
-              {/if}
-              <Button variant="ghost" size="md" onclick={() => open(r.id)} title="Ouvrir {r.name}">{r.name}</Button>
-            </div>
+          <div class="row">
+            {@render link(r.name, r.detail, `Ouvrir ${r.name}`, () => open(r.id))}
+            <span class="state state--{r.tone}">{r.state}</span>
+            {#if r.action}<Button variant="secondary" size="sm" disabled={r.action.disabled} onclick={() => void r.action?.run()} aria-label="{r.action.label} : {r.name}">{r.action.label}</Button>{/if}
           </div>
         {/each}
       </div>
-    </section>
+    </ServicePanel>
 
-    {#if modified.length}
-      <section class="block" aria-labelledby="home-modified">
-        <h2 class="cap" id="home-modified">Modifiés par rapport aux valeurs par défaut <span class="cap-n">{modified.length}</span></h2>
-        <div class="status">
+    <ServicePanel title="Réglages modifiés" note={modified.length ? `${plural(modified.length, "réglage diffère", "réglages diffèrent")} des valeurs d'origine.` : "Par rapport aux valeurs d'origine."}>
+      {#if modified.length}
+        <div class="rows">
           {#each modified as r (r.id)}
-            <div class="st-row">
-              <Button variant="ghost" class="st-open mod-open" onclick={() => openAt(r)} title="Ouvrir {r.where}">
-                <span class="st-name">{r.label}</span>
-                <span class="mod-val">{r.value} <span class="mod-def">· par défaut : {r.defaultValue}</span></span>
-                <span class="mod-where">{r.where}</span>
-              </Button>
-              <div class="st-action">
-                <Button variant="ghost" size="sm" onclick={() => RESET[r.id]()} title="Remettre « {r.label} » sur {r.defaultValue}">
-                  <RotateCcw class="ico" aria-hidden="true" /><span>Rétablir</span>
-                </Button>
-              </div>
+            <div class="row">
+              {@render link(r.label, `${r.value}, par défaut ${r.defaultValue}`, `Ouvrir ${r.where}`, () => openAt(r))}
+              <Button variant="ghost" size="sm" onclick={() => RESET[r.id]()} title="Remettre « {r.label} » sur {r.defaultValue}">Rétablir</Button>
             </div>
           {/each}
         </div>
-      </section>
-    {/if}
+      {:else}
+        <p class="none">Aucun : tout est aux valeurs d'origine.</p>
+      {/if}
+    </ServicePanel>
 
-    <SettingGroup title="Intégration à Windows">
-      <SettingRow
-        title="Clic droit de l'Explorateur"
-        description="« Ouvrir avec RenCodeX » sur les vidéos et « Ajouter à RenCodeX » sur les dossiers. Sous Windows 11 : dans « Afficher plus d'options »."
-      >
-        <Switch
-          checked={explorerMenu.enabled}
-          disabled={explorerMenu.busy}
-          label="Ajouter RenCodeX au clic droit de l'Explorateur"
-          onchange={(v) => void explorerMenu.set(v)}
-        />
-      </SettingRow>
-    </SettingGroup>
+    <ServicePanel title="En bref">
+      <div class="rows">
+        {#each brief as s (s.windowId)}
+          <div class="row">
+            {@render link(s.label, summaries[s.windowId] ?? "", `Ouvrir ${s.label}`, () => open(s.windowId))}
+            <ChevronRight class="ico chev" aria-hidden="true" />
+          </div>
+        {/each}
+        <ServiceRow label="Clic droit de l'Explorateur" wrap detail="« Ouvrir avec RenCodeX » sur les vidéos et « Ajouter à RenCodeX » sur les dossiers. Sous Windows 11 : dans « Afficher plus d'options ».">
+          <Switch checked={explorerMenu.enabled} disabled={explorerMenu.busy} label="Ajouter RenCodeX au clic droit de l'Explorateur" onchange={(v) => void explorerMenu.set(v)} />
+        </ServiceRow>
+      </div>
+    </ServicePanel>
+  </ServiceGrid>
+</ServicePage>
 
-    <section class="families" aria-label="Sections des paramètres">
-      {#each families as f (f.label)}
-        <div class="family">
-          <h2 class="cap">{f.label}</h2>
-          {#each f.items as it (it.id)}
-            <Button variant="ghost" class="sec" onclick={() => open(it.id)}>
-              <span class="sec-text">
-                <span class="sec-name">{it.label}</span>
-                <span class="sec-sum">{summaries[it.id] ?? ""}</span>
-              </span>
-              <ChevronRight class="ico sec-chev" aria-hidden="true" />
-            </Button>
-          {/each}
-        </div>
-      {/each}
-    </section>
-  </div>
-</WindowBody>
+{#snippet link(name: string, detail: string, title: string, go: () => void)}
+  <Button variant="bare" class="home-link" {title} onclick={go}><span>{name}</span><small>{detail || " "}</small></Button>
+{/snippet}
 
 <style>
-  /* Page posée sur layer-0, largeur bornée et centrée ; séparation par filets et typographie, sans cartes. */
-  .home {
-    box-sizing: border-box;
-    width: 100%; max-width: var(--settings-home-w); margin: 0;
-    padding: var(--sp-7) var(--sp-7) var(--sp-6);
-    display: flex; flex-direction: column; gap: var(--sp-7);
+  /* Lignes cliquables, au gabarit de <ServiceRow> : elles se partagent la hauteur libre. */
+  .rows { flex: 1 0 auto; display: flex; flex-direction: column; margin-top: var(--sp-4); }
+  .row {
+    flex: 1 0 auto; display: flex; align-items: center; gap: var(--sp-4); min-width: 0;
+    min-height: calc(var(--ctl-h-lg) + var(--sp-5)); max-height: calc(var(--ctl-h-lg) * 3); border-top: 1px solid var(--color-border);
   }
-  .home-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
-  .home-head p { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .cap { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
-  #home-status { margin-bottom: var(--sp-4); font-size: var(--fs-body-lg); color: var(--color-text); }
-
-  /* ── État : cartes (couche 1, filet, rayon), deux par ligne ── */
-  /* Les six services sur une ligne en plein écran ; ils passent à la ligne si la fenêtre se rétrécit. */
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--sp-4); }
-  .card-head .card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card {
-    min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3);
-    padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
-  }
-  .card-head { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
-  .card-head :global(.card-ico) { flex: none; color: var(--color-subtext); }
-  .card-name { flex: 1 1 auto; min-width: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .card .st-state { flex: none; padding: var(--sp-1) var(--sp-4); border-radius: var(--radius-full); background: var(--color-layer-2); font-size: var(--fs-xs); font-weight: 600; }
-  .card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-left: calc(-1 * var(--sp-4)); }
-  .card-acts :global(.btn:only-child), .card-acts :global(.btn.btn-ghost) { font-weight: 400; }
-  .card-acts :global(.btn.btn-secondary) { margin-left: var(--sp-4); }
-  .cap-n { font-weight: 400; color: var(--color-subtext2); margin-left: var(--sp-2); }
-
-  /* Réglages modifiés : mêmes colonnes que l'état des services (nom · valeur · emplacement · action). */
-  .status :global(.btn.st-open.mod-open) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.9fr); }
-  .status :global(.btn.mod-open .st-name) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mod-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
-  .mod-def { color: var(--color-subtext); }
-  .mod-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-accent); }
-
-  /* ── État : colonnes alignées (service · état · détail · action) ── */
-  .status { border-top: 1px solid var(--color-border); }
-  .st-row {
-    display: grid; grid-template-columns: minmax(0, 1fr) var(--settings-home-action-w); align-items: center;
-    column-gap: var(--sp-5); border-bottom: 1px solid var(--color-border);
-  }
-  .status :global(.btn.st-open) {
-    display: grid; grid-template-columns: var(--settings-home-name-w) var(--settings-home-state-w) minmax(0, 1fr);
-    align-items: center; column-gap: var(--sp-6); justify-content: stretch;
-    width: 100%; height: var(--ctl-h-lg); padding: 0 var(--sp-4); border: 0; border-radius: 0;
-    font-weight: 400; text-align: left;
-  }
-  .st-name { font-size: var(--fs-sm); color: var(--color-text); }
-  .st-state { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-text); }
-  .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-  .st-state--ok .dot { background: var(--color-success); }
-  .st-state--warn .dot { background: var(--color-warning); }
-  .st-state--error .dot { background: var(--color-danger); }
-  .st-state--off, .st-state--busy { color: var(--color-subtext); }
-  .st-state--off .dot { border: 1px solid var(--color-subtext2); }
-  .st-state--busy .dot { background: var(--color-subtext2); }
-  .st-detail {
-    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: var(--fs-xs); color: var(--color-subtext);
-  }
-  .st-action { display: flex; justify-content: flex-end; padding-right: var(--sp-4); }
-
-  /* ── Familles : grille 2 × 2, une ligne cliquable par section (nom + résumé) ── */
-  /* Les quatre familles sur une ligne (deux colonnes si la fenêtre est étroite). */
-  .families { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--sp-7); row-gap: var(--sp-7); align-content: start; }
-  @container win (max-width: 1300px) { .families { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .family { min-width: 0; display: flex; flex-direction: column; }
-  .family :global(.btn.sec) {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5);
-    width: 100%; min-height: calc(var(--ctl-h-lg) + var(--sp-4)); padding: var(--sp-3) var(--sp-4);
-    border: 0; border-top: 1px solid var(--color-border); border-radius: 0;
-    font-weight: 400; text-align: left;
-  }
-  .sec-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .sec-name { font-size: var(--fs-sm); color: var(--color-text); }
-  .sec-sum { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .family :global(.sec-chev) { flex: none; color: var(--color-subtext2); }
-
-  /* Fenêtre étroite : familles sur une colonne (repli). */
-  @container win (max-width: 760px) {
-    .families { grid-template-columns: minmax(0, 1fr); }
-    .status :global(.btn.st-open) { grid-template-columns: var(--settings-home-name-w) minmax(0, 1fr); }
-    .st-detail, .mod-where { display: none; }
-  }
+  .row:hover { background: var(--row-hover); }
+  .row :global(.btn-bare.home-link) { flex: 1 1 0; align-self: stretch; display: flex; flex-direction: column; align-items: stretch; justify-content: center; min-width: 0; text-align: left; font-size: var(--fs-body-lg); line-height: 1.42; color: var(--color-text); }
+  .row :global(.home-link > *) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row small { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .row :global(.chev) { flex: none; color: var(--color-subtext2); }
+  .state { flex: none; font-size: var(--fs-sm); color: var(--color-subtext); }
+  .state--ok { color: var(--color-success); }
+  .state--warn { color: var(--color-warning); }
+  .state--error { color: var(--color-danger); }
+  .none { margin: 0; padding: var(--sp-5) 0; font-size: var(--fs-sm); color: var(--color-subtext); }
 </style>

@@ -6,8 +6,10 @@
   import WindowBody from "#components/windows/WindowBody.svelte";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
 
-  let { header, tabs, tab, ontab, label, idPrefix = "service", children }: {
+  let { header, tools, tabs, tab, ontab, label, idPrefix = "service", children }: {
     header: Snippet;
+    /** Filtres de la page, à droite sur la ligne des onglets. */
+    tools?: Snippet;
     tabs?: readonly { id: T; label: string }[];
     tab?: T;
     ontab?: (id: T) => void;
@@ -20,8 +22,11 @@
 
 {#snippet top()}
   {@render header()}
-  {#if tabs && tab}
-    <div class="tabs"><Tabs {tabs} activeId={tab} onChange={(id) => ontab?.(id as T)} {label} {idPrefix} /></div>
+  {#if (tabs && tab) || tools}
+    <div class="tabs">
+      {#if tabs && tab}<Tabs {tabs} activeId={tab} onChange={(id) => ontab?.(id as T)} {label} {idPrefix} />{/if}
+      {#if tools}<div class="tools">{@render tools()}</div>{/if}
+    </div>
   {:else}
     <div class="line"></div>
   {/if}
@@ -36,9 +41,10 @@
 </WindowBody>
 
 <style>
-  .tabs { padding: 0 var(--sp-6); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border); }
+  .tabs { display: flex; flex-wrap: wrap; align-items: center; padding: 0 var(--sp-6); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border); }
   .tabs :global(.tabs) { border-bottom: 0; }
   .tabs :global(.tab) { height: var(--ctl-h-lg); font-size: var(--fs-body-lg); }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); min-height: var(--ctl-h-lg); margin-left: auto; padding: 0 var(--sp-3); }
   .line { flex: none; height: 1px; background: var(--color-border); }
   .page { box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; padding: var(--sp-6); }
 </style>

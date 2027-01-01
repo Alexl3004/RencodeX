@@ -10,8 +10,7 @@
   Paramètres : même colonne, rangée par familles (Interface, Encodage, Services en ligne, Médiathèque et données) sous
   « Vue d'ensemble » ; la barre de tête affiche « Famille › Section ». Chaque page montre toutes ses sections à la suite
   (SettingPage `nav`), avec un sommaire « Sur cette page » à droite.
-  Sorties : une seule section ; la colonne porte ses semaines et ses filtres (ReleasesNav), la barre de tête sa semaine
-  (ReleasesHead).
+  Sorties : une seule section ; la colonne porte ses semaines et ses filtres (ReleasesNav) ; la page a son propre en-tête (ReleasesHead).
   Retour à la file : bouton, ou Échap hors champ de saisie / menu / modale (garde de fermeture consultée).
   Ancres (`windows.pendingAnchor`) : appliquées au contenu une fois monté, comme dans l'ancienne fenêtre d'outil.
   Changement de page (section, espace) : la nouvelle page arrive en fondu seul (100 ms × --motion-scale), l'ancienne
@@ -31,7 +30,6 @@
   import { COMPONENTS } from "#components/windows/windowComponents";
   import { lastInputWasKeyboard } from "#lib/motion";
   import ReleasesNav from "#components/releases/ReleasesNav.svelte";
-  import ReleasesHead from "#components/releases/ReleasesHead.svelte";
 
   const cur = $derived(windows.current);
   const space = $derived(spaceOf(cur?.id));
@@ -110,7 +108,7 @@
           <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
         </Button>
         <span class="sp-sep" aria-hidden="true"></span>
-        {#if space.id === "releases"}<ReleasesHead />{:else}<h1 class="sp-title">{sectionLabel(id) ?? space.label}</h1>{/if}
+        <h1 class="sp-title">{sectionLabel(id) ?? space.label}</h1>
       </header>
       <div class="sp-scroll">
         <div class="sp-host" role="region" aria-label={sectionLabel(id) ?? space.label} data-app-window={id} data-surface="window" bind:this={hostEl}>

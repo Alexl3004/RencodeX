@@ -60,7 +60,7 @@
   /* Maquette L5-10 : chaque chiffre dans sa carte. */
   .kpi {
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-width: 0;
-    padding: var(--sp-4) var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+    padding: var(--sp-4) var(--sp-5); background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
   .kpi-main { min-width: 0; }
   .kpi-label { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -72,7 +72,7 @@
 
   /* Chiffre principal : la valeur porte la hiérarchie, l'écart et le contexte passent dessous. */
   /* Libellé et chiffre calés en haut (mêmes lignes d'une carte à l'autre, avec ou sans note) ; la courbe reste en bas. */
-  .kpi--hero { align-items: stretch; padding: var(--sp-5) var(--sp-5) var(--sp-4); }
+  .kpi--hero { align-items: stretch; padding: var(--sp-5) var(--sp-6); }
   .kpi--hero .kpi-main { display: flex; flex-direction: column; }
   .kpi--hero .kpi-meta { margin-top: auto; }
   .kpi--hero .kpi-value {
@@ -83,4 +83,6 @@
   .kpi-meta { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; min-height: calc(var(--fs-xs) * 1.5); font-size: var(--fs-xs); white-space: nowrap; }
   .kpi-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-subtext); }
   .kpi--hero :global(svg) { flex: none; align-self: flex-end; }
+  /* Petite fenêtre : le chiffre garde toute la place. */
+  @container win (max-width: 720px) { .kpi--hero :global(svg) { display: none; } }
 </style>

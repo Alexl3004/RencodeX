@@ -1,18 +1,17 @@
+<!-- AboutTab.svelte — Aide › À propos : l'en-tête porte l'état de la mise à jour et ses boutons ; dessous, la version installée et la prise en main. Une mise à jour trouvée ajoute un panneau (progression, nouveautés). -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import {
-    RefreshCw,
-    Download,
-    CircleCheck,
-    CircleArrowUp,
-    AlertTriangle,
-    Clapperboard,
-  } from "@lucide/svelte";
+  import { Download, Info, RefreshCw } from "@lucide/svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { about } from "#lib/stores/app/about.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import ServiceGrid from "./service/ServiceGrid.svelte";
+  import ServiceHeader from "./service/ServiceHeader.svelte";
+  import ServicePage from "./service/ServicePage.svelte";
+  import ServicePanel from "./service/ServicePanel.svelte";
+  import ServiceRow from "./service/ServiceRow.svelte";
   import TmdbAttribution from "./TmdbAttribution.svelte";
-  import { Button, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button } from "#components/base";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
   import { tour } from "#lib/stores/app/tour.svelte";
 
@@ -57,337 +56,95 @@
 
   const published = $derived(formatPublished(about.publishedAt));
 
+  const head = $derived.by(() => {
+    const next = about.latestVersion ?? "";
+    switch (about.status) {
+      case "checking": return { title: "Recherche de mises à jour…", color: "var(--color-subtext2)" };
+      case "uptodate": return { title: "RenCodeX est à jour", color: "var(--color-success)" };
+      case "available": return { title: `Version ${next} disponible`, color: "var(--color-accent-fill)" };
+      case "downloading": return { title: `Téléchargement de la version ${next}…`, color: "var(--color-accent-fill)" };
+      case "installing": return { title: "Installation… l'application va redémarrer", color: "var(--color-accent-fill)" };
+      case "error": return { title: "Mise à jour non vérifiée", color: "var(--color-danger)" };
+      default: return { title: "RenCodeX", color: "var(--color-subtext2)" };
+    }
+  });
+  const detail = $derived([
+    `Version ${about.version || "—"} installée`,
+    about.status === "available" && published ? `nouvelle version publiée le ${published}` : "",
+    about.lastCheckedAt !== null && !checking ? `dernière vérification à ${formatChecked(about.lastCheckedAt)}` : "",
+  ].filter(Boolean).join(" · "));
+  const alert = $derived(
+    about.status === "error" ? { title: "Échec :", text: about.error ?? "", tone: "danger" as const }
+    : about.status === "available" && installBlocked ? { title: "Un encodage est en cours :", text: "terminez-le avant d'installer, car l'application redémarre.", tone: "warning" as const }
+    : null,
+  );
+  const update = $derived(downloading || installing || (about.status === "available" && !!about.notes));
 </script>
 
-<!-- Maquette L5-14 : une colonne — en-tête de l'application, mises à jour, notes de version, composants,
-     assistants, intégration à Windows, mention TMDB. -->
-<SettingPage title="À propos">
-  <div class="ab">
-    <header class="ab-head">
-      <span class="ab-ico" aria-hidden="true"><Clapperboard /></span>
-      <div>
-        <h1 class="app-name">RenCodeX</h1>
-        <span class="version-badge">{about.version ? `Version ${about.version}` : "Version —"}</span>
-      </div>
-    </header>
+<ServicePage label="À propos">
+  {#snippet header()}
+    <ServiceHeader title={head.title} {detail} color={head.color} {alert}>
+      {#snippet mark()}<Info class="ico" />{/snippet}
+      {#snippet actions()}
+        <Button variant="secondary" onclick={() => about.checkNow()} disabled={working}><RefreshCw class="ico-sm {checking ? 'spin' : ''}" aria-hidden="true" />Vérifier les mises à jour</Button>
+        {#if about.status === "available"}
+          <Button variant="primary" onclick={() => about.install()} disabled={installBlocked}><Download class="ico-sm" aria-hidden="true" />Installer v{about.latestVersion} et redémarrer</Button>
+        {/if}
+      {/snippet}
+    </ServiceHeader>
+  {/snippet}
 
-    <div class="ab-rows">
-      <!-- ── Mises à jour ────────────────────────────────────────────────── -->
-      <div class="card">
-        <div class="card-line">
-          <div class="card-text">
-            <span class="card-title">Mises à jour</span>
-            {#if about.lastCheckedAt !== null && !checking}
-              <span class="checked">Dernière vérification : {formatChecked(about.lastCheckedAt)}</span>
-            {/if}
-          <div class="status" aria-live="polite">
-            {#if checking}
-              <span class="status--muted">
-                <RefreshCw class="ico-sm spin" aria-hidden="true" />
-                Recherche de mises à jour…
-              </span>
-            {:else if about.status === "uptodate"}
-              <span class="status--ok">
-                <CircleCheck class="ico-sm" aria-hidden="true" />
-                RenCodeX est à jour.
-              </span>
-            {:else if about.status === "available"}
-              <span class="status--accent">
-                <CircleArrowUp class="ico-sm" aria-hidden="true" />
-                Version {about.latestVersion} disponible{published
-                  ? ` — publiée le ${published}`
-                  : ""}.
-              </span>
-            {:else if downloading}
-              <span class="status--accent">
-                <Download class="ico-sm" aria-hidden="true" />
-                Téléchargement de la version {about.latestVersion}…
-              </span>
-            {:else if installing}
-              <span class="status--accent">
-                <RefreshCw class="ico-sm spin" aria-hidden="true" />
-                Installation… l'application va redémarrer.
-              </span>
-            {:else if about.status === "error"}
-              <span class="status--error">
-                <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
-                Échec : {about.error}
-              </span>
-            {:else}
-              <span class="status--muted">Aucune vérification effectuée.</span>
-            {/if}
+  <ServiceGrid cols="stack">
+    {#if update}
+      <ServicePanel title={downloading || installing ? "Mise à jour" : `Nouveautés de la version ${about.latestVersion}`}>
+        {#if downloading || installing}
+          <div class="progress" role="progressbar" aria-label="Progression de la mise à jour" aria-valuemin="0" aria-valuemax="100" aria-valuenow={about.progress !== null ? Math.round(about.progress) : undefined}>
+            <div class="progress-bar" class:progress-bar--indeterminate={about.progress === null} style:width={about.progress !== null ? `${about.progress}%` : undefined}></div>
           </div>
-
-          {#if downloading || installing}
-            <div
-              class="progress"
-              role="progressbar"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow={about.progress !== null
-                ? Math.round(about.progress)
-                : undefined}
-            >
-              <div
-                class="progress-bar"
-                class:progress-bar--indeterminate={about.progress === null}
-                style:width={about.progress !== null
-                  ? `${about.progress}%`
-                  : undefined}
-              ></div>
-            </div>
-            {#if about.total}
-              <span class="checked">
-                {formatMB(about.downloaded)} / {formatMB(about.total)} Mo
-              </span>
-            {/if}
-          {/if}
-
-          {#if about.status === "available" && about.notes}
-            <div class="notes-label">Notes de version</div>
-            <pre class="notes">{about.notes}</pre>
-          {/if}
-
-          {#if about.status === "available" && installBlocked}
-            <p class="warn">
-              <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
-              Un encodage est en cours : terminez-le avant d'installer, car l'application
-              redémarre.
-            </p>
-          {/if}
-          </div>
-          <div class="actions">
-            <Button
-              variant="secondary"
-              onclick={() => about.checkNow()}
-              disabled={working}
-            >
-              <RefreshCw
-                class="ico-sm {checking ? 'spin' : ''}"
-                aria-hidden="true"
-              />
-              Vérifier les mises à jour
-            </Button>
-
-            {#if about.status === "available"}
-              <Button
-                variant="primary"
-                onclick={() => about.install()}
-                disabled={installBlocked}
-              >
-                <Download class="ico-sm" aria-hidden="true" />
-                Installer v{about.latestVersion} et redémarrer
-              </Button>
-            {/if}
-          </div>
-        </div>
-      </div>
-      <div class="card card-line">
-        <div class="card-text">
-          <span class="card-title">Notes de version</span>
-          <span class="checked">{about.version ? `Ce qui a changé dans la version ${about.version}.` : "Ce qui a changé dans chaque version."}</span>
-        </div>
-        <Button variant="ghost" onclick={() => windows.open({ id: "help-changelog" })}>Journal des modifications</Button>
-      </div>
-    </div>
-
-    <!-- ── Composants ─────────────────────────────────────────────────────── -->
-    <section class="ab-sec" aria-labelledby="ab-comp">
-      <h2 id="ab-comp" class="ab-h">Composants</h2>
-      <dl class="meta">
-        <div class="meta-row"><dt>Encodeur</dt><dd>H.265 / HEVC ou H.264 / AVC · NVENC</dd></div>
-        <div class="meta-row"><dt>Runtime Tauri</dt><dd>{about.tauriVersion ?? "—"}</dd></div>
-      </dl>
-    </section>
-
-    <!-- Assistants : déplacés depuis Paramètres › FFmpeg (ils n'ont rien à voir avec le binaire). -->
-    <SettingGroup title="Assistants">
-      <SettingRow title="Assistant de configuration" description="Rouvre les étapes de premier démarrage.">
-        <Button variant="secondary" onclick={() => onboarding.reopen()}>Relancer l'assistant de configuration</Button>
-      </SettingRow>
-      <SettingRow title="Visite guidée" description="L'essentiel en 4 étapes, puis un conseil la première fois que chaque écran s'ouvre.">
-        <Button variant="secondary" onclick={() => tour.start()}>Revoir la visite guidée</Button>
-      </SettingRow>
-    </SettingGroup>
-
-    <!-- Réglage déplacé dans Paramètres › Vue d'ensemble : renvoi pour qui le cherche encore ici. -->
-    <SettingGroup title="Intégration à Windows">
-      <SettingRow title="Clic droit de l'Explorateur" description="Ce réglage est dans les Paramètres.">
-        <Button variant="secondary" onclick={() => windows.open({ id: "settings-home", anchor: "Clic droit de l'Explorateur" })}>Ouvrir le réglage</Button>
-      </SettingRow>
-    </SettingGroup>
-
-    <!-- ── Attribution TMDB (même bloc que Paramètres › Détection) ─────────── -->
-    <div class="ab-tmdb" aria-label="Données de films et séries"><TmdbAttribution /></div>
-  </div>
-</SettingPage>
+          {#if about.total}<p class="size">{formatMB(about.downloaded)} / {formatMB(about.total)} Mo</p>{/if}
+        {:else}
+          <pre class="notes">{about.notes}</pre>
+        {/if}
+      </ServicePanel>
+    {/if}
+    <ServiceGrid cols="half">
+      <ServicePanel title="Version installée">
+        <ServiceRow label="RenCodeX"><span class="val">{about.version || "—"}</span></ServiceRow>
+        <ServiceRow label="Encodeur"><span class="val">H.265 ou H.264, NVENC</span></ServiceRow>
+        <ServiceRow label="Tauri"><span class="val">{about.tauriVersion ?? "—"}</span></ServiceRow>
+        <ServiceRow label="Notes de version" detail={about.version ? `Ce qui a changé dans la ${about.version} et les précédentes` : "Ce qui a changé dans chaque version"}>
+          <Button variant="secondary" onclick={() => windows.open({ id: "help-changelog" })}>Lire</Button>
+        </ServiceRow>
+      </ServicePanel>
+      <ServicePanel title="Prise en main">
+        <ServiceRow label="Assistant de configuration" detail="Les étapes du premier démarrage">
+          <Button variant="secondary" onclick={() => onboarding.reopen()} aria-label="Relancer l'assistant de configuration">Relancer</Button>
+        </ServiceRow>
+        <ServiceRow label="Visite guidée" wrap detail="L'essentiel en 4 étapes, puis un conseil la première fois que chaque écran s'ouvre">
+          <Button variant="secondary" onclick={() => tour.start()} aria-label="Revoir la visite guidée">Revoir</Button>
+        </ServiceRow>
+        <ServiceRow label="Lexique" detail="Les mots techniques expliqués">
+          <Button variant="secondary" onclick={() => windows.open({ id: "help-glossary" })} aria-label="Ouvrir le lexique">Ouvrir</Button>
+        </ServiceRow>
+        <!-- Réglage déplacé dans Paramètres › Vue d'ensemble : renvoi pour qui le cherche encore ici. -->
+        <ServiceRow label="Clic droit de l'Explorateur" detail="Dans la Vue d'ensemble des Paramètres">
+          <Button variant="secondary" onclick={() => windows.open({ id: "settings-home", anchor: "Clic droit de l'Explorateur" })}>Ouvrir le réglage</Button>
+        </ServiceRow>
+      </ServicePanel>
+    </ServiceGrid>
+  </ServiceGrid>
+  <div class="tmdb" aria-label="Données de films et séries"><TmdbAttribution inline /></div>
+</ServicePage>
 
 <style>
-
-  .ab { width: 100%; display: flex; flex-direction: column; gap: var(--sp-7); }
-  .ab-head { display: flex; align-items: center; gap: var(--sp-5); }
-  .ab-ico {
-    flex: none; display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px;
-    border-radius: var(--r-card); background: var(--color-text); color: var(--color-layer-0);
-  }
-  .ab-ico :global(svg) { width: var(--sp-7); height: var(--sp-7); }
-  .ab-rows { display: flex; flex-direction: column; gap: var(--sp-2); }
-  .card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-4);
-    padding: var(--sp-4) var(--sp-5);
-    background: var(--color-layer-1);
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-card);
-  }
-  .card-line { flex-direction: row; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); }
-  .card > .card-line { padding: 0; }
-  .card-text { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-  .card-title { font-size: var(--fs-body-lg); color: var(--color-text); }
-  .ab-sec { display: flex; flex-direction: column; gap: var(--sp-4); }
-  .ab-h { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .ab-tmdb { font-size: var(--fs-xs); color: var(--color-subtext); }
-
-  .app-name {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: var(--fs-display);
-    font-weight: 600;
-    color: var(--color-text);
-  }
-  .version-badge {
-    font-variant-numeric: tabular-nums;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-
-  .meta {
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--color-layer-1);
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-card);
-  }
-  .meta-row {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-5);
-    min-height: var(--ctl-h-lg);
-    padding: 0 var(--sp-5);
-    font-size: var(--fs-body-lg);
-  }
-  .meta-row + .meta-row { border-top: 1px solid var(--row-line); }
-  .meta-row dt {
-    width: 14rem;
-    color: var(--color-text);
-  }
-  .meta-row dd { font-size: var(--fs-xs); }
-  .meta-row dd {
-    margin: 0;
-    color: var(--color-text);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .checked {
-    font-variant-numeric: tabular-nums;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-
-  .status {
-    font-size: var(--fs-sm);
-    min-height: 18px;
-  }
-  .status span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    line-height: 1.5;
-  }
-  .status--ok {
-    color: var(--color-success);
-  }
-  .status--accent {
-    color: var(--color-accent);
-  }
-  .status--error {
-    color: var(--color-danger);
-    align-items: flex-start;
-  }
-  .status--muted {
-    color: var(--color-subtext);
-  }
-
-  .progress {
-    height: 6px;
-    border-radius: var(--radius-full);
-    background: var(--color-track);
-    overflow: hidden;
-  }
-  .progress-bar {
-    height: 100%;
-    border-radius: inherit;
-    background: var(--color-accent-fill);
-    box-shadow: var(--sh-fill-edge);
-    transition: width calc(0.15s * var(--motion-scale, 1)) linear;
-  }
-  .progress-bar--indeterminate {
-    width: 35%;
-    animation: slide 1.1s ease-in-out infinite;
-  }
-  @keyframes slide {
-    0% {
-      transform: translateX(-100%);
-    }
-    100% {
-      transform: translateX(300%);
-    }
-  }
-
-  .notes-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-  .notes {
-    margin: 0;
-    max-height: 160px;
-    overflow: auto;
-    padding: 10px 12px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    line-height: 1.55;
-    white-space: pre-wrap;
-    color: var(--color-text);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-  }
-
-  .warn {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    margin: 0;
-    font-size: var(--fs-xs);
-    line-height: 1.5;
-    color: var(--color-warning);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  :global(.spin) {
-    animation: spin 0.9s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
+  .val { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: right; color: var(--color-text); }
+  .tmdb { padding-top: var(--sp-5); }
+  .progress { height: 6px; border-radius: var(--radius-full); background: var(--color-track); overflow: hidden; }
+  .progress-bar { height: 100%; border-radius: inherit; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); transition: width calc(0.15s * var(--motion-scale, 1)) linear; }
+  .progress-bar--indeterminate { width: 35%; animation: slide 1.1s ease-in-out infinite; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+  .size { margin: var(--sp-4) 0 0; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .notes { max-height: calc(var(--ctl-h-lg) * 5); margin: 0; overflow: auto; font-family: inherit; font-size: var(--fs-sm); line-height: 1.55; white-space: pre-wrap; user-select: text; color: var(--color-text); }
+  :global(.spin) { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 </style>

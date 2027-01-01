@@ -4,7 +4,7 @@
   Marque-page : au survol ou au focus, toujours visible sur un titre suivi, qui garde sa place dans la journée.
   Clic droit : fiche, suivi et masquage (ReleaseMenu).
   « Ma liste », les résultats de la recherche (ReleasesList) et « Masqués » (ReleasesHidden) prennent la place de la semaine, selon `releases.shown`.
-  Semaines, filtres et sources : ReleasesNav et ReleasesHead (posés par SpaceView). Données : store `releases`.
+  Semaine affichée et navigation : ReleasesHead. Filtres et sources : ReleasesNav (posée par SpaceView). Données : store `releases`.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -13,6 +13,7 @@
   import ReleaseMenu, { type ReleaseMenuTarget } from "#components/releases/ReleaseMenu.svelte";
   import ReleasePoster from "#components/releases/ReleasePoster.svelte";
   import ReleaseSheet from "#components/releases/ReleaseSheet.svelte";
+  import ReleasesHead from "#components/releases/ReleasesHead.svelte";
   import ReleasesHidden from "#components/releases/ReleasesHidden.svelte";
   import ReleasesList from "#components/releases/ReleasesList.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
@@ -46,6 +47,9 @@
 {#if releaseSheet.current}<ReleaseSheet release={releaseSheet.current} />{/if}
 <ReleaseMenu {menu} onclose={() => (menu = null)} />
 
+<div class="rw">
+<ReleasesHead />
+<div class="rw-body">
 {#if releases.loaded && releases.shown === "search"}
   <ReleasesList search />
 {:else if releases.loaded && releases.shown === "list"}
@@ -96,8 +100,13 @@
     action={{ label: "Actualiser", onClick: () => void releases.refresh(true) }}
   />
 {/if}
+</div>
+</div>
 
 <style>
+  .rw { display: flex; flex-direction: column; }
+  .rw-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--color-border); }
+  .rw-body > :global(*) { flex: 1 1 0; min-height: 0; min-width: 0; }
   .rl { --poster-w: 44px; --poster-h: 66px; overflow-y: auto; container: releases / inline-size; }
   .rl-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 100%; }
   .rl-day { min-width: 0; border-left: 1px solid var(--color-border); }

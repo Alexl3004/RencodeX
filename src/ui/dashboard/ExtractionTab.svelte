@@ -1,8 +1,7 @@
 <!--
-  ExtractionTab.svelte — Statistiques › Extraction (direction Studio, comme Statistiques › Encodage) : bandeau des
-  chiffres principaux, ligne compacte des chiffres secondaires, puis une rangée qui prend toute la hauteur restante
-  (pistes par session à gauche, tableau de toutes les sessions à droite, qui défile dans son bloc).
-  Cases à cocher (Maj + clic : plage) puis « Supprimer… » dans l'en-tête du tableau : suppression définitive après confirmation.
+  ExtractionTab.svelte — Statistiques › Extraction : quatre chiffres, puis les pistes par session et le tableau de toutes
+  les sessions, qui défile dans son panneau.
+  Cases à cocher (Maj + clic : plage) puis « Supprimer… » : suppression définitive après confirmation.
 -->
 <script lang="ts">
   import { stats } from "#lib/stores/app/stats.svelte";
@@ -11,7 +10,7 @@
   import { formatDateTimeFr, frNum, frPct } from "#lib/utils";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import SortButton from "./parts/SortButton.svelte";
-  import StatsPage from "./parts/StatsPage.svelte";
+  import StatsFrame from "./parts/StatsFrame.svelte";
   import KpiCard from "./charts/KpiCard.svelte";
   import StatPanel from "./charts/StatPanel.svelte";
   import BarCell from "./charts/BarCell.svelte";
@@ -133,13 +132,14 @@
   }
 </script>
 
+<StatsFrame section="extraction" label="Extraction"
+  title={hasExtractData ? `${fmtInt(totalTracksExtracted)} ${totalTracksExtracted > 1 ? "pistes de sous-titres extraites" : "piste de sous-titres extraite"}` : "Aucune extraction enregistrée"}
+  detail={hasExtractData ? `${plural(totalExtractedFiles, "fichier")} ${totalExtractedFiles > 1 ? "traités" : "traité"}${last ? ` · dernière session le ${formatDateTimeFr(last.date)}, ${plural(last.tracks, "piste")}` : ""}` : ""}>
 {#if !hasExtractData}
   <DashEmpty
-    label="Aucune extraction enregistrée"
     sub={"Les statistiques apparaîtront après la première extraction de sous-titres (bouton « Extraire »)."}
   />
 {:else}
-  <StatsPage label="Statistiques d'extraction">
     <div class="spg-kpis">
       <KpiCard hero label="Pistes extraites" value={fmtInt(totalTracksExtracted)} num={{ value: totalTracksExtracted }} note={plural(extractSessions.length, "session")} spark={chrono.map((s) => s.tracks)} />
       <KpiCard hero label="Fichiers traités" value={fmtInt(totalExtractedFiles)} num={{ value: totalExtractedFiles }} note={showSuccess ? `sur ${fmtInt(totalExtractLaunched)} lancés` : undefined} />
@@ -149,17 +149,11 @@
         value={showSuccess && totalExtractLaunched > 0 ? frPct(successRate, 0) : "—"}
         note={showSuccess ? undefined : "non daté : affiché sur « Tout »"}
       />
-      <KpiCard hero label="Pistes par fichier" value={frNum(avgTracksPerFile, 1)} note="en moyenne" />
+      <KpiCard hero label="Pistes par fichier" value={frNum(avgTracksPerFile, 1)} note={`record : ${plural(maxTracks, "piste")} en une session`} />
     </div>
 
-    <div class="spg-minor">
-      <span class="mi"><span class="mi-l">Dernière session</span><span class="mi-v">{last ? formatDateTimeFr(last.date) : "—"}</span>{#if last}<span class="mi-n">{plural(last.files, "fichier")} · {plural(last.tracks, "piste")}</span>{/if}</span>
-      <span class="mi"><span class="mi-l">Record</span><span class="mi-v">{plural(maxTracks, "piste")}</span><span class="mi-n">en une session</span></span>
-      <span class="mi-foot">{v.periodFiltered ? v.periodLabel.toLowerCase() : "tout l'historique"}</span>
-    </div>
-
-    <div class="spg-row spg-grow" style:--cols="minmax(0, 1fr) minmax(0, 1fr)">
-      <StatPanel fill title="Pistes extraites par session" sub="ordre chronologique">
+    <div class="spg-row" style:--cols="repeat(2, minmax(0, 1fr))">
+      <StatPanel title="Pistes extraites par session" sub="De la plus ancienne à la plus récente">
         {#if chrono.length}
           <div class="spg-fill" bind:clientWidth={chartW} bind:clientHeight={chartH}>
             <div>
@@ -179,7 +173,7 @@
         {/if}
       </StatPanel>
 
-      <StatPanel fill title="Toutes les sessions">
+      <StatPanel title="Toutes les sessions">
         {#snippet actions()}
           <SelectionActions count={chosen.length} noun="session" sub={plural(extractSessions.length, "session")}
             onclear={() => { picked = new Set(); anchor = null; }} ondelete={() => { deleteError = null; confirmOpen = true; }} />
@@ -212,7 +206,6 @@
         {/if}
       </StatPanel>
     </div>
-  </StatsPage>
   <HistoryRowMenu menu={rowMenu} onclose={() => (rowMenu = null)} noun="session" count={chosen.length} total={order.length}
     copyLabel={chosen.length > 1 ? "Copier les lignes" : "Copier la ligne"} copyText={() => chosen.map(rowText).join("\n")}
     onselectAll={() => (picked = new Set(order))} onclear={() => { picked = new Set(); anchor = null; }}
@@ -228,6 +221,7 @@
     />
   {/if}
 {/if}
+</StatsFrame>
 
 <style>
   .cols { display: block; overflow: visible; }

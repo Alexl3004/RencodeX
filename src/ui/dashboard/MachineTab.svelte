@@ -1,7 +1,7 @@
 <!--
   MachineTab — Statistiques › Encodage, onglet « Machine » : mesures enregistrées avec chaque lot.
-  En haut, l'état du dernier lot (« plus chaud que d'habitude » ou rien d'inhabituel) ; puis une courbe par mesure, un
-  point par lot ; puis le tableau des mêmes valeurs. Le repère « habituel » vient de tout l'historique, même quand une
+  En haut, l'état du dernier lot (« plus chaud que d'habitude » ou rien d'inhabituel) ; à gauche les températures, un
+  point par lot ; à droite l'utilisation et le tableau des mêmes valeurs. Le repère « habituel » vient de tout l'historique, même quand une
   période est choisie (voir machineHistory.ts).
 -->
 <script lang="ts">
@@ -87,14 +87,15 @@
     <span class="status-n">{plural(lots.length, "lot mesuré", "lots mesurés")}{hotCount ? ` · ${plural(hotCount, "lot plus chaud", "lots plus chauds")}` : ""}</span>
   </div>
 
-  <div class="charts">
+  <div class="spg-row" style:--cols="repeat(2, minmax(0, 1fr))">
+  <div class="spg-col">
     {#each temps as t (t.id)}
-      <StatPanel fill title={t.title}>
+      <StatPanel title={t.title}>
         <p class="nums">
           <span>moyenne <b>{deg(weightedMean(lots, t.avg))}</b></span>
           <span>maximum <b>{deg(highest(lots, t.max))}</b></span>
         </p>
-        <div class="fill" bind:clientHeight={tempH}>
+        <div class="spg-fill temp" bind:clientHeight={tempH}>
           <div>
             <MachineChart values={col(t.avg)} usual={lots.map(t.usual)} hot={lots.map(t.hot)} {domain} unit="°C" height={tempH}
               label="{t.title}, moyenne de chaque lot ; valeurs dans le tableau" bind:hover />
@@ -112,12 +113,14 @@
         </p>
       </StatPanel>
     {/each}
-    <StatPanel fill title="Utilisation">
+  </div>
+  <div class="spg-col">
+    <StatPanel title="Utilisation">
       <div class="loads">
         {#each loads as l (l.key)}
           <div class="load">
             <p class="nums"><span>{l.label}</span><span>{at ? shortDate(at) : "moyenne"} <b>{pct(at ? at.machine[l.key] : weightedMean(lots, l.key))}</b></span></p>
-            <div class="fill" bind:clientHeight={loadH}>
+            <div class="spg-fill use" bind:clientHeight={loadH}>
               <div>
                 <MachineChart values={col(l.key)} domain={[0, 100]} unit="%" ticks={2} height={loadH}
                   label="Utilisation, {l.label.toLowerCase()}, moyenne de chaque lot ; valeurs dans le tableau" bind:hover />
@@ -127,11 +130,8 @@
         {/each}
       </div>
     </StatPanel>
-  </div>
-
-  <div class="lots">
-    <StatPanel fill title="Lots mesurés" sub="du plus récent au plus ancien">
-      <div class="dt-wrap scroll" {@attach vr.attach}>
+    <StatPanel title="Lots mesurés" sub="Du plus récent au plus ancien">
+      <div class="dt-wrap spg-scroll lots" {@attach vr.attach}>
         <table class="dt" aria-rowcount={lots.length + 1}>
           <thead>
             <tr>
@@ -162,32 +162,28 @@
       </div>
     </StatPanel>
   </div>
+  </div>
 {/if}
 
 <style>
   .status {
-    flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext);
-    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+    flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-6); font-size: var(--fs-sm); color: var(--color-subtext);
+    background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
   .status b { font-weight: 600; color: var(--color-text); }
   .status--hot { color: var(--color-text); border-color: var(--color-warning); }
   .status--hot :global(svg) { flex: none; color: var(--color-warning); }
-  .status-n { margin-left: auto; font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
+  .status-n { margin-left: auto; font-size: var(--fs-xs); color: var(--color-subtext2); white-space: nowrap; }
 
-  /* Courbes et tableau se partagent la hauteur : la page ne défile qu'en dessous de leurs minimums. */
-  .charts, .lots { flex: 1 1 0; display: grid; min-width: 0; grid-template-rows: minmax(0, 1fr); gap: var(--sp-5); }
-  .charts { grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: calc(var(--ctl-h-md) * 6); }
-  .lots { min-height: calc(var(--ctl-h-md) * 5); }
-  .nums, .foot { flex: none; display: flex; justify-content: space-between; gap: var(--sp-4); margin: 0; font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .temp { --spg-min: calc(var(--ctl-h-lg) * 2.5); }
+  .use { --spg-min: calc(var(--ctl-h-lg) * 1.25); }
+  .lots { --spg-min: calc(var(--ctl-h-lg) * 4); }
+  .nums, .foot { flex: none; display: flex; justify-content: space-between; gap: var(--sp-4); margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .nums b, .foot b { font-weight: 600; color: var(--color-text); }
   .key::before { content: ""; display: inline-block; width: var(--sp-6); margin-right: var(--sp-3); vertical-align: middle; border-top: 1px dashed var(--color-subtext2); }
-  /* Hauteur donnée par la mise en page (enfant en absolu), puis passée au graphique. */
-  .fill { position: relative; flex: 1 1 0; min-height: 0; }
-  .fill > div { position: absolute; inset: 0; }
-  .loads { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
-  .load { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .loads { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .load { flex: 1 0 auto; display: flex; flex-direction: column; }
 
-  .scroll { flex: 1 1 0; min-height: 0; max-height: none; overflow: auto; }
   .hot { font-weight: 600; color: var(--color-warning); }
   .hot :global(svg) { display: inline-block; margin-right: var(--sp-2); vertical-align: text-bottom; }
   .off, .max { font-weight: 400; color: var(--color-subtext2); }

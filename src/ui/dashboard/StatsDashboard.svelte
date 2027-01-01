@@ -1,16 +1,16 @@
 <!--
-  StatsDashboard.svelte — tableau de bord de Statistiques › Encodage (espace Statistiques) : quatre onglets (Vue d'ensemble · Qualité · Réglages et fichiers · Machine).
+  StatsDashboard.svelte — Statistiques › Encodage, dans le cadre commun (StatsFrame) : quatre onglets (Vue d'ensemble · Qualité · Réglages et fichiers · Machine).
 
   Ce composant ne calcule rien d'autre que des choix d'affichage : tous les chiffres viennent de `dashboardModel.ts`
-  (pur, testé). Période et codec sont ceux de `statsView` (partagés avec les autres fenêtres Statistiques) ; les écarts
+  (pur, testé). Période et codec sont ceux de `statsView` (partagés avec les autres pages Statistiques) ; les écarts
   « vs période précédente » n'apparaissent que lorsqu'une période bornée est choisie ET que la précédente contient des
   fichiers : jamais de pourcentage inventé. Calendrier et courbe cumulée ont leur propre fenêtre de temps (18 semaines,
   90 jours) et ne suivent pas le filtre de période.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import type { Snippet } from "svelte";
   import { resetChartIntro } from "#lib/actions/chartIntro";
-  import { Button, Menu, MenuItem, MenuSeparator, Switch, Tabs } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator, Switch } from "#components/base";
   import { ChevronRight, Trash2 } from "@lucide/svelte";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
@@ -19,7 +19,7 @@
   import { windows } from "#lib/stores/app/windows.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import MachineTab from "./MachineTab.svelte";
-  import TempPanel from "./TempPanel.svelte";
+  import StatsFrame from "./parts/StatsFrame.svelte";
   import KpiCard from "./charts/KpiCard.svelte";
   import StatPanel from "./charts/StatPanel.svelte";
   import StackedBar from "./charts/StackedBar.svelte";
@@ -39,15 +39,13 @@
     meanGainAtCrf, predictScore, scatterPoints, savedOf, settingsGroups, splitPeriod, summarize, topSaved, vmafBoxes,
     vmafOf, weeklySeries, type Summary,
   } from "#lib/stores/app/dashboardModel";
-  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import { formatDateTimeFr, formatSize, formatTime, formatVariation, frNum, plural } from "#lib/utils";
   import { noGainSessions } from "#lib/stores/app/noGainSessions.svelte";
 
   // Ouverture de la page : les graphiques rejouent leur tracé d'entrée (une fois chacun, voir chartIntro).
   resetChartIntro();
-  const PREFIX = "stats-dash";
 
-  onMount(() => { stats.init(); });
+  let { actions }: { actions?: Snippet } = $props();
 
   // Heure de référence : figée à l'ouverture (les graphiques ne « bougent » pas pendant la lecture).
   const now = Date.now();
@@ -90,8 +88,8 @@
     { label: "Taille moyenne", value: s.files ? formatSize(avgIn(s), 0) : "—", note: s.files ? `→ ${formatSize(avgOut(s), 0)}` : undefined, ...delta(avgIn(s) || null, pc(prev, (x) => avgIn(x) || null), "none"), spark: week((x) => avgIn(x)) },
   ]);
 
-  /** Bandeau : les 4 premiers chiffres en grand, les 4 autres sur une ligne compacte. */
-  const heroKpis = $derived(kpis.slice(0, 4));
+  /** Les 4 premiers chiffres en grand, l'espace économisé d'abord ; les 4 autres dans le panneau Activité. */
+  const heroKpis = $derived([kpis[1]!, kpis[0]!, kpis[2]!, kpis[3]!]);
   const minorKpis = $derived(kpis.slice(4));
 
   // ── Vue d'ensemble ──
@@ -183,17 +181,9 @@
   const tone = (i: number): "success" | "accent2" => (i === 0 ? "success" : "accent2");
 </script>
 
-<div class="sd">
-  <Tabs
-    label="Sections des statistiques"
-    tabs={STATS_TABS}
-    activeId={active}
-    idPrefix={PREFIX}
-    onChange={(id) => statsModalUi.setTab(id as StatsTab)}
-    band
-  />
-
-  <div class="sd-body" role="tabpanel" id={panelDomId(PREFIX, active)} aria-labelledby={tabDomId(PREFIX, active)}>
+<StatsFrame section="encodage" label="Encodage" {actions} tabs={STATS_TABS} tab={active} ontab={(id) => statsModalUi.setTab(id)}
+  title={!stats.loaded ? "Lecture des statistiques…" : s.files ? `${formatSize(s.savedMb, 0)} économisés` : all.length ? "Aucun encodage pour ces filtres" : "Aucun encodage enregistré"}
+  detail={s.files ? [`${s.files} ${s.files > 1 ? "fichiers encodés" : "fichier encodé"}`, s.avgGain !== null ? `${fmtPct(s.avgGain)} plus ${s.files > 1 ? "légers" : "léger"} en moyenne` : ""].filter(Boolean).join(", ") : ""}>
     {#if !stats.loaded}
       <DashEmpty loading />
     {:else if active === "machine"}
@@ -207,163 +197,116 @@
         action={{ label: "Afficher tout l'historique", onClick: () => { v.setPeriod("all"); v.setCodec("all"); } }}
       />
     {:else if active === "overview"}
-      <div class="kpis">
+      <div class="spg-kpis">
         {#each heroKpis as k (k.label)}
           <KpiCard {...k} hero />
         {/each}
       </div>
-      <div class="minor">
-        {#each minorKpis as k (k.label)}
-          <span class="mi">
-            <span class="mi-l">{k.label}</span>
-            <span class="mi-v" class:mi-v--idle={k.value === "—" || k.value === "non mesuré"}>{k.value}</span>
-            {#if k.note}<span class="mi-n">{k.note}</span>{/if}
-            {#if k.delta}<span class={["mi-d", `mi-d--${k.tone}`]} title={k.deltaTitle}>{k.delta}</span>{/if}
-          </span>
-        {/each}
-        <span class="mi-foot">{compare ? `écarts vs les ${days} jours précédents · ` : ""}courbes : 13 semaines</span>
-      </div>
-      <div class="act">
-      <div class="row row--activity">
-        <StatPanel title="Activité" sub="Go économisés par jour · cliquez un jour pour son détail">
+      <div class="spg-row" style:--cols="repeat(3, minmax(0, 1fr))">
+        <StatPanel title="Activité" sub="Go économisés par jour. Cliquez un jour pour son détail.">
           <ActivityHeatmap model={heat} selected={selDay} onselect={(d, a) => { selDay = d; dayAnchor = a; }} />
-        </StatPanel>
-        <StatPanel fill title="Go économisés cumulés" sub="projection au rythme des 30 derniers jours (≈ +{formatSize(cum.paceGbPerDay * cum.horizonDays * 1024)}) · cliquez un jour pour son détail">
-          <div class="fill" bind:clientHeight={cumH}><div><CumulativeChart model={cum} marker={dayMarker} {now} height={Math.max(140, cumH)} onselect={(d, a) => { selDay = d === null ? null : dayKeyAt(now, d); dayAnchor = a; }} /></div></div>
-        </StatPanel>
-        <TempPanel />
-      </div>
-      </div>
-      <DayDetailPanel detail={dayInfo} anchor={dayAnchor} onclose={() => { selDay = null; dayAnchor = null; }} />
-      <div class="row row--vol">
-        <StatPanel title="Volume et qualité" sub={days ? `${v.periodLabel.toLowerCase()}` : "tout l'historique"}>
           <div class="blocks">
-            <div class="block">
-              <div class="block-head"><b>Volume traité</b><span>{formatSize(s.originalMb, 0)} → {formatSize(s.encodedMb, 0)}</span></div>
+            <div>
+              <div class="block-head"><span>Volume traité</span><span>{formatSize(s.originalMb, 0)} → {formatSize(s.encodedMb, 0)}</span></div>
               <StackedBar label="Volume conservé et économisé" segments={[{ pct: keptPct, tone: "muted" }, { pct: 100 - keptPct, tone: "accent" }]} />
-              <div class="legend legend--split"><span>gardé {frNum(keptPct, 1)} %</span><span>économisé <b>{frNum(100 - keptPct, 1)} %</b></span></div>
+              <div class="legend"><span>gardé {frNum(keptPct, 1)} %</span><span>économisé {frNum(100 - keptPct, 1)} %</span></div>
             </div>
-            <div class="block">
-              <div class="block-head"><b>Répartition</b><span>{split2.total} fichiers</span></div>
+            <div>
+              <div class="block-head"><span>Répartition</span><span>{plural(split2.total, "fichier")}</span></div>
               <StackedBar label="Répartition HEVC, H.264 et copies" segments={splitParts.map((p) => ({ pct: (p.n / split2.total) * 100, tone: p.tone, label: p.label }))} />
-              <div class="legend">
-                {#each splitParts.filter((p) => p.n > 0) as p (p.label)}<span class="lg-item"><i class="dot dot--{p.tone}"></i>{p.label} <b>{p.n}</b></span>{/each}
-                {#each splitParts.filter((p) => p.n === 0) as p (p.label)}<span class="lg-none">{p.none}</span>{/each}
-              </div>
+              <div class="legend">{#each splitParts as p (p.label)}<span class="lg-item"><i class="dot dot--{p.tone}"></i>{p.label} {p.n}</span>{/each}</div>
             </div>
-            <div class="block">
-              <div class="block-head"><b>Qualité VMAF</b>{#if vmafs.length}<span>{belowThreshold === 0 ? "aucun" : belowThreshold} sous {VMAF_THRESHOLD} · {plural(vmafs.length, "noté")}</span>{/if}</div>
-              {#if vmafs.length}
-                <StackedBar
-                  label="Bande de qualité VMAF"
-                  segments={[{ pct: (5 / 15) * 100, tone: "danger" }, { pct: (3 / 15) * 100, tone: "warn" }, { pct: (7 / 15) * 100, tone: "success" }]}
-                  marker={s.avgVmaf !== null ? ((Math.max(85, Math.min(100, s.avgVmaf)) - 85) / 15) * 100 : undefined}
-                />
-                <div class="legend"><span>85</span><span class="legend-gap">90 · {VMAF_THRESHOLD}</span><span>100</span></div>
-              {:else}
-                <p class="vq-none">Aucun fichier noté sur la période. <span>Le score se règle dans Encodage › Vérification des encodages.</span></p>
-              {/if}
-            </div>
-            {#if heaviest || bestGain}
-              <div class="records">
-                {#if heaviest}<div class="rec"><span class="rec-l">Record · plus lourd</span><span class="rec-v">{formatSize(heaviest.original_mb)}</span><span class="rec-s">→ {formatSize(heaviest.encoded_mb)}</span></div>{/if}
-                {#if bestGain}<div class="rec"><span class="rec-l">Record · meilleure compression</span><span class="rec-v">−{frNum(bestGain.ratio_pct, 1)} %</span><span class="rec-s" title={bestGain.name}>{bestGain.name}</span></div>{/if}
-              </div>
-            {/if}
           </div>
+          <dl class="facts">
+            {#each minorKpis as k (k.label)}
+              <div><dt>{k.label}</dt><dd>{k.value}{#if k.note}<span>{k.note}</span>{/if}{#if k.delta}<span class={`d--${k.tone}`} title={k.deltaTitle}>{k.delta}</span>{/if}</dd></div>
+            {/each}
+            {#if heaviest}<div><dt>Plus lourd</dt><dd title={heaviest.name}>{formatSize(heaviest.original_mb)}<span>→ {formatSize(heaviest.encoded_mb)}</span></dd></div>{/if}
+            {#if bestGain}<div><dt>Meilleure compression</dt><dd title={bestGain.name}>−{frNum(bestGain.ratio_pct, 1)} %<span>{bestGain.name}</span></dd></div>{/if}
+          </dl>
         </StatPanel>
-        <StatPanel fill title="Dernières sessions">
+        <StatPanel title="Go économisés cumulés" sub="Au rythme des 30 derniers jours : ≈ +{formatSize(cum.paceGbPerDay * cum.horizonDays * 1024)}">
+          <div class="spg-fill" bind:clientHeight={cumH}><div><CumulativeChart model={cum} marker={dayMarker} {now} height={Math.max(140, cumH)} onselect={(d, a) => { selDay = d === null ? null : dayKeyAt(now, d); dayAnchor = a; }} /></div></div>
+        </StatPanel>
+        <div class="spg-wide spg-col">
+        <StatPanel title="Dernières sessions">
           {#snippet actions()}
-            {#if noGainCount > 0}
-              <label class="ses-hide" title="Copies et remux : la taille ne change pas">
-                <span>Masquer les sessions sans gain ({noGainCount})</span>
-                <Switch checked={noGainSessions.hidden} onchange={(on) => noGainSessions.setHidden(on)} label="Masquer les sessions sans gain" />
-              </label>
-            {:else}
-              <span class="ses-sub">les plus récentes</span>
-            {/if}
+            <Button variant="ghost" size="sm" onclick={() => windows.open({ id: "stats-history" })}>Tout l'historique</Button>
           {/snippet}
           {#if sessions.length}
-            <div class="dt-wrap fill-scroll">
+            <div class="dt-wrap spg-scroll ses">
               <table class="dt dt--ses">
-                <thead><tr><th>Jour</th><th class="dt-r">Fichiers</th><th class="ses-bar">Économisé</th><th class="dt-r">Variation</th><th class="dt-r">Durée</th>{#if sessionsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Codec</th></tr></thead>
+                <thead><tr><th>Jour</th><th class="dt-r w1">Fichiers</th><th class="spg-bar">Économisé</th><th class="dt-r">Variation</th><th class="dt-r w2">Durée</th>{#if sessionsVmaf}<th class="dt-r w2">VMAF</th>{/if}<th class="dt-r w2">Codec</th></tr></thead>
                 <tbody>
                   {#each sessions as x, i (x.date + i)}
-                    <tr class:ses-idle={x.saved_mb <= 0} oncontextmenu={(e) => openSesMenu(e, x)}>
+                    <tr class:spg-idle={x.saved_mb <= 0} oncontextmenu={(e) => openSesMenu(e, x)}>
                       <td class="dt-text">{sessionDate(x.date)}</td>
-                      <td class="dt-r">{x.files}</td>
-                      <td class="ses-bar"><BarCell pct={(Math.max(0, x.saved_mb) / sessionsMaxSaved) * 100} label={formatSize(x.saved_mb, 0)} /></td>
+                      <td class="dt-r w1">{x.files}</td>
+                      <td class="spg-bar"><BarCell pct={(Math.max(0, x.saved_mb) / sessionsMaxSaved) * 100} label={formatSize(x.saved_mb, 0)} /></td>
                       <td class="dt-r">{formatVariation(x.ratio_pct)}</td>
-                      <td class="dt-r">{formatTime(x.encode_secs)}</td>
-                      {#if sessionsVmaf}<td class="dt-r">{x.quality_metric === "vmaf" && x.quality_score !== undefined ? frNum(x.quality_score, 1) : "—"}</td>{/if}
-                      <td class="dt-r">{codecLabel(x.video_codec)}</td>
+                      <td class="dt-r w2">{formatTime(x.encode_secs)}</td>
+                      {#if sessionsVmaf}<td class="dt-r w2">{x.quality_metric === "vmaf" && x.quality_score !== undefined ? frNum(x.quality_score, 1) : "—"}</td>{/if}
+                      <td class="dt-r w2">{codecLabel(x.video_codec)}</td>
                     </tr>
                   {/each}
                 </tbody>
               </table>
             </div>
-            <div class="ses-foot">
-              <Button variant="ghost" size="sm" onclick={() => windows.open({ id: "stats-history" })}>Historique complet <ChevronRight class="ico-sm" aria-hidden="true" /></Button>
-            </div>
           {:else}
-            <p class="none">{noGainCount > 0 ? "Aucune session avec gain sur cette période." : "Aucune session sur cette période."}</p>
+            <p class="spg-none">{noGainCount > 0 ? "Aucune session avec gain sur cette période." : "Aucune session sur cette période."}</p>
+          {/if}
+          {#if noGainCount > 0}
+            <label class="spg-foot ses-hide" title="Copies et remux : la taille ne change pas">
+              <span>Masquer les sessions sans gain ({noGainCount})</span>
+              <Switch checked={noGainSessions.hidden} onchange={(on) => noGainSessions.setHidden(on)} label="Masquer les sessions sans gain" />
+            </label>
           {/if}
         </StatPanel>
+        </div>
       </div>
+      <DayDetailPanel detail={dayInfo} anchor={dayAnchor} onclose={() => { selDay = null; dayAnchor = null; }} />
     {:else if active === "quality"}
-      <div class="minor">
-        {#if vmafs.length}
-          <span class="mi"><span class="mi-l">Fichiers notés</span><span class="mi-v">{vmafs.length}</span><span class="mi-n">sur {s.files}</span></span>
-          <span class="mi"><span class="mi-l">VMAF moyen</span><span class="mi-v">{s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "—"}</span></span>
-          <span class="mi"><span class="mi-l">Minimum</span><span class="mi-v">{s.minVmaf !== null ? frNum(s.minVmaf, 1) : "—"}</span></span>
-          <span class="mi"><span class="mi-l">Sous {VMAF_THRESHOLD}</span><span class="mi-v">{belowThreshold}</span></span>
-        {:else}
-          <span class="mi"><span class="mi-l">Qualité VMAF</span><span class="mi-v mi-v--idle">aucun fichier noté</span></span>
-        {/if}
-        <span class="mi"><span class="mi-l">Gain moyen</span><span class="mi-v">{fmtPct(s.avgGain)}</span>{#if s.medianGain !== null}<span class="mi-n">méd. {fmtPct(s.medianGain)}</span>{/if}</span>
-        <span class="mi-foot">{days ? v.periodLabel.toLowerCase() : "tout l'historique"}</span>
+      <div class="spg-kpis">
+        <KpiCard hero label="Fichiers notés" value={String(vmafs.length)} note={`sur ${s.files}`} />
+        <KpiCard hero label="VMAF moyen" value={vmafs.length && s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "—"} />
+        <KpiCard hero label="Minimum" value={vmafs.length && s.minVmaf !== null ? frNum(s.minVmaf, 1) : "—"} />
+        <KpiCard hero label={`Sous ${VMAF_THRESHOLD}`} value={vmafs.length ? String(belowThreshold) : "—"} note={vmafs.length ? (belowThreshold > 1 ? "fichiers" : "fichier") : undefined} />
       </div>
-      {#if !points.length}
-        <!-- Sans fichier noté : la distribution des gains (indépendante du VMAF) prend la grande colonne. -->
-        <div class="row row--quality grow">
-          <StatPanel fill title="Distribution des gains" sub={hist.mean !== null ? `moy. ${frNum(hist.mean, 1)} %` : undefined}>
-            <div class="fill" bind:clientHeight={histH}><div><GainHistogram model={hist} height={Math.max(160, histH)} /></div></div>
+      <div class="spg-row" style:--cols={points.length ? "repeat(3, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))"}>
+        <StatPanel title="Distribution des gains" sub={s.avgGain !== null ? `Moyenne ${fmtPct(s.avgGain)}${s.medianGain !== null ? `, médiane ${fmtPct(s.medianGain)}` : ""}` : undefined}>
+          <div class="spg-fill" bind:clientHeight={histH}><div><GainHistogram model={hist} height={Math.max(160, histH)} /></div></div>
+        </StatPanel>
+        {#if points.length}
+          <StatPanel title="CQ et qualité" sub={`${plural(points.length, "fichier")} ${points.length > 1 ? "notés" : "noté"} en VMAF`}>
+            <div class="spg-fill" bind:clientHeight={scatterH}><div><QualityScatter {points} {fit} {note} height={Math.max(160, scatterH)} /></div></div>
           </StatPanel>
-          <StatPanel fill title="CQ ↔ qualité (VMAF)">
+          <div class="spg-wide spg-col">
+            <StatPanel title="Qualité par préréglage et par codec" sub="VMAF : moitié centrale des fichiers, médiane, nombre">
+              {#if boxes.byPreset.length + boxes.byCodec.length}
+                <BoxPlots rows={[...boxes.byPreset, ...boxes.byCodec]} rowHeight={32} />
+              {:else}
+                <p class="spg-none">Apparaît dès que des fichiers sont notés.</p>
+              {/if}
+            </StatPanel>
+          </div>
+        {:else}
+          <StatPanel title="CQ et qualité">
             <div class="q-empty">
               <b>Aucun fichier noté en VMAF</b>
               <span>Activez le score de qualité pour comparer CQ et qualité perçue, et voir le VMAF par préréglage et par codec.</span>
               <Button variant="secondary" size="sm" onclick={() => windows.open({ id: "encoding-verify" })}>Ouvrir la vérification des encodages</Button>
             </div>
           </StatPanel>
-        </div>
-      {:else}
-      <div class="row row--quality grow">
-        <StatPanel fill title="CQ ↔ qualité (VMAF)" sub="{points.length} fichier{points.length > 1 ? 's' : ''} noté{points.length > 1 ? 's' : ''}">
-          <div class="fill" bind:clientHeight={scatterH}><div><QualityScatter {points} {fit} {note} height={Math.max(240, scatterH)} /></div></div>
-        </StatPanel>
-        <div class="col">
-          <StatPanel fill title="Distribution des gains" sub={hist.mean !== null ? `moy. ${frNum(hist.mean, 1)} %` : undefined}>
-            <div class="fill" bind:clientHeight={histH}><div><GainHistogram model={hist} height={Math.max(160, histH)} /></div></div>
-          </StatPanel>
-          <StatPanel title="VMAF par préréglage et par codec" sub="boîte Q1–Q3 · médiane · nombre">
-            {#if boxes.byPreset.length + boxes.byCodec.length}
-              <BoxPlots rows={[...boxes.byPreset, ...boxes.byCodec]} rowHeight={32} />
-            {:else}
-              <p class="none">Apparaît dès que des fichiers sont notés.</p>
-            {/if}
-          </StatPanel>
-        </div>
+        {/if}
       </div>
-      {/if}
     {:else}
-      <div class="row row--settings grow">
-        <StatPanel fill title="Par réglages" sub="les {groups.length} plus utilisés">
+      <div class="spg-row" style:--cols="minmax(0, 1.5fr) minmax(0, 1fr)">
+        <StatPanel title="Par réglages" sub="Les {groups.length} plus utilisés">
           {#if groups.length}
-            <div class="dt-wrap fill-scroll">
+            <div class="dt-wrap spg-scroll">
               <table class="dt dt--set">
                 <thead>
-                  <tr><th>Réglage</th><th class="dt-r">Fichiers</th><th class="ses-bar">Gain moyen</th><th class="ses-bar">Vitesse</th><th class="dt-r">Source moy.</th><th class="dt-r">Sortie moy.</th><th class="dt-r">Économisé</th>{#if groupsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Durée moy.</th></tr>
+                  <tr><th>Réglage</th><th class="dt-r">Fichiers</th><th class="spg-bar">Gain moyen</th><th class="spg-bar">Vitesse</th><th class="dt-r">Source moy.</th><th class="dt-r">Sortie moy.</th><th class="dt-r">Économisé</th>{#if groupsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Durée moy.</th></tr>
                 </thead>
                 <tbody>
                   {#each groups as g (g.key)}
@@ -383,13 +326,12 @@
               </table>
             </div>
           {:else}
-            <p class="none">Pas encore de fichier avec CQ et préréglage enregistrés sur cette période.</p>
+            <p class="spg-none">Pas encore de fichier avec CQ et préréglage enregistrés sur cette période.</p>
           {/if}
         </StatPanel>
-      </div>
-      <div class="row row--lists grow">
-        <StatPanel fill title="Les plus économes" sub="espace économisé · top {top.length}">
-          <ol class="rank fill-scroll">
+        <div class="spg-col">
+        <StatPanel title="Les plus économes" sub="Par espace économisé">
+          <ol class="rank spg-scroll">
             {#each top as r, i (r.name + r.encoded_at)}
               <li>
                 <span class="rank-n">{i + 1}</span>
@@ -400,25 +342,25 @@
             {/each}
           </ol>
         </StatPanel>
-        <StatPanel fill title="Fichiers à faible gain" sub="{low.count} sous 15 %">
+        <StatPanel title="Fichiers à faible gain" sub={low.count ? `${low.count} sous 15 %` : undefined}>
           {#if low.count}
-            <ul class="lowlist fill-scroll">
+            <ul class="lowlist spg-scroll">
               {#each low.files as r (r.name + r.encoded_at)}
                 <li><span class="rank-name" title={r.name}>{r.name}</span><span>−{frNum(r.ratio_pct, 0)} %</span><span>{formatSize(r.original_mb)}</span></li>
               {/each}
             </ul>
-            <p class="idea">
-              Piste : copier au lieu d'encoder quand le gain estimé est sous 15 %.
-              <span>{low.count} fichier{low.count > 1 ? "s" : ""} · ≈ {frNum(low.encodeHours, 1)} h d'encodage sur la période</span>
+            <p class="spg-foot">
+              Piste : copier au lieu d'encoder quand le gain estimé est sous 15 %.<br />
+              {low.count} fichier{low.count > 1 ? "s" : ""} · ≈ {frNum(low.encodeHours, 1)} h d'encodage sur la période
             </p>
           {:else}
-            <p class="none">Aucun fichier sous 15 % de gain sur cette période.</p>
+            <p class="spg-none">Aucun fichier sous 15 % de gain sur cette période.</p>
           {/if}
         </StatPanel>
+        </div>
       </div>
     {/if}
-  </div>
-</div>
+</StatsFrame>
 
 
 {#if sesMenu}
@@ -444,129 +386,43 @@
   />
 {/if}
 <style>
-  /* Maquette L5-10 : chiffres et blocs en cartes (couche 1, filet, rayon) séparées par un écart de 12 px. */
-  .sd { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 auto; background: var(--color-layer-0); }
-  /* Base 0 : une page longue défile, au lieu d'écraser la barre d'onglets. */
-  .sd-body { container-type: inline-size; flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5) var(--sp-7) var(--sp-6); box-sizing: border-box; }
-  .kpis, .row, .col, .solo { gap: var(--sp-5); }
-  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .row { display: grid; min-width: 0; }
-  .col { display: flex; flex-direction: column; min-width: 0; }
-  /* Colonne de droite (Qualité) : le premier bloc (histogramme) prend la hauteur, le second garde la sienne. */
-  .col > :global(.sp:first-child) { flex: 1 1 0; }
-  .row--settings { grid-template-columns: minmax(0, 1fr); }
-  /* Activité · cumul · températures, à largeur égale ; sous 1440 px, les températures passent dessous, sur toute la
-     largeur ; sous 960 px (le calendrier ne tient plus dans une moitié), un bloc par ligne. */
-  .row--activity { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @container (max-width: 1440px) {
-    .row--activity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .row--activity > :global(.sp:last-child) { grid-column: 1 / -1; --tp-dir: row; }
-  }
-  .row--vol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .row--quality { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .row--lists { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .blocks { display: flex; flex-direction: column; gap: var(--sp-5); }
-  .block-head { display: flex; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-xs); margin-bottom: var(--sp-2); color: var(--color-text); }
-  .block-head b { font-weight: 600; }
-  .block-head span { color: var(--color-subtext2); font-size: var(--fs-2xs); }
-  .legend { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .legend-gap { flex: 1; text-align: center; }
-  .dot { display: inline-block; width: var(--sp-4); height: var(--sp-4); border-radius: var(--sp-1); margin-left: var(--sp-3); }
-  .dot:first-child { margin-left: 0; }
+  .blocks { display: flex; flex-direction: column; gap: var(--sp-5); margin: var(--sp-5) 0; }
+  .block-head { display: flex; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-2); font-size: var(--fs-sm); color: var(--color-text); }
+  .block-head span + span { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-5); margin-top: var(--sp-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .lg-item { display: inline-flex; align-items: center; gap: var(--sp-3); }
+  .dot { width: var(--sp-4); height: var(--sp-4); border-radius: var(--sp-1); }
   .dot--muted { background: var(--color-muted); }
-  .dot--accent { background: var(--color-accent-fill); }
   .dot--accent2 { background: var(--color-accent2); }
   .dot--warn { background: var(--color-warning); }
-  /* Vue d'ensemble : les bandeaux gardent leur hauteur, la dernière rangée prend le reste de la fenêtre. */
-  .kpis, .minor, .act { flex: none; }
-  /* Rangées qui se partagent la hauteur restante ; sous leur minimum, la page défile (petite fenêtre). */
-  .row--vol, .grow { flex: 1 1 0; min-height: calc(var(--ctl-h-md) * 9); grid-template-rows: minmax(0, 1fr); }
-  /* « Volume et qualité » n'est jamais coupé : il fixe la hauteur minimale de la rangée. Le tableau des sessions n'y
-     compte pas (`contain`), il défile dans la hauteur obtenue. */
-  .row--vol { grid-template-rows: minmax(auto, 1fr); flex-shrink: 0; }
-  .row--vol .fill-scroll { contain: size; }
-  /* Réglages : le tableau (8 lignes au plus) est affiché en entier ; les listes prennent le reste, et la page défile
-     quand il n'en reste pas assez. */
-  .row--settings.grow { flex: none; min-height: 0; grid-template-rows: auto; }
-  .row--settings .fill-scroll { flex: none; }
-  .row--lists.grow { min-height: calc(var(--ctl-h-md) * 10); }
 
-  /* Zone qui prend le reste d'un bloc `fill` : sa hauteur vient de la mise en page (enfant en absolu), jamais du
-     graphique qu'elle contient — d'où une mesure stable, passée au graphique. */
-  .fill { position: relative; flex: 1 1 0; min-height: calc(var(--ctl-h-md) * 4); }
-  .fill > div { position: absolute; inset: 0; }
-  /* Liste ou tableau qui défile dans son bloc au lieu d'allonger la page. */
-  .fill-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
-  .dt-wrap.fill-scroll { max-height: none; }
+  /* Autres chiffres de la période : libellé à gauche, valeur puis contexte à droite. */
+  .facts { flex: 1 0 auto; display: flex; flex-direction: column; margin: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+  .facts > div { flex: 1 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: var(--ctl-h-md); max-height: calc(var(--ctl-h-lg) * 1.5); border-top: 1px solid var(--color-border); }
+  .facts dt { flex: none; color: var(--color-subtext); }
+  .facts dd { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
+  .facts dd span { margin-left: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .facts dd .d--up { color: var(--color-success); }
+  .facts dd .d--down { color: var(--color-danger); }
+
+  /* Dernières sessions : les colonnes secondaires apparaissent quand le panneau est assez large. */
+  .ses { container: ses / inline-size; }
+  @container ses (max-width: 620px) { .w2 { display: none; } }
+  @container ses (max-width: 380px) { .w1 { display: none; } }
+  .ses-hide { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+
   .q-empty {
     flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3);
-    text-align: center; font-size: var(--fs-xs); color: var(--color-subtext);
+    text-align: center; font-size: var(--fs-sm); color: var(--color-subtext);
   }
-  .q-empty b { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .q-empty b { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .q-empty :global(.btn) { margin-top: var(--sp-3); }
 
-  /* Chiffres secondaires : une ligne compacte sous les 4 chiffres principaux. */
-  .minor {
-    display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3) var(--sp-7);
-    padding: var(--sp-3) var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
-    font-size: var(--fs-xs); font-variant-numeric: tabular-nums;
-  }
-  .mi { display: inline-flex; align-items: baseline; gap: var(--sp-3); white-space: nowrap; }
-  .mi-l { color: var(--color-subtext); }
-  .mi-v { font-weight: 600; color: var(--color-text); }
-  .mi-v--idle { font-weight: 400; color: var(--color-subtext2); }
-  .mi-n, .mi-d, .mi-foot { color: var(--color-subtext2); }
-  .mi-d--up { color: var(--color-success); }
-  .mi-d--down { color: var(--color-danger); }
-  .mi-foot { margin-left: auto; font-size: var(--fs-2xs); }
-
-  .legend b { font-weight: 600; color: var(--color-text); }
-  .legend--split { justify-content: space-between; font-size: var(--fs-xs); }
-  .legend--split span:first-child { color: var(--color-subtext); }
-  .lg-item { display: inline-flex; align-items: center; gap: var(--sp-2); margin-right: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .lg-item .dot { margin-left: 0; }
-  .lg-none { font-size: var(--fs-xs); color: var(--color-subtext2); margin-right: var(--sp-4); }
-  .vq-none { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  .vq-none span { color: var(--color-subtext2); }
-  .records { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
-  .rec { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-variant-numeric: tabular-nums; }
-  .rec-l { font-size: var(--fs-2xs); color: var(--color-subtext); }
-  .rec-v { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .rec-s { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-  /* Dernières sessions : économisé en barre, sessions sans gain (copies) en retrait. */
-  .ses-hide { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; }
-  .ses-sub { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
-  .ses-bar { width: 32%; min-width: calc(var(--ctl-h-md) * 4); }
-  /* Sept colonnes dans une moitié de page : marges resserrées, pour que la dernière reste visible. */
-  .dt--ses :is(th, td) { padding-inline: var(--sp-3); }
-  .dt--ses .ses-bar { width: 26%; min-width: calc(var(--ctl-h-md) * 3); }
-  .ses-idle td { color: var(--color-subtext2); }
-  .ses-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-3); }
-  .ses-foot :global(.btn) { gap: var(--sp-2); }
-  .none { margin: 0; padding: var(--sp-4) 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .rank, .lowlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
-  .rank li { display: grid; grid-template-columns: var(--sp-6) minmax(0, 1fr) 150px 48px; align-items: center; gap: var(--sp-4); font-size: var(--fs-xs); }
-  .rank-n { color: var(--color-subtext2); text-align: right; }
+  .rank, .lowlist { list-style: none; margin: 0; padding: 0; --spg-min: calc(var(--ctl-h-lg) * 4); }
+  .rank li, .lowlist li { display: grid; align-items: center; gap: var(--sp-4); min-height: 36px; border-top: 1px solid var(--color-border); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .rank li { grid-template-columns: var(--sp-6) minmax(0, 1fr) minmax(0, 0.8fr) 48px; }
+  .lowlist li { grid-template-columns: minmax(0, 1fr) 52px 80px; }
+  .rank-n, .rank-gain, .lowlist li > :nth-child(n + 2) { text-align: right; }
   .rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
-  .rank-gain { text-align: right; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  .lowlist li { display: grid; grid-template-columns: minmax(0, 1fr) 52px 72px; gap: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  .lowlist li > :nth-child(n + 2) { text-align: right; }
-  /* Piste d'amélioration : simple note sous la liste, séparée par un filet (pas d'encadré). */
-  .idea { margin: var(--sp-5) 0 0; padding-top: var(--sp-4); font-size: var(--fs-xs); color: var(--color-text); border-top: 1px solid var(--color-border); }
-  .idea span { display: block; margin-top: var(--sp-1); font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .dt-wrap { max-height: none; }
-
-  /* Petite fenêtre : un bloc par ligne, la page défile ; le tableau des réglages garde ses neuf colonnes visibles. */
-  @container (max-width: 960px) {
-    .row--activity, .row--vol, .row--quality, .row--lists { grid-template-columns: minmax(0, 1fr); }
-    .row--vol, .row--quality.grow, .row--lists.grow { flex: none; }
-    .row--vol { grid-template-rows: auto calc(var(--ctl-h-md) * 10); }
-    .row--quality { grid-template-rows: calc(var(--ctl-h-md) * 10) auto; }
-    .row--lists { grid-template-rows: calc(var(--ctl-h-md) * 10) auto; }
-    .col > :global(.sp:first-child) { flex: none; }
-    .row--quality .fill { min-height: calc(var(--ctl-h-md) * 5); }
-    .dt--set :is(th, td) { padding-inline: var(--sp-1) var(--sp-2); }
-    .dt--set .ses-bar { width: 14%; min-width: calc(var(--ctl-h-md) * 2); }
-  }
+  .dt--set .spg-bar { width: 16%; min-width: calc(var(--ctl-h-md) * 3); }
 </style>

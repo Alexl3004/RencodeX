@@ -13,9 +13,9 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 | **Encodage**     | Préréglages ▸ (liste, création, attribution automatique) · Règles audio ▸ (preset audio, débit) · Vérification des encodages ▸ (contrôles, qualité, garde de taille, source) |
 | **Nommage**      | Modèle du nom ▸ · Tags de langue · Format, qualité et team ▸ · Team ▸ · Mots exclus du nom · Aperçu des noms générés ▸                                               |
 | **Calendrier**   | [Calendrier des sorties](calendrier.md) en streaming : cinq semaines, filtres par type et par plateforme, titres suivis (dans le rail, hors barre de menus)                                                            |
-| **Statistiques** | Vue d'ensemble (indicateurs, heatmap d'activité avec détail du jour) · Qualité · Réglages et fichiers — périodes 7 j / 30 j / tout                                                               |
+| **Statistiques** | Encodage (Vue d'ensemble, Qualité, Réglages et fichiers, Machine) · Extraction · Historique des encodages · Historique par fichier. L'en-tête résume la période choisie ; les filtres Période (7 jours, 30 jours, tout) et Codec sont juste dessous |
 | **Paramètres**   | Apparence (sous-menu Affichage ▸) · Notifications ▸ (Application, Windows, Alertes codec, Alerte dans le tableau ; la page a deux onglets : Dans l'application, Windows et codecs) · FFmpeg · Dossiers et chemins · Détection ▸ · OpenSubtitles ▸ (activation, identifiants, quota, langues) · Raccourcis · Bot Discord ▸ (Connexion, Notifications) · Sauvegardes ▸ (sauvegarde, export, import) |
-| **Aide**         | À propos ▸ (version, mises à jour) · Visite guidée · Journal des modifications                                                                                       |
+| **Aide**         | À propos (version, mises à jour, prise en main) · Lexique · Journal des modifications (liste des versions à gauche, notes à droite) · Visite guidée |
 
 **Logs** s'ouvre en fenêtre (`Ctrl+L`, bouton Logs) : console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées. La palette de commandes (`Ctrl+K`) propose aussi « Aller à… » vers n'importe quelle fenêtre, section ou réglage. `F1` ouvre « À propos ».
 
