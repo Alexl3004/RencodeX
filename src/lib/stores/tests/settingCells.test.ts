@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { appearanceTab, libraryTab, notificationsPage, queueView, verifyTab } from "../../ui/settingCells";
+import { langTagsTab, templateTab, appearanceTab, libraryTab, notificationsPage, queueView, verifyTab } from "../../ui/settingCells";
 import detectionPage from "../../../ui/setting/detection/DetectionOverview.svelte?raw";
 import openSubtitlesPage from "../../../ui/setting/OpenSubtitlesTab.svelte?raw";
 import ffmpegPage from "../../../ui/setting/FfmpegTab.svelte?raw";
@@ -18,8 +18,12 @@ import audioTable from "../../../ui/encoding/AudioCodecTable.svelte?raw";
 import rulesPage from "../../../ui/encoding/AutoPresetRules.svelte?raw";
 import verifyPage from "../../../ui/encoding/VerifyTab.svelte?raw";
 import batchPage from "../../../ui/setting/BatchFlowTab.svelte?raw";
+import templatePage from "../../../ui/renaming/TemplateEditor.svelte?raw";
+import langTagsPage from "../../../ui/renaming/LangTagsTab.svelte?raw";
+import trialPage from "../../../ui/renaming/PreviewTab.svelte?raw";
 import { SETTINGS_INDEX, norm } from "../prefs/settingsIndex";
-import { ENCODING_INDEX } from "../prefs/sectionsIndex";
+import { BLOCKS, GLOBAL_OPTIONS } from "#lib/renaming/blockSettingsModel";
+import { ENCODING_INDEX, RENAMING_INDEX } from "../prefs/sectionsIndex";
 import { DETECTION_KEY_ANCHOR } from "../app/detectionMenuModel";
 import { OS_CREDENTIALS_ANCHOR, OS_LANGUAGES_ANCHOR } from "../app/opensubtitlesMenuModel";
 
@@ -69,4 +73,17 @@ it("Apparence, Animations et Sortie : chaque réglage cherché existe, dans le b
   expect(["Image", "Infos sous l'image", "Infos de la sous-ligne", "Contenu de la file"].map(queueView)).toEqual(["grid", "grid", "list", null]);
   for (const anchor of of("settings-motion")) has(motionPage, anchor);
   for (const anchor of of("settings-paths")) has(pathsPage + existsPage, anchor);
+});
+it("Pages de Nommage : chaque réglage cherché existe, dans le bon onglet", () => {
+  const pages = { "renaming-template": templatePage, "renaming-langtags": langTagsPage, "renaming-preview": trialPage };
+  const blocks = [...BLOCKS, ...GLOBAL_OPTIONS].map((b) => b.label);
+  const entries = RENAMING_INDEX.filter((e) => e.window in pages);
+  expect(entries.length).toBeGreaterThan(14);
+  for (const e of entries) {
+    const anchor = e.anchor ?? e.label;
+    if (e.window === "renaming-template" && blocks.some((b) => norm(b).startsWith(norm(anchor)))) continue;
+    expect(norm(pages[e.window as keyof typeof pages]), `${e.window} › ${anchor}`).toMatch(new RegExp(`[">]\\s*${norm(anchor).replace(/[()?.]/g, "\\$&")}`));
+  }
+  expect(["Comment nommer", "Blocs du nom", "Entre les blocs", "Modèle en texte", "Titre", "Tous les blocs et leurs écritures"].map(templateTab)).toEqual(["model", "model", "model", "text", "formats", "formats"]);
+  expect(["Règles", "Tester les règles", "Alias de région"].map(langTagsTab)).toEqual(["rules", "rules", "aliases"]);
 });

@@ -43,6 +43,21 @@ export const VERIFY_TABS = [
 ] as const satisfies readonly TabDef[];
 export type VerifyTabId = (typeof VERIFY_TABS)[number]["id"];
 
+/** Onglets de Nommage › Nom de sortie. */
+export const TEMPLATE_TABS = [
+  { id: "model", label: "Modèle" },
+  { id: "formats", label: "Toutes les écritures" },
+  { id: "text", label: "Modèle texte" },
+] as const satisfies readonly TabDef[];
+export type TemplateTabId = (typeof TEMPLATE_TABS)[number]["id"];
+
+/** Onglets de Nommage › Langues. */
+export const LANGTAGS_TABS = [
+  { id: "rules", label: "Règles" },
+  { id: "aliases", label: "Alias de région" },
+] as const satisfies readonly TabDef[];
+export type LangTagsTabId = (typeof LANGTAGS_TABS)[number]["id"];
+
 /** Onglets affichés dans Paramètres › Notifications : les vues « windows » et « codec » partagent le second. */
 export const NOTIFICATIONS_PAGES = [
   { id: "app", label: "Dans l'application" },

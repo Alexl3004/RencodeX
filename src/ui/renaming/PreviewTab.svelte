@@ -1,12 +1,17 @@
 <!--
-  PreviewTab — Nommage › Banc d'essai : un ou plusieurs noms collés (un par ligne), le nom que chacun recevrait, et ce que
-  RenCodeX y a lu. Un mot de trop dans le titre s'exclut d'un clic. État partagé avec le bandeau des pages Langues et
-  Mots exclus (nameTrial) : le nom essayé y reste affiché.
+  PreviewTab — Nommage › Banc d'essai, en trois panneaux : un ou plusieurs noms collés (un par ligne), le nom que chacun
+  recevrait, et ce que RenCodeX a lu dans le nom choisi. Un mot de trop dans le titre s'exclut d'un clic. État partagé avec le bandeau de la page Mots exclus
+  (nameTrial) : le nom essayé y reste affiché.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { ArrowRight, ChevronDown } from "@lucide/svelte";
-  import { Button, Field, Menu, MenuItem, Note, Segmented, Select, SettingPage } from "#components/base";
+  import { ChevronDown, FlaskConical } from "@lucide/svelte";
+  import { Button, Field, Menu, MenuItem, Note, Segmented, Select } from "#components/base";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
+  import ServicePage from "#components/setting/service/ServicePage.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { TEMPLATE_KIND_LABELS } from "#lib/stores/app/namingMenuModel";
@@ -27,6 +32,14 @@
 
   const row = $derived(nameTrial.current);
   const many = $derived(nameTrial.names.length > 1);
+  const head = $derived.by(() => {
+    const n = nameTrial.names.length, bad = nameTrial.rows.filter((r) => r.doubtful).length;
+    if (n === 0) return { title: "Aucun nom à essayer", color: "var(--color-control-stroke)" };
+    return {
+      title: `${n} nom${n > 1 ? "s" : ""} essayé${n > 1 ? "s" : ""}${bad ? `, ${bad} à vérifier` : ""}`,
+      color: bad || nameTrial.error ? "var(--color-warning)" : "var(--color-success)",
+    };
+  });
   const fields = $derived(row ? nameTrial.fieldsOf(row) : []);
   const removed = $derived(row ? nameTrial.removedOf(row) : []);
   const missing = $derived(row ? nameTrial.missingOf(row) : []);
@@ -58,125 +71,88 @@
   }
 </script>
 
-{#snippet context()}
-  <div class="nt-ctx">
-    {#if row}
-      <span class="nt-op">
-        <span class="nt-k">Type</span>
-        <Segmented options={KINDS.map((k) => ({ id: k, label: TEMPLATE_KIND_LABELS[k] }))} value={row.kind} onchange={(k) => nameTrial.setKind(row.raw, k)} label={many ? "Type du nom choisi" : "Type"} />
-        {#if row.forced}
-          <Button variant="ghost" size="sm" title="Laisser RenCodeX reconnaître le type" onclick={() => nameTrial.setKind(row.raw, null)}>Reconnaître tout seul</Button>
+<ServicePage label="Banc d'essai">
+  {#snippet header()}
+    <ServiceHeader title={head.title} detail="Rien n'est renommé ni ajouté à la file" color={head.color}>
+      {#snippet mark()}<FlaskConical class="ico" />{/snippet}
+      {#snippet actions()}
+        <Button disabled={encoder.files.length === 0} title={encoder.files.length ? "Essayer les noms des fichiers de la file, avec leurs vraies pistes" : "La file est vide"} onclick={() => nameTrial.takeQueue()}>Prendre ceux de la file</Button>
+        <Button aria-haspopup="menu" aria-expanded={menu?.kind === "examples"} onclick={(e) => openMenu("examples", e)}>Exemples <ChevronDown class="ico-sm" aria-hidden="true" /></Button>
+      {/snippet}
+    </ServiceHeader>
+  {/snippet}
+
+  <ServiceGrid cols="third">
+    <ServicePanel title="Noms à essayer" note="Un par ligne">
+      <Field
+        multiline
+        rows={4}
+        mono
+        class="nt-input"
+        aria-label="Noms à essayer"
+        placeholder="Collez un nom de fichier, ou plusieurs"
+        spellcheck="false"
+        autocomplete="off"
+        bind:value={() => nameTrial.text, (v) => { nameTrial.setText(String(v ?? "")); excludeError = ""; }}
+      />
+      {#if nameTrial.allNames.length > MAX_TRIAL_NAMES}
+        <Note class="nt-note">Seuls les {MAX_TRIAL_NAMES} premiers noms sont essayés, sur {nameTrial.allNames.length}.</Note>
+      {/if}
+      <ServiceRow label={many ? "Langues des fichiers" : "Langues du fichier"} detail="Un nom ne dit pas quelles pistes contient la vidéo" stacked wrap>
+        <Select options={langOptions} value={nameTrial.langs} aria-label={many ? "Langues des fichiers" : "Langues du fichier"}
+          title="Elles servent au bloc Langue et à reconnaître un animé." onchange={(v) => nameTrial.setLangs(v)} />
+      </ServiceRow>
+    </ServicePanel>
+
+    <ServicePanel title="Deviendra">
+      {#if nameTrial.error}<Note tone="warn">Ce nom n'a pas pu être lu : {nameTrial.error}</Note>{/if}
+      <div class="nt-list" role="group" aria-label="Noms obtenus" aria-live="polite">
+        {#each nameTrial.rows as r, i (r.raw)}
+          <Button variant="bare" class="nt-row {r === row ? 'nt-row--on' : ''}" aria-pressed={r === row} title={r.raw} onclick={() => select(i)}>
+            <span class="nt-out">{r.name || "Nom vide"}<span class="nt-ext">{r.ext}</span></span>
+            <span class={["nt-kind", r.doubtful && "nt-kind--warn"]}>{r.doubtful ? (r.cleaned.title ? "Ni année ni épisode" : "Sans titre") : TEMPLATE_KIND_LABELS[r.kind]}</span>
+          </Button>
         {:else}
-          <span class="nt-k">reconnu tout seul</span>
-        {/if}
-      </span>
-    {/if}
-    <span class="nt-op">
-      <span class="nt-k" id="nt-langs">{many ? "Langues des fichiers" : "Langues du fichier"}</span>
-      <Select size="sm" class="w-56" options={langOptions} value={nameTrial.langs} aria-labelledby="nt-langs"
-        title="Un nom ne dit pas quelles pistes contient la vidéo : elles servent au bloc Langue et à reconnaître un animé." onchange={(v) => nameTrial.setLangs(v)} />
-    </span>
-  </div>
-{/snippet}
-
-<SettingPage title="Banc d'essai">
-  <section aria-labelledby="nt-title">
-    <div class="nt-head">
-      <h3 id="nt-title" class="nt-title">Quel nom voulez-vous essayer ?</h3>
-      <span class="nt-k nt-sub">Un ou plusieurs, un par ligne. Rien n'est renommé ni ajouté à la file.</span>
-      <Button size="sm" disabled={encoder.files.length === 0} title={encoder.files.length ? "Essayer les noms des fichiers de la file, avec leurs vraies pistes" : "La file est vide"} onclick={() => nameTrial.takeQueue()}>Prendre ceux de la file</Button>
-      <Button variant="ghost" size="sm" aria-haspopup="menu" aria-expanded={menu?.kind === "examples"} onclick={(e) => openMenu("examples", e)}>
-        Exemples <ChevronDown class="ico-sm" aria-hidden="true" />
-      </Button>
-    </div>
-    <Field
-      multiline
-      rows={1}
-      mono
-      class="nt-input"
-      aria-labelledby="nt-title"
-      placeholder="Collez un nom de fichier, ou plusieurs"
-      spellcheck="false"
-      autocomplete="off"
-      bind:value={() => nameTrial.text, (v) => { nameTrial.setText(String(v ?? "")); excludeError = ""; }}
-    />
-    {#if nameTrial.allNames.length > MAX_TRIAL_NAMES}
-      <Note class="nt-note">Seuls les {MAX_TRIAL_NAMES} premiers noms sont essayés, sur {nameTrial.allNames.length}.</Note>
-    {/if}
-  </section>
-
-  {#if nameTrial.error}
-    <Note tone="warn">Ce nom n'a pas pu être lu : {nameTrial.error}</Note>
-  {/if}
-
-  {#if row}
-    {#if many}
-      <section class="nt" aria-label="Noms essayés">
-        <div class="nt-row nt-row--head" aria-hidden="true"><span>{nameTrial.names.length} noms essayés</span><span></span><span>Deviendra</span><span>Type</span></div>
-        <div class="nt-list">
-          {#each nameTrial.rows as r, i (r.raw)}
-            <Button variant="bare" class="nt-row {r === row ? 'nt-row--on' : ''}" aria-pressed={r === row} title="{r.raw}&#10;{r.name}{r.ext}" onclick={() => select(i)}>
-              <span class="nt-cut nt-from">{r.raw}</span>
-              <ArrowRight class="ico-sm" aria-hidden="true" />
-              <span class="nt-cut nt-out">{r.name || "Nom vide"}</span>
-              <span class={["nt-kind", r.doubtful && "nt-kind--warn"]}>{r.doubtful ? (r.cleaned.title ? "Ni année ni épisode" : "Sans titre") : TEMPLATE_KIND_LABELS[r.kind]}</span>
-            </Button>
-          {/each}
-        </div>
-        {@render context()}
-      </section>
-    {:else}
-      <section class="nt" aria-label="Nom produit">
-        <div class="nt-res" role="status" aria-live="polite">
-          <span class="nt-k">Deviendra</span>
-          <span class="nt-to">{row.name || "Nom vide"}<span class="nt-ext">{row.ext}</span></span>
-        </div>
-        {@render context()}
-      </section>
-    {/if}
-
-    <section class="nt" aria-labelledby="nt-read">
-      <div class="nt-bar">
-        <h3 id="nt-read" class="nt-lbl">Ce que RenCodeX a lu</h3>
-        <span class="nt-k nt-sub">Un mot de trop dans le titre ? Cliquez dessus.</span>
-        <span class="nt-links"><span class="nt-k">Régler :</span>
-          {#each LINKS as l (l.id)}<Button variant="ghost" size="sm" onclick={() => void windows.open({ id: l.id })}>{l.label}</Button>{/each}
-        </span>
-      </div>
-      <div class="nt-tiles">
-        <div class="nt-tile" bind:this={titleEl}>
-          <span class="nt-k">Titre</span>
-          <span class="nt-words">
-            {#each words as w, i (i)}
-              {#if w.word}
-                <Button variant="bare" class="nt-word" disabled={nameTrial.busy} aria-haspopup="menu" aria-expanded={menu?.kind === "word" && menu.word === w.word} title="Toujours retirer « {w.word} »…" onclick={(e) => openMenu("word", e, w.word)}>{w.text}</Button>
-              {:else}<span>{w.text}</span>{/if}
-            {:else}<span class="nt-ext">Aucun titre</span>{/each}
-          </span>
-        </div>
-        {#each fields as f (f.key)}
-          <div class="nt-tile"><span class="nt-k">{f.label}</span><span class="nt-val">{f.value}</span></div>
+          <p>Le nouveau nom s'affichera ici.</p>
         {/each}
       </div>
-      {#if excludeError}<Note tone="warn" class="nt-in">{excludeError}</Note>{/if}
-      {#if nameTrial.keepsOriginal(row)}
-        <Note class="nt-in">Votre choix « Nom d'origine » reprend le nom lettre pour lettre : ce qui est lu ici ne change pas le résultat.</Note>
+    </ServicePanel>
+
+    <ServicePanel title="Ce que RenCodeX a lu" note="Un mot de trop dans le titre ? Cliquez dessus.">
+      {#if row}
+        <ServiceRow label="Type" detail={row.forced ? "Choisi par vous" : "Reconnu tout seul"} stacked>
+          <div class="nt-type">
+            <Segmented options={KINDS.map((k) => ({ id: k, label: TEMPLATE_KIND_LABELS[k] }))} value={row.kind} onchange={(k) => nameTrial.setKind(row.raw, k)} label={many ? "Type du nom choisi" : "Type"} />
+            {#if row.forced}<Button variant="ghost" title="Laisser RenCodeX reconnaître le type" onclick={() => nameTrial.setKind(row.raw, null)}>Reconnaître tout seul</Button>{/if}
+          </div>
+        </ServiceRow>
+        {#if excludeError}<Note tone="warn">{excludeError}</Note>{/if}
+        {#if nameTrial.keepsOriginal(row)}<Note>Votre choix « Nom d'origine » reprend le nom lettre pour lettre : ce qui est lu ici ne change pas le résultat.</Note>{/if}
+        <dl>
+          <dt>Titre</dt>
+          <dd bind:this={titleEl}>
+            <span class="nt-words">
+              {#each words as w, i (i)}
+                {#if w.word}
+                  <Button variant="bare" class="nt-word" disabled={nameTrial.busy} aria-haspopup="menu" aria-expanded={menu?.kind === "word" && menu.word === w.word} title="Toujours retirer « {w.word} »…" onclick={(e) => openMenu("word", e, w.word)}>{w.text}</Button>
+                {:else}<span>{w.text}</span>{/if}
+              {:else}<span class="nt-ext">Aucun titre</span>{/each}
+            </span>
+          </dd>
+          {#each fields as f (f.key)}<dt>{f.label}</dt><dd>{f.value}</dd>{/each}
+          {#if removed.length > 0}
+            <dt>Retiré du nom</dt>
+            <dd class="nt-gone">{#each removed as w (w)}<span class={[nameTrial.excluded.includes(w.toLowerCase()) && "nt-new"]}>{w}</span>{/each}</dd>
+          {/if}
+          {#if missing.length > 0}<dt>Pas trouvé</dt><dd class="nt-miss">{missing.join(", ")}</dd>{/if}
+        </dl>
       {/if}
-      <dl class="nt-more">
-        {#if removed.length > 0}
-          <dt>Retiré du nom</dt>
-          <dd class="nt-gone">{#each removed as w (w)}<span class={[nameTrial.excluded.includes(w.toLowerCase()) && "nt-new"]}>{w}</span>{/each}</dd>
-        {/if}
-        {#if missing.length > 0}
-          <dt>Pas trouvé</dt>
-          <dd>{missing.join(", ")}</dd>
-        {/if}
-      </dl>
-    </section>
-  {:else if nameTrial.names.length === 0}
-    <Note>Le nouveau nom s'affichera ici, avec ce que RenCodeX a lu dans l'ancien.</Note>
-  {/if}
-</SettingPage>
+      <div class="nt-links">
+        {#each LINKS as l (l.id)}<Button title="Régler : {l.label}" onclick={() => void windows.open({ id: l.id })}>{l.label}</Button>{/each}
+      </div>
+    </ServicePanel>
+  </ServiceGrid>
+</ServicePage>
 
 {#if menu?.kind === "examples"}
   <Menu x={menu.x} y={menu.y} anchor="element" label="Exemples" onclose={() => (menu = null)}>
@@ -198,69 +174,39 @@
 {/if}
 
 <style>
-  .nt-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-4); }
-  .nt-title { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .nt-sub { flex: 1 1 0; min-width: 0; }
-  .nt-k { font-size: var(--fs-xs); color: var(--color-subtext); }
-  :global(textarea.ctl-input.nt-input) { font-family: var(--font-mono); field-sizing: content; min-height: var(--ctl-h-lg); max-height: 200px; line-height: 22px; padding: var(--sp-4) var(--sp-5); resize: none; overflow-wrap: anywhere; }
-  :global(.note.nt-note) { margin-top: var(--sp-3); }
+  :global(textarea.ctl-input.nt-input) { font-family: var(--font-mono); flex: 1 1 auto; min-height: calc(var(--ctl-h-lg) * 4); margin: var(--sp-5) 0; padding: var(--sp-5); line-height: 1.7; resize: none; overflow-wrap: anywhere; }
+  :global(.note.nt-note) { margin-bottom: var(--sp-5); }
+  p { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); }
 
-  .nt { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
-  .nt :global(.btn-ghost.btn-sm) { font-weight: 400; color: var(--color-subtext); }
-  .nt :global(.btn-ghost.btn-sm:hover:not(:disabled)) { color: var(--color-text); }
-  .nt > :global(.nt-in) { margin: 0 var(--sp-6) var(--sp-5); }
-
-  /* Un seul nom : le résultat en grand. */
-  .nt-res { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: var(--sp-5); padding: var(--sp-5) var(--sp-6); }
-  .nt-to { min-width: 0; font-size: var(--fs-subtitle); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; color: var(--color-text); }
-  .nt-ext { font-weight: 400; color: var(--color-subtext); }
-  .nt-ctx { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-7); padding: var(--sp-4) var(--sp-6); border-top: 1px solid var(--color-border); }
-  .nt-op { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
-
-  /* Plusieurs noms : une ligne chacun ; la ligne choisie est détaillée dessous. */
-  .nt-list { max-height: 45vh; overflow-y: auto; }
-  .nt-row, .nt-list :global(.btn-bare.nt-row) {
-    display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr) 144px; align-items: center; gap: var(--sp-5);
-    width: 100%; min-height: 32px; padding: 0 var(--sp-6); box-sizing: border-box; border-radius: 0; text-align: left; font-size: var(--fs-body); color: var(--color-text);
+  /* Un nom par ligne ; la ligne choisie est détaillée dans le panneau de droite. */
+  .nt-list { flex: 1 1 0; min-height: calc(var(--ctl-h-lg) * 4); overflow-y: auto; }
+  .nt-list :global(.btn-bare.nt-row) {
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--sp-1); width: 100%; min-height: calc(var(--ctl-h-lg) * 1.5);
+    padding: var(--sp-4) var(--sp-5); border-radius: 0; border-bottom: 1px solid var(--color-border); text-align: left; white-space: normal;
   }
-  .nt-row--head { min-height: 28px; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .nt-list :global(.btn-bare.nt-row) { border-top: 1px solid var(--color-border); }
   .nt-list :global(.btn-bare.nt-row:hover) { background: var(--row-hover); }
-  .nt-list :global(.btn-bare.nt-row--on), .nt-list :global(.btn-bare.nt-row--on:hover) { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
+  .nt-list :global(.btn-bare.nt-row--on), .nt-list :global(.btn-bare.nt-row--on:hover) { background: var(--row-selected); }
   .nt-list :global(.btn-bare.nt-row:focus-visible) { outline: none; box-shadow: var(--sh-focus-ring); }
-  .nt-list :global(.nt-row svg) { color: var(--color-subtext); }
-  .nt-cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .nt-from { color: var(--color-subtext); }
-  .nt-out { font-weight: 600; }
+  .nt-out { font-size: var(--fs-body-lg); font-weight: 600; line-height: 1.42; overflow-wrap: anywhere; color: var(--color-text); }
+  .nt-ext { font-weight: 400; color: var(--color-subtext); }
   .nt-kind { font-size: var(--fs-xs); color: var(--color-subtext); }
   .nt-kind--warn { color: var(--color-warning); }
 
   /* Ce qui a été lu. */
-  .nt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); min-height: 40px; padding: var(--sp-2) var(--sp-5) var(--sp-2) var(--sp-6); box-sizing: border-box; border-bottom: 1px solid var(--color-border); }
-  .nt-lbl { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); }
-  .nt-links { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
-  .nt-tiles { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-3); padding: var(--sp-6); }
-  .nt-tile { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 44px; padding: var(--sp-2) var(--sp-4); box-sizing: border-box; border-radius: var(--r-ctl); background: var(--color-layer-2); }
-  .nt-val, .nt-words { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
-  .nt-words { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); }
+  .nt-type { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: var(--sp-4) var(--sp-7); margin: 0; padding: var(--sp-5) 0; border-top: 1px solid var(--color-border); font-size: var(--fs-body); }
+  dt { color: var(--color-subtext); }
+  dd { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--color-text); }
+  dd.nt-miss { color: var(--color-subtext); }
+  .nt-words { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); font-weight: 600; }
   .nt-words :global(.btn-bare.nt-word) { display: inline; padding: 0; border-radius: 0; font: inherit; color: inherit; border-bottom: 1px dashed var(--color-control-stroke); }
   .nt-words :global(.btn-bare.nt-word:hover), .nt-words :global(.btn-bare.nt-word[aria-expanded="true"]) { background: var(--row-selected); border-bottom: 1px solid var(--color-accent); }
   .nt-words :global(.btn-bare.nt-word:focus-visible) { outline: none; box-shadow: var(--sh-focus-ring); }
-  .nt-more { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: baseline; gap: var(--sp-2) var(--sp-5); margin: 0; padding: var(--sp-4) var(--sp-6); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .nt-more:empty { display: none; }
-  .nt-more dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-  .nt-gone { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); font-family: var(--font-mono); color: var(--color-text); }
+  .nt-gone { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); font-family: var(--font-mono); font-size: var(--fs-sm); }
   .nt-new { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .nt-links { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-top: auto; padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
 
   .nt-mh { margin: 0; padding: var(--sp-3) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
   .nt-mi { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-1) 0; }
-
-  /* Fenêtre étroite : le nom de départ passe au-dessus. */
-  @container win (max-width: 860px) {
-    .nt-list :global(.btn-bare.nt-row) { grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--sp-5); padding: var(--sp-3) var(--sp-6); }
-    .nt-list :global(.nt-row svg) { display: none; }
-    .nt-from { grid-column: 1 / -1; }
-    .nt-row--head { grid-template-columns: minmax(0, 1fr); }
-    .nt-row--head > :not(:first-child) { display: none; }
-  }
+  .nt-k { font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

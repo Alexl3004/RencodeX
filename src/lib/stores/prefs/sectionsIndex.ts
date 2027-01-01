@@ -95,7 +95,7 @@ const RENAMING_RAW: RenamingEntry[] = [
   // ── Nommage › Nom de sortie (structure + mise en forme) ────────────────────────────────────────
   { window: "renaming-template", label: "Garder le nom d'origine", section: "Nom de sortie", anchor: "Comment nommer", keywords: "nom propre complet plex jellyfin ne pas renommer original simple" },
   { window: "renaming-template", label: "Blocs du nom", section: "Nom de sortie", anchor: "Blocs du nom", keywords: "template nom libre variables blocs glisser réordonner tags ordre des tags structure du nom séparateur team film série anime" },
-  { window: "renaming-template", label: "Éditer le template en texte brut", section: "Nom de sortie › Modèle texte", anchor: "Modèle texte", keywords: "avancé variables" },
+  { window: "renaming-template", label: "Éditer le template en texte brut", section: "Nom de sortie › Modèle texte", anchor: "Modèle en texte", keywords: "avancé variables" },
   { window: "renaming-template", label: "Tous les blocs et leurs écritures", section: "Nom de sortie", anchor: "Tous les blocs et leurs écritures", keywords: "mise en forme format des noms casse options" },
   { window: "renaming-template", label: "Casse du titre", section: "Nom de sortie › Blocs", anchor: "Titre", keywords: "casse majuscules minuscules source du titre tmdb" },
   { window: "renaming-template", label: "Format saison / épisode", section: "Nom de sortie › Blocs", anchor: "Saison/Épisode", keywords: "s01e01 1x01 numérotation s/e format ep1180" },
@@ -116,7 +116,7 @@ const RENAMING_RAW: RenamingEntry[] = [
   { window: "renaming-exclusions", label: "Exclusions", section: "Mots exclus", anchor: "Groupes", keywords: "groupes tags providers sources ignorer ajouts personnalisés liste noire" },
 
   // ── Nommage › Banc d'essai ────────────────────────────────────────────
-  { window: "renaming-preview", label: "Essayer un nom de fichier", section: "Banc d'essai", anchor: "Quel nom voulez-vous essayer ?", keywords: "tester aperçu du nom coller plusieurs noms mot de trop groupe généré série film" },
+  { window: "renaming-preview", label: "Essayer un nom de fichier", section: "Banc d'essai", anchor: "Noms à essayer", keywords: "tester aperçu du nom coller plusieurs noms mot de trop groupe généré série film" },
 ];
 
 export const RENAMING_INDEX: readonly RenamingEntry[] = RENAMING_RAW;

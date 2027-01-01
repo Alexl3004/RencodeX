@@ -46,7 +46,7 @@
     border: 3px solid var(--color-layer-1); border-radius: var(--radius-full); background: var(--status-color);
   }
   .svh-text { flex: 1 1 0; min-width: calc(var(--ctl-h-lg) * 4); }
-  h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.25; color: var(--color-text); }
+  h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; color: var(--color-text); }
   .svh-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: calc(var(--fs-xs) * 1.42); font-size: var(--fs-xs); line-height: 1.42; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .svh-err { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding: 0 var(--sp-7) var(--sp-4); background: var(--color-layer-1); font-size: var(--fs-sm); color: var(--color-text); }
   .svh-why { flex: 1 1 calc(var(--ctl-h-lg) * 6); min-width: 0; overflow-wrap: anywhere; }

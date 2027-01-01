@@ -12,7 +12,7 @@
   const cards = $derived(nameCards(encoder.namingTemplates, nameModels.savedCustom));
 </script>
 
-<ChoiceCards title="Comment nommer vos fichiers ?" hint="S'applique aux films, aux séries et aux animés." {cards} onpick={(id) => nameModels.pick(id)}>
+<ChoiceCards label="Comment nommer vos fichiers ?" {cards} onpick={(id) => nameModels.pick(id)}>
   {#snippet extra(c)}{nameExample.nameWith(c.templates) || "Nom vide"}<span class="nc-ext">{nameExample.ext}</span>{/snippet}
 </ChoiceCards>
 
