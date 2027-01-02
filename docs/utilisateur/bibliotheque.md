@@ -11,10 +11,9 @@ D:\Médias\Films\Dune (2021)\Dune (2021).mkv
 
 ## Réglages : Encodage › Rangement
 
-L'en-tête dit si le rangement est activé, avec quel profil, et signale un dossier introuvable (disque débranché). Dessous, trois onglets. Tout s'applique immédiatement.
+L'en-tête dit si le rangement est activé, avec quel profil, et signale un dossier introuvable (disque débranché). À droite, le **profil** (changer, créer, renommer, importer, exporter, supprimer) et le choix **Activé / Coupé**. Dessous, deux onglets. Tout s'applique immédiatement.
 
-- **Vue d'ensemble** : l'interrupteur **Rangement automatique**, la **racine commune** (utilisée par les types qui n'ont pas leur propre dossier), la liste « Où vont vos fichiers » et les **profils** (changer, créer, renommer, importer, exporter, supprimer).
-- **Types de contenu** : une ligne par type (film, série, animé, film d'animation, série d'animation, **et vos types personnalisés**), avec son interrupteur *Rangé*, son schéma, son dossier effectif (« propre » quand il lui est spécifique, « Aucun dossier » en cas de manque) et son nombre de règles de rattachement. **Chaque type est indépendant des autres.** **Double-clic**, Entrée ou **Régler** ouvre **sa configuration** : **Enregistrer** n'applique que ce type, **Annuler** ne change rien.
+- **Types de contenu** : en haut, où ira le fichier pris en exemple. À gauche, un type par ligne (film, série, animé, film d'animation, série d'animation, **et vos types personnalisés**), avec son interrupteur, son schéma et son dossier. À droite, les réglages du type choisi : dossier, rangement, exemple, et la **racine commune** aux types sans dossier propre. **Chaque type est indépendant des autres.** **Double-clic**, Entrée ou **Régler en détail…** ouvre **sa configuration** : **Enregistrer** n'applique que ce type, **Annuler** ne change rien.
 - **Cas particuliers** : saison introuvable, fichier déjà présent, source du titre, contrôle avant déplacement, réinitialisation.
 
 ### Configuration d'un type (double-clic)

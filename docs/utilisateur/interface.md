@@ -14,7 +14,7 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 | **Nommage**      | Modèle du nom ▸ · Tags de langue · Format, qualité et team ▸ · Team ▸ · Mots exclus du nom · Aperçu des noms générés ▸                                               |
 | **Calendrier**   | [Calendrier des sorties](calendrier.md) en streaming : cinq semaines, filtres par type et par plateforme, titres suivis (dans le rail, hors barre de menus)                                                            |
 | **Statistiques** | Encodage (Vue d'ensemble, Qualité, Réglages et fichiers, Machine) · Extraction · Historique des encodages · Historique par fichier. L'en-tête résume la période choisie ; les filtres Période (7 jours, 30 jours, tout) et Codec sont juste dessous |
-| **Paramètres**   | Apparence (sous-menu Affichage ▸) · Notifications ▸ (Application, Windows, Alertes codec, Alerte dans le tableau ; la page a deux onglets : Dans l'application, Windows et codecs) · FFmpeg · Dossiers et chemins · Détection ▸ · OpenSubtitles ▸ (activation, identifiants, quota, langues) · Raccourcis · Bot Discord ▸ (Connexion, Notifications) · Sauvegardes ▸ (sauvegarde, export, import) |
+| **Paramètres**   | Apparence (sous-menu Affichage ▸) · Notifications ▸ (Application, Windows, Alertes codec, Alerte dans le tableau ; la page a trois onglets : Messages de l'app, Windows, Alertes de codec ; le clic droit de l'Explorateur est dans Windows) · FFmpeg · Dossiers et chemins · Détection ▸ · OpenSubtitles ▸ (activation, identifiants, quota, langues) · Raccourcis · Bot Discord ▸ (Connexion, Notifications) · Sauvegardes ▸ (sauvegarde, export, import) |
 | **Aide**         | À propos (version, mises à jour, prise en main) · Lexique · Journal des modifications (liste des versions à gauche, notes à droite) · Visite guidée |
 
 **Logs** s'ouvre en fenêtre (`Ctrl+L`, bouton Logs) : console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées. La palette de commandes (`Ctrl+K`) propose aussi « Aller à… » vers n'importe quelle fenêtre, section ou réglage. `F1` ouvre « À propos ».
@@ -106,7 +106,7 @@ Ces choix sont retenus d'un lancement à l'autre (voir [Stockage](configuration.
 
 - **En-tête :** nombre de fichiers prêts, place à gagner, durée estimée, puis ce qui demande un regard (à vérifier, échecs). À droite : recherche, **Ajouter** et les autres actions.
 - **Onglets :** un par état présent dans la file (Tous, Prêts, À vérifier, Terminés, Échecs…), avec son nombre de fichiers. À droite : filtres, tri, groupement, liste ou vignettes. Pendant une sélection, cette ligne montre les actions sur les fichiers choisis.
-- **Œuvres (à gauche) :** un clic affiche une œuvre seule, avec sa fiche (taille prévue, gain, durée, avancement) ; « Toute la file » revient à la liste complète. Sous 1 320 px de large, seules les affiches restent ; sous 1 100 px, la colonne se replie.
+- **Œuvres (à gauche) :** un clic affiche une œuvre seule, avec sa fiche (taille prévue, gain, durée, avancement) ; « Toute la file » revient à la liste complète. Les versions d'un même film (définition, codec, langue, source) forment une seule œuvre, avec son nombre de fichiers et sa taille totale ; chacune garde ses réglages. L'identifiant TMDB décide (celui de la détection, sinon `tmdb-123` dans le nom du fichier), à défaut le titre et l'année. Deux films de même titre mais d'identifiants différents restent séparés. Sous 1 320 px de large, seules les affiches restent ; sous 1 100 px, la colonne se replie.
 - **Liste :** un panneau par œuvre, avec son gain et son préréglage ; un film seul tient sur une ligne. La densité et les colonnes se règlent dans Apparence › File d'attente. En grille, **Cartes** montre des bandes (image à gauche, infos à droite) et **Vignettes** de grandes images avec l'épisode et l'état posés dessus, puis les tailles et les langues dessous. La flèche à côté de « Liste / Grille » règle la disposition : lignes ou taille des éléments (**Taille fixe** par défaut, **Auto** pour que chaque œuvre remplisse sa ligne, ou un nombre par ligne), image et titre dans les lignes.
 
 ### Barre du bas
@@ -145,7 +145,7 @@ Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` 
 
 ## Animations
 
-Paramètres → Apparence › Animations (niveau, vitesse et réglage Windows visibles ; détail par famille dans « Réglages par famille », replié par défaut). Même stockage que l'apparence (`rencodex.appearance`, clé `motion`) et même export de configuration (section `appearance`). Le niveau global plafonne les autres réglages ; `resolveMotion()` (`motionModel.ts`) calcule ce qui est réellement appliqué.
+Paramètres → Animations. Le niveau (Toutes, Réduites, Aucune) se choisit en haut ; dessous, les réglages généraux et effet par effet, avec un cadre pour essayer chacun. Même stockage que l'apparence (`rencodex.appearance`, clé `motion`) et même export de configuration (section `appearance`). Le niveau global plafonne les autres réglages ; `resolveMotion()` (`motionModel.ts`) calcule ce qui est réellement appliqué.
 
 | Réglage                                      | Valeurs                                        | Défaut     |
 | -------------------------------------------- | ---------------------------------------------- | ---------- |

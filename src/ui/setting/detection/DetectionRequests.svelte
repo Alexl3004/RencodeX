@@ -1,4 +1,4 @@
-<!-- DetectionRequests.svelte — Paramètres › Détection, « Requêtes » : les requêtes TMDB de la session et le rapport de détection
+<!-- DetectionRequests.svelte — Paramètres › Détection, « Recherches », cette session : les requêtes TMDB de la session et le rapport de détection
      (docs/dev/mesure-detection.md), sur toute la hauteur de la fenêtre. -->
 <script lang="ts">
   import { Button, EmptyState } from "#components/base";
@@ -24,7 +24,7 @@
 
 <div class="rq">
   <div class="rq-bar">
-    <div class="rq-sum"><strong>{summarizeHistory(history)}</strong><small>Les 100 dernières, effacées à la fermeture de l'app. Le rapport liste vos fichiers et le type trouvé, sans leur chemin.</small></div>
+    <div class="rq-sum"><strong>{summarizeHistory(history)}</strong><small>Le rapport liste vos fichiers et le type trouvé, sans leur chemin.</small></div>
     <Button variant="secondary" class="rq-copy" disabled={encoder.files.length === 0} onclick={copyReport}>{copied ? "Rapport copié" : "Copier le rapport de détection"}</Button>
     <Button variant="secondary" disabled={history.length === 0} onclick={() => detectionHistory.clear()}>Effacer</Button>
   </div>

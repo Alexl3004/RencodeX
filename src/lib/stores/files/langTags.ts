@@ -71,11 +71,13 @@ function matches(when: LangTagWhen, input: LangTagInput): boolean {
 export function computeLangTag(input: LangTagInput, mapping: LangTagMapping): string {
   const { audio } = input;
   if (audio.length === 0 || audio.every((a) => a.lang === "und")) return "";
-  for (const rule of mapping.rules) {
-    if (!rule.enabled) continue;
-    if (matches(rule.when, input)) return rule.tag;
-  }
-  return audio[0].lang.toUpperCase();
+  return mapping.rules[winningRule(input, mapping)]?.tag ?? audio[0].lang.toUpperCase();
+}
+
+/** Position de la règle qui donne le tag ; -1 si aucune (pas de piste audio connue, ou rien ne correspond). */
+export function winningRule(input: LangTagInput, mapping: LangTagMapping): number {
+  if (input.audio.every((a) => a.lang === "und")) return -1;
+  return mapping.rules.findIndex((r) => r.enabled && matches(r.when, input));
 }
 
 /**

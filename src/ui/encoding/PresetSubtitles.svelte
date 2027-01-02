@@ -1,14 +1,25 @@
+<!--
+  PresetSubtitles — onglet « Sous-titres » de la fiche d'un préréglage (réglages communs à tous les préréglages).
+    part="main"   : ce que deviennent les sous-titres dans la vidéo, et l'extraction à part ;
+    part="codecs" : tableau des règles par codec d'origine ;
+    part="style"  : style appliqué aux SRT convertis.
+-->
 <script lang="ts">
   import { OUTPUT_HELP } from "#lib/ui/settingsHelp";
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch, Select } from "#components/base";
+  import { Badge, Button, Field, Segmented, SettingGroup, SettingRow, Switch, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { SubExtractFormat, SubExtractNaming, SubExtractPathMode, SubtitleTargetCodec } from "#lib/stores/types";
-  import { ChevronDown, FolderOpen } from "@lucide/svelte";
+  import { ChevronDown } from "@lucide/svelte";
   import { STYLE_PRESETS } from "#lib/subtitles/assModel";
   import { fromAssPatch, presetStyle, toAssStyle } from "#lib/subtitles/subtitleStyle";
   import StyleFields from "../sync/StyleFields.svelte";
   import StylePreview from "../sync/StylePreview.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
+  import PresetCols from "./PresetCols.svelte";
+  import { SCOPE_ALL } from "./presetScope";
+
+  let { part = "main", ondetail }: { part?: "main" | "codecs" | "style"; ondetail?: (id: "subcodecs" | "substyle") => void } = $props();
 
   let subtitleCodecRules = $derived(encoder.subtitleCodecRules);
   let container          = $derived(encoder.container);
@@ -148,6 +159,40 @@
   </SettingRow>
 {/snippet}
 
+{#if part === "main"}
+  <PresetCols leftTitle="Dans la vidéo encodée" rightTitle="Extraits à part">
+    {#snippet left()}
+      <ServiceRow label="Règles par codec" detail="{copyCount} conservé{copyCount > 1 ? 's' : ''}, {convertCount} converti{convertCount > 1 ? 's' : ''}" scope={SCOPE_ALL}>
+        <Button variant="secondary" aria-label="Régler les règles par codec" onclick={() => ondetail?.("subcodecs")}>Régler…</Button>
+      </ServiceRow>
+      <ServiceRow label="Style des SRT" scope={SCOPE_ALL} tone={container === "mp4" && subStyle.enabled ? "warn" : undefined}
+        detail={container === "mp4" ? "Sans effet en MP4" : "Convertis en ASS avec ce style"}>
+        {#if subStyle.enabled}<Button variant="secondary" aria-label="Régler le style des SRT" onclick={() => ondetail?.("substyle")}>Régler…</Button>{/if}
+        <Switch checked={subStyle.enabled} onchange={(v: boolean) => encoder.setSubtitleStyle({ enabled: v })} label="Appliquer un style aux sous-titres SRT" />
+      </ServiceRow>
+    {/snippet}
+    {#snippet right()}
+      <ServiceRow label="Format des sous-titres extraits" help={OUTPUT_HELP.subFormat} scope={SCOPE_ALL}>
+        <Segmented options={FORMATS} value={encoder.subExtractFormat} onchange={(v) => encoder.setSubExtractFormat(v)} label="Format des sous-titres extraits" />
+      </ServiceRow>
+      <ServiceRow label="Nommage des sous-titres" help={OUTPUT_HELP.subNaming} scope={SCOPE_ALL}>
+        <Segmented options={NAMINGS} value={encoder.subExtractNaming} onchange={(v) => encoder.setSubExtractNaming(v)} label="Nommage des sous-titres" />
+      </ServiceRow>
+      <ServiceRow label="Dossier des sous-titres extraits" scope={SCOPE_ALL}>
+        <Select class="w-48" options={fromSegments(DESTS)} value={encoder.subExtractPathMode} onchange={(v) => encoder.setSubExtractPathMode(v)} aria-label="Dossier des sous-titres extraits" />
+      </ServiceRow>
+      {#if encoder.subExtractPathMode === "custom"}
+        <ServiceRow label="Chemin du dossier" stacked tone="warn" detail={encoder.subExtractCustomPath ? undefined : "Indiquez un dossier, sinon l'extraction n'a pas de destination"}>
+          <div class="path">
+            <Field mono class="flex-1 min-w-0" value={encoder.subExtractCustomPath} placeholder="Chemin complet du dossier…" aria-label="Chemin du dossier de destination"
+              oninput={(e) => encoder.setSubExtractCustomPath((e.target as HTMLInputElement).value)} />
+            <Button variant="secondary" onclick={browse}>Parcourir</Button>
+          </div>
+        </ServiceRow>
+      {/if}
+    {/snippet}
+  </PresetCols>
+{:else if part === "codecs"}
   <!-- ── Règles par codec ──────────────────────────────────────────────────── -->
   <SettingGroup
     title="Règles par codec source"
@@ -169,6 +214,7 @@
     {/if}
   </SettingGroup>
 
+{:else}
   <!-- ── Style à l'encodage ────────────────────────────────────────────────── -->
   <SettingGroup
     title="Style des sous-titres"
@@ -200,38 +246,7 @@
     {/if}
   </SettingGroup>
 
-  <!-- ── Extraction ────────────────────────────────────────────────────────── -->
-  <SettingGroup title="Extraction des sous-titres" description="Réglages de l'extraction des sous-titres intégrés. Globaux : communs à tous les préréglages et à l'extraction depuis le tableau.">
-    <SettingRow title="Format des sous-titres extraits" help={OUTPUT_HELP.subFormat}>
-      <Segmented options={FORMATS} value={encoder.subExtractFormat} onchange={(v) => encoder.setSubExtractFormat(v)} label="Format des sous-titres extraits" />
-    </SettingRow>
-
-    <SettingRow title="Nommage des sous-titres" help={OUTPUT_HELP.subNaming} description={encoder.subExtractNaming === "source" ? "Nom du fichier d'origine" : "Nom nettoyé, comme la sortie vidéo"}>
-      <Segmented options={NAMINGS} value={encoder.subExtractNaming} onchange={(v) => encoder.setSubExtractNaming(v)} label="Nommage des sous-titres" />
-    </SettingRow>
-
-    <SettingRow title="Dossier des sous-titres extraits">
-      <Select size="sm" class="w-48" options={fromSegments(DESTS)} value={encoder.subExtractPathMode} onchange={(v) => encoder.setSubExtractPathMode(v)} aria-label="Dossier des sous-titres extraits" />
-      {#snippet below()}
-        {#if encoder.subExtractPathMode === "custom"}
-          <div class="path">
-            <Field size="sm" mono class="flex-1 min-w-0"
-              value={encoder.subExtractCustomPath}
-              placeholder="Chemin complet du dossier…"
-              aria-label="Chemin du dossier de destination"
-              oninput={(e) => encoder.setSubExtractCustomPath((e.target as HTMLInputElement).value)}
-            />
-            <Button variant="secondary" size="sm" aria-label="Parcourir" title="Parcourir" onclick={browse}>
-              <FolderOpen class="ico" />
-            </Button>
-          </div>
-          {#if !encoder.subExtractCustomPath}
-            <Note tone="warn">Indiquez un dossier, sinon l'extraction n'a pas de destination.</Note>
-          {/if}
-        {/if}
-      {/snippet}
-    </SettingRow>
-  </SettingGroup>
+{/if}
 
 <style>
   .ctl { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-4) var(--sp-5); }

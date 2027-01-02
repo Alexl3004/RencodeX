@@ -13,7 +13,7 @@ export type BlockId = TagId | TemplateExtraId;
 /** Réglage relié au store par le composant (un getter + un setter de `encoder`). */
 export type OptionId =
   | "titleCase" | "titleSource" | "yearFormat" | "tmdbYearFallback" | "seasonEpisodeFormat" | "episodeFormat"
-  | "resolutionCase" | "providerCase" | "webSourceFormat" | "sourceCase" | "codecFormat" | "bitDepthFormat"
+  | "resolutionCase" | "providerCase" | "webSourceFormat" | "dcpSourceFormat" | "sourceCase" | "codecFormat" | "bitDepthFormat"
   | "audioCodecStyle" | "team" | "keepJapaneseVer" | "tmdbIdInName" | "tagSeparator" | "stripAccents";
 
 export interface Choice { id: string; label: string; hint?: string }
@@ -58,6 +58,9 @@ export const RES_CHOICES: readonly Choice[] = [{ id: "upper", label: "1080P" }, 
 export const CODEC_CHOICES: readonly Choice[] = [{ id: "H265", label: "H265" }, { id: "H.265", label: "H.265" }, { id: "HEVC", label: "HEVC" }];
 export const SOURCE_CHOICES: readonly Choice[] = [{ id: "original", label: "BluRay" }, { id: "upper", label: "BLURAY" }, { id: "lower", label: "bluray" }];
 export const WEB_CHOICES: readonly Choice[] = [{ id: "WEB-DL", label: "WEB-DL" }, { id: "WEBDL", label: "WEBDL" }, { id: "Web-DL", label: "Web-DL" }];
+export const DCP_CHOICES: readonly Choice[] = [
+  { id: "DCP", label: "DCP" }, { id: "dcp", label: "dcp" }, { id: "DCPRip", label: "DCPRip" }, { id: "DCP-Rip", label: "DCP-Rip" },
+];
 export const PROVIDER_CHOICES: readonly Choice[] = [
   { id: "original", label: "Original" }, { id: "upper", label: "AMZN" }, { id: "lower", label: "amzn" }, { id: "hidden", label: "Masquée" },
 ];
@@ -79,7 +82,7 @@ const EXAMPLES: Record<BlockId, string> = {
   audio: "VF, VOSTFR, MULTI : d'après les pistes gardées",
   resolution: "1080p, 2160p…",
   provider: "Où la vidéo a été diffusée : Netflix, Amazon…",
-  source: "BluRay, WEB-DL, HDTV…",
+  source: "BluRay, WEB-DL, DCP, HDTV…",
   hdr: "HDR10, HLG, Dolby Vision",
   codec: "H265, H264…",
   bitdepth: "10bit",
@@ -129,8 +132,9 @@ export const BLOCKS: readonly BlockDef[] = [
   tag("provider", "Plateforme d'origine (AMZN, NF, CR…), tirée du nom source.", [
     seg("providerCase", "Écriture", PROVIDER_CHOICES),
   ]),
-  tag("source", "WEB-DL, WEBRip, BluRay, Remux, HDTV… et sources personnalisées.", [
+  tag("source", "WEB-DL, WEBRip, BluRay, Remux, DCP, HDTV… et sources personnalisées.", [
     seg("webSourceFormat", "Sources WEB", WEB_CHOICES),
+    seg("dcpSourceFormat", "Sources DCP", DCP_CHOICES),
     seg("sourceCase", "Autres sources", SOURCE_CHOICES),
   ]),
   tag("hdr", "HDR10, HLG, Dolby Vision : lu dans le fichier par l'analyse."),
@@ -160,9 +164,19 @@ export function blockDef(id: string): BlockDef | undefined {
   return BY_ID.get(id as BlockId);
 }
 
+/**
+ * Réglages d'un bloc utiles à la valeur lue : une source WEB, DCP ou autre n'a qu'une écriture qui la concerne. Sans
+ * source dans le fichier, toutes restent proposées.
+ */
+export function optionsFor(def: BlockDef, source: string): readonly BlockOption[] {
+  if (def.id !== "source" || !source) return def.options;
+  const id: OptionId = /^WEB(?:-?DL|-?Rip)?$/i.test(source) ? "webSourceFormat" : source === "DCP" ? "dcpSourceFormat" : "sourceCase";
+  return def.options.filter((o) => o.id === id);
+}
+
 /** Réglages qui ne dépendent d'aucun bloc (colonne « Partout dans le nom »). */
 export const GLOBAL_OPTIONS: readonly BlockOption[] = [
-  { id: "tagSeparator", label: "Entre les blocs", kind: "select", choices: SEP_CHOICES },
+  { id: "tagSeparator", label: "Entre les blocs", kind: "segmented", choices: SEP_CHOICES },
   { id: "stripAccents", label: "Retirer les accents", kind: "switch", hint: "Pokémon → Pokemon, œ → oe" },
 ];
 

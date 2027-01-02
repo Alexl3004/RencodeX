@@ -52,10 +52,12 @@ La taille déjà **mesurée sur le fichier lui-même**, par un encodage terminé
 
 Pour chaque codec détecté (AAC, AC3, E-AC3, DTS, TrueHD, FLAC, MP3, Opus, Vorbis, PCM 16/24, « Tous les autres »), un seul choix : **Copier**, **AAC**, **AC3** ou **OPUS** (OPUS : **MKV uniquement**). Le résultat est écrit à côté (« Reste en E-AC3 », « Devient AAC 192 kb/s »). Débit commun des pistes converties configurable (défaut 192 kb/s). Trois profils intégrés — _Tout copier_, _Intelligent_ (copie AAC/AC3/E-AC3/Opus, convertit le reste en AAC), _Tout en AAC_ — plus des profils personnalisés (stockés dans `encoding_prefs.json`, migrés depuis l'ancien `localStorage`, inclus dans l'export).
 
-La page **Encodage › Règles audio** montre le profil et son effet à gauche, les règles à droite :
+La page **Encodage › Règles audio** montre, de haut en bas :
 
-- **Règles par format** : une ligne par format, ceux de vos fichiers en premier, les absents en gris dessous ;
-- **Effet sur vos fichiers** : ce que devient chaque piste gardée. Les épisodes aux pistes identiques sont réunis en une seule entrée ; un épisode différent est affiché à part, avec son numéro.
+- **Dans le fichier choisi** : le profil, le débit, les pistes du fichier pris en exemple et ce qu'elles deviendront. Un fichier dont le préréglage a son propre traitement de l'audio est signalé ;
+- **Formats courants** et **Autres formats** : une ligne par format, avec son résultat. Ceux du fichier choisi sont indiqués.
+
+Le fichier pris en exemple se choisit en haut à droite (liste, précédent, suivant). Ce choix est commun aux pages d'Encodage et de Nommage ; il ne change ni les réglages ni la file.
 
 **Sélection des pistes :** seules les pistes dont la langue (après override) est sélectionnée sont conservées. Si aucune ne correspond, **toutes** les pistes audio sont incluses (`encode-warning`, notification et log). Les pistes copiées gardent uniquement la métadonnée de langue.
 

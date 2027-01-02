@@ -5,11 +5,15 @@
      Les libellés sont des ancres de recherche (settingsIndex.ts). -->
 <script lang="ts">
   import { Check } from "@lucide/svelte";
-  import { Button, Note, Segmented, Switch } from "#components/base";
+  import { Button, EmptyState, Segmented, Switch } from "#components/base";
   import FileListRow from "#components/fileTable/FileListRow.svelte";
   import FileTile from "#components/fileTable/FileTile.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
+  import GridSizeControls from "#components/fileTable/GridSizeControls.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { exampleFile } from "#lib/exampleFile.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import type { ListLines } from "#lib/stores/appearance/appearanceModel";
   import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
   import {
     GRID_GAP_OPTIONS, LIST_COLUMNS, LIST_PROGRESS_OPTIONS, LIST_THUMB_OPTIONS, SUBLINE_FIELDS, TILE_BADGES, TILE_FIELDS,
@@ -19,12 +23,14 @@
   import { untrack } from "svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { queueView } from "#lib/ui/settingCells";
+  import ServiceFoot from "./service/ServiceFoot.svelte";
   import ServiceGrid from "./service/ServiceGrid.svelte";
   import ServicePanel from "./service/ServicePanel.svelte";
   import ServiceRow from "./service/ServiceRow.svelte";
 
   type Tab = "list" | "grid";
   let tab = $state<Tab>(queueLayout.value);
+  const LIST_LINES: { id: ListLines; label: string }[] = [{ id: "one", label: "Une ligne" }, { id: "two", label: "Deux lignes" }];
   const TABS = [{ id: "list" as Tab, label: "Liste" }, { id: "grid" as Tab, label: "Grille" }];
 
   // Réglage cherché : affiche la disposition qui le porte.
@@ -35,8 +41,8 @@
   });
 
   const d = $derived(queueLayout.display);
-  /** Aperçu : les premiers fichiers analysés de la file (trois lignes pour voir l'alternance, deux cellules). */
-  const sample = $derived(encoder.files.filter((f) => f.status !== "analysing").slice(0, 3));
+  /** Aperçu : le fichier pris en exemple, puis les premiers de la file (quatre lignes pour voir l'alternance, deux cellules). */
+  const sample = $derived([...(exampleFile.file ? [exampleFile.file] : []), ...encoder.files.filter((f) => f.status !== "analysing" && f.path !== exampleFile.file?.path)].slice(0, 4));
   const noop = () => {};
 </script>
 
@@ -56,13 +62,15 @@
   </div>
 {/snippet}
 
-<ServiceGrid>
-  <ServicePanel title="Contenu de la file">
-    {#snippet actions()}
-      <Segmented label="Disposition à régler" options={TABS} value={tab} onchange={(v: Tab) => (tab = v)} />
-      <Button variant="ghost" disabled={isDefaultQueueDisplay(d)} title="Rétablir l'affichage par défaut" onclick={() => queueLayout.resetDisplay()}>Par défaut</Button>
-    {/snippet}
+<ServiceGrid cols="pair">
+  <ServicePanel title="Ce qui s'affiche" note="Chaque vue garde ses propres choix">
+    <ServiceRow label="Vue réglée">
+      <Segmented label="Vue réglée" options={TABS} value={tab} onchange={(v: Tab) => (tab = v)} />
+    </ServiceRow>
     {#if tab === "list"}
+      <ServiceRow label="Lignes de la liste" detail="Une ligne : le nom seul, le reste dans l'infobulle" wrap>
+        <Segmented label="Lignes de la liste" options={LIST_LINES} value={appearance.listLines} onchange={(v) => appearance.setListLines(v)} />
+      </ServiceRow>
       <ServiceRow label="Colonnes" detail="Nom et État restent toujours affichés. Les colonnes disparaissent aussi d'elles-mêmes si la liste est étroite." wrap stacked>
         {@render chips("listCols", LIST_COLUMNS)}
       </ServiceRow>
@@ -79,6 +87,8 @@
         <Segmented label="Progression dans la liste" options={LIST_PROGRESS_OPTIONS} value={d.listProgress} onchange={(v: ListProgress) => queueLayout.setDisplay({ listProgress: v })} />
       </ServiceRow>
     {:else}
+      <ServiceRow label="Éléments par ligne" detail="Taille fixe : la taille choisie. Auto : chaque œuvre remplit sa ligne" wrap><GridSizeControls part="cols" size="md" /></ServiceRow>
+      <ServiceRow label="Taille des éléments" detail="Ou de leur image, avec un nombre par ligne" wrap><GridSizeControls part="scale" /></ServiceRow>
       <ServiceRow label="Infos sous l'image" detail="Le titre d'épisode suit « Titre dans les lignes » (menu de disposition de la file)." wrap stacked>
         {@render chips("tileFields", TILE_FIELDS)}
       </ServiceRow>
@@ -92,12 +102,13 @@
         <Segmented label="Espacement de la grille" options={GRID_GAP_OPTIONS} value={d.gridGap} onchange={(v: GridGap) => queueLayout.setDisplay({ gridGap: v })} />
       </ServiceRow>
     {/if}
+    <ServiceFoot><Button variant="ghost" disabled={isDefaultQueueDisplay(d)} title="Rétablit le contenu de la liste et de la grille" onclick={() => queueLayout.resetDisplay()}>Valeurs par défaut</Button></ServiceFoot>
   </ServicePanel>
 
   <!-- Aperçu en direct : les composants de la file eux-mêmes ; mêmes jetons d'affichage (html[data-qd]). -->
-  <ServicePanel title="Aperçu" note="Suit chaque choix, avec les vrais fichiers de la file">
+  <ServicePanel title="Aperçu" note="Le fichier choisi en haut à droite, puis les premiers de la file">
     {#if sample.length === 0}
-      <Note>Ajoutez des fichiers à la file pour voir l'aperçu.</Note>
+      <EmptyState variant="zone" title="Aucun fichier dans la file" description="Ajoutez des fichiers pour voir l'aperçu." />
     {:else if tab === "list"}
       <div class="qd-prev-box" inert>
         <ColumnHeader sort={{ key: null, dir: "asc" }} onsort={noop} />

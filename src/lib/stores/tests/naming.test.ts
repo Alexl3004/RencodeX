@@ -221,6 +221,14 @@ describe("buildTagValues", () => {
         buildTagValues(cleaned, "VF", "S01E01", "AAC", "", { webSourceFormat: "Web-DL" }).source,
       ).toBe("Web-DL");
     }
+    // écrit la source DCP selon dcpSourceFormat, sans toucher aux autres sources
+    {
+      const src = (source: string, o: object) => buildTagValues(makeCleaned({ source }), "VF", "S01E01", "AAC", "", o).source;
+      expect(src("DCP", {})).toBe("DCP");
+      for (const f of ["DCP", "dcp", "DCPRip", "DCP-Rip"]) expect(src("DCP", { dcpSourceFormat: f })).toBe(f);
+      expect(src("DCP", { dcpSourceFormat: "DCPRip", sourceCase: "lower" })).toBe("DCPRip");
+      expect(src("BluRay", { dcpSourceFormat: "DCPRip" })).toBe("BluRay");
+    }
     // utilise hdrOverride en priorité sur cleaned.hdr
     {
       const cleaned = makeCleaned({ hdr: "HDR10" });

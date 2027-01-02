@@ -34,17 +34,17 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-presets", label: "Bibliothèque des préréglages", section: P, anchor: "Intégrés", keywords: "presets préréglages personnels intégrés modifiés liste bibliothèque défaut utiliser" },
   { window: "encoding-presets", label: "Préréglage « Compatible partout » (télé, téléphone)", section: P, anchor: "Compatible partout", keywords: "télé télévision tv téléphone mobile tablette iphone android envoyer envoi partager proche clé usb compatible compatibilité lisible mp4 h264" },
   { window: "encoding-presets", label: "Récap du préréglage",        section: P, anchor: "Récap", keywords: "presets préréglages récapitulatif résumé tous les réglages fiche vue d'ensemble" },
-  { window: "encoding-presets", label: "Comparer deux préréglages",  section: P, anchor: "Comparer avec", keywords: "presets préréglages comparer comparaison différences côte à côte" },
+  { window: "encoding-presets", label: "Comparer deux préréglages",  section: P, anchor: "Comparer", keywords: "presets préréglages comparer comparaison différences côte à côte" },
   { window: "encoding-preset-editor", editor: true, label: "Créer un préréglage",    section: P, anchor: "Nouveau préréglage", keywords: "nouveau dupliquer supprimer éditeur nom" },
   { window: "encoding-preset-editor", editor: true, label: "Mode vidéo du préréglage", section: P, anchor: "Mode vidéo", keywords: "encoder copier remux codec vidéo h265 hevc h264 avc nvenc réencodage" },
   { window: "encoding-preset-editor", editor: true, label: "Codec vidéo (H.265 / H.264)", section: P, anchor: "Codec", keywords: "codec vidéo h265 hevc h264 avc hevc_nvenc h264_nvenc 8 bits 10 bits compatibilité" },
   { window: "encoding-preset-editor", editor: true, label: "Préserver Dolby Vision",   section: P, anchor: "Dolby Vision", keywords: "dv hdr hdr10 métadonnées" },
-  { window: "encoding-preset-editor", editor: true, label: "Bitrate audio (réencodage)", section: P, keywords: "débit kbps aac" },
+  { window: "encoding-preset-editor", editor: true, label: "Bitrate audio (réencodage)", section: P, anchor: "Débit des pistes converties", keywords: "débit kbps aac" },
   { window: "encoding-preset-editor", editor: true, label: "Qualité vidéo (CQ)",    section: P, anchor: "Qualité vidéo", keywords: "crf cq constant quality" },
   { window: "encoding-preset-editor", editor: true, label: "Vitesse d'encodage",     section: P, keywords: "preset p1 p7 lent rapide nvenc" },
-  { window: "encoding-preset-editor", editor: true, label: "Quantification adaptative (AQ)", section: P, keywords: "aq spatiale temporelle force" },
+  { window: "encoding-preset-editor", editor: true, label: "Quantification adaptative (AQ)", section: P, anchor: "AQ spatiale", keywords: "aq spatiale temporelle force" },
   { window: "encoding-preset-editor", editor: true, label: "Multipass",              section: P, keywords: "deux passes qualité" },
-  { window: "encoding-preset-editor", editor: true, label: "Options avancées",       section: P, keywords: "renommage en masse nommage mémoriser" },
+  { window: "encoding-preset-editor", editor: true, label: "Renommage en masse du préréglage", section: P, anchor: "Renommage en masse", keywords: "renommage en masse nommage mémoriser" },
 
   // ── Profil › Attribution automatique (fenêtre dédiée) ──────────────────
   { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Règles", keywords: "attribution automatique preset mode un seul préréglage selon des règles type de contenu source film série animé" },
@@ -53,19 +53,19 @@ const ENCODING_RAW: EncodingEntry[] = [
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
   { window: "encoding-audio", label: "Profils audio",           section: "Règles audio", anchor: "Profil", keywords: "profil préréglages audio intelligent tout copier tout réencoder enregistrer renommer supprimer" },
-  { window: "encoding-audio", label: "Règles par format d'origine", section: "Règles audio", anchor: "Format d'origine", keywords: "codec source convertir aac ac3 eac3 dts truehd flac opus copie réencoder piste" },
+  { window: "encoding-audio", label: "Règles par format d'origine", section: "Règles audio", anchor: "Formats courants", keywords: "codec source convertir aac ac3 eac3 dts truehd flac opus copie réencoder piste" },
   { window: "encoding-audio", label: "Débit des pistes converties", section: "Règles audio", anchor: "Débit des pistes converties", keywords: "réencodage bitrate kbps canaux" },
-  { window: "encoding-audio", label: "Effet sur vos fichiers (pistes audio)", section: "Règles audio", anchor: "Effet sur vos fichiers", keywords: "pistes audio fichiers copiée réencodée aperçu langues" },
+  { window: "encoding-audio", label: "Effet sur vos fichiers (pistes audio)", section: "Règles audio", anchor: "Dans le fichier choisi", keywords: "pistes audio fichiers copiée réencodée aperçu langues" },
 
   // ── Profil › Préréglages › Conteneur (ex-onglet Conteneur) ─────────────
-  { window: "encoding-preset-editor", editor: true, label: "Conteneur de sortie", section: PC, anchor: "Format de sortie", keywords: "conteneur onglet conteneur mkv mp4 matroska mpeg-4 format mémoriser" },
+  { window: "encoding-preset-editor", editor: true, label: "Conteneur de sortie", section: PC, anchor: "Conteneur", keywords: "conteneur onglet conteneur mkv mp4 matroska mpeg-4 format mémoriser" },
   { window: "encoding-preset-editor", editor: true, label: "Titre du fichier", section: PC, anchor: "Titre du fichier", keywords: "conteneur titre title métadonnées metadata nom nettoyé vider conserver supprimer" },
   { window: "encoding-preset-editor", editor: true, label: "Mention de l'encodeur", section: PC, anchor: "Mention de l'encodeur", keywords: "conteneur encodeur encoder lavf lavc ffmpeg rencodex bitexact version tag métadonnées" },
-  { window: "encoding-preset-editor", editor: true, label: "Titres des pistes, chapitres, tags et pièces jointes", section: PC, anchor: "Métadonnées de sortie", keywords: "conteneur titres pistes chapitres tags globaux pièces jointes polices jaquette métadonnées" },
+  { window: "encoding-preset-editor", editor: true, label: "Titres des pistes, chapitres, tags et pièces jointes", section: PC, anchor: "Informations écrites dedans", keywords: "conteneur titres pistes chapitres tags globaux pièces jointes polices jaquette métadonnées" },
 
   // ── Préréglages › Sous-titres (ex-onglet Sous-titres) — réglages globaux ──────────
-  { window: "encoding-preset-editor", editor: true, label: "Règles par codec source (sous-titres)", section: PS, anchor: "Règles par codec source", keywords: "onglet sous-titres srt ass pgs vobsub copie conversion image texte mov_text" },
-  { window: "encoding-preset-editor", editor: true, label: "Extraction des sous-titres", section: PS, anchor: "Extraction des sous-titres", keywords: "onglet sous-titres extraire exporter" },
+  { window: "encoding-preset-editor", editor: true, label: "Règles par codec source (sous-titres)", section: PS, anchor: "Règles par codec", keywords: "onglet sous-titres srt ass pgs vobsub copie conversion image texte mov_text" },
+  { window: "encoding-preset-editor", editor: true, label: "Extraction des sous-titres", section: PS, anchor: "Extraits à part", keywords: "onglet sous-titres extraire exporter" },
   { window: "encoding-preset-editor", editor: true, label: "Format des sous-titres extraits", section: PS, anchor: "Format des sous-titres extraits", keywords: "onglet sous-titres srt ass vtt extension format de sortie" },
   { window: "encoding-preset-editor", editor: true, label: "Nommage des sous-titres", section: PS, anchor: "Nommage des sous-titres", keywords: "onglet sous-titres nom fichier langue" },
   { window: "encoding-preset-editor", editor: true, label: "Dossier de destination des sous-titres", section: PS, anchor: "Dossier des sous-titres extraits", keywords: "onglet sous-titres chemin parcourir dossier de destination" },
@@ -75,9 +75,9 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-verify", label: "Écart de durée accepté", section: `${VS} › Durée`, anchor: "Écart de durée accepté", keywords: "tolérance durée écart secondes pourcentage source sortie tronqué" },
   { window: "encoding-verify", label: "Critères contrôlés et sévérités", section: `${VS} › Critères`, anchor: "Si le critère n'est pas respecté", keywords: "critères sévérité échec avertissement ignoré codec hevc main10 résolution fps hdr dolby vision débit bitrate langues pistes défaut forcée synchro titres chapitres" },
   { window: "encoding-verify", label: "Score de qualité (VMAF, SSIM)", section: `${VS} › Score de qualité`, anchor: "Score de qualité", keywords: "mesures qualité vmaf ssim seuil score minimal libvmaf" },
-  { window: "encoding-verify", label: "Contrôler le volume du son", section: `${VS} › Contrôles plus longs`, anchor: "Contrôles plus longs", keywords: "mesures volume audio muet écrêté silence saturation" },
-  { window: "encoding-verify", label: "Garde-fou taille de la sortie", section: `${VS} › Et ensuite ?`, anchor: "Si le nouveau fichier est plus lourd", keywords: "taille sortie source plus lourd gros supprimer avertir poids réencodage gain" },
-  { window: "encoding-verify", label: "Fichier d'origine après vérification", section: `${VS} › Et ensuite ?`, anchor: "Fichier d'origine", keywords: "source original déplacer dossier _originals corbeille supprimer ranger conserver garder après vérification" },
+  { window: "encoding-verify", label: "Contrôler le volume du son", section: `${VS} › Contrôles plus longs`, anchor: "Volume du son", keywords: "mesures volume audio muet écrêté silence saturation" },
+  { window: "encoding-verify", label: "Garde-fou taille de la sortie", section: `${VS} › Suites`, anchor: "Si le nouveau fichier est plus lourd", keywords: "taille sortie source plus lourd gros supprimer avertir poids réencodage gain" },
+  { window: "encoding-verify", label: "Fichier d'origine après vérification", section: `${VS} › Suites`, anchor: "Fichier d'origine", keywords: "source original déplacer dossier _originals corbeille supprimer ranger conserver garder après vérification" },
 
   // ── Préréglages › Pistes (ex-onglet Pistes) ───────────────────────────────────
   { window: "encoding-preset-editor", editor: true, label: "Mémoriser les pistes avec le préréglage", section: PT, anchor: "Mémoriser avec ce préréglage", keywords: "onglet pistes langues audio sous-titres par défaut embarquer global" },
@@ -93,8 +93,8 @@ export const ENCODING_INDEX: readonly EncodingEntry[] = ENCODING_RAW;
 
 const RENAMING_RAW: RenamingEntry[] = [
   // ── Nommage › Nom de sortie (structure + mise en forme) ────────────────────────────────────────
-  { window: "renaming-template", label: "Garder le nom d'origine", section: "Nom de sortie", anchor: "Comment nommer", keywords: "nom propre complet plex jellyfin ne pas renommer original simple" },
-  { window: "renaming-template", label: "Blocs du nom", section: "Nom de sortie", anchor: "Blocs du nom", keywords: "template nom libre variables blocs glisser réordonner tags ordre des tags structure du nom séparateur team film série anime" },
+  { window: "renaming-template", label: "Garder le nom d'origine", section: "Nom de sortie", anchor: "Le nom", keywords: "nom propre complet plex jellyfin ne pas renommer original simple" },
+  { window: "renaming-template", label: "Blocs du nom", section: "Nom de sortie", anchor: "Deviendra", keywords: "template nom libre variables blocs glisser réordonner tags ordre des tags structure du nom séparateur team film série anime" },
   { window: "renaming-template", label: "Éditer le template en texte brut", section: "Nom de sortie › Modèle texte", anchor: "Modèle en texte", keywords: "avancé variables" },
   { window: "renaming-template", label: "Tous les blocs et leurs écritures", section: "Nom de sortie", anchor: "Tous les blocs et leurs écritures", keywords: "mise en forme format des noms casse options" },
   { window: "renaming-template", label: "Casse du titre", section: "Nom de sortie › Blocs", anchor: "Titre", keywords: "casse majuscules minuscules source du titre tmdb" },
@@ -115,8 +115,8 @@ const RENAMING_RAW: RenamingEntry[] = [
   // ── Nommage › Mots exclus ─────────────────────────────────────────────
   { window: "renaming-exclusions", label: "Groupes exclus", section: "Mots exclus › Groupes", anchor: "Groupes intégrés", keywords: "exclusions groupes team release ignorer ajouts personnalisés liste noire" },
   { window: "renaming-exclusions", label: "Tags exclus", section: "Mots exclus › Tags", anchor: "Tags intégrés", keywords: "exclusions tags techniques ignorer ajouts personnalisés liste noire" },
-  { window: "renaming-exclusions", label: "Providers exclus", section: "Mots exclus › Providers", anchor: "Providers intégrés", keywords: "exclusions providers plateformes ignorer ajouts personnalisés liste noire" },
-  { window: "renaming-exclusions", label: "Sources reconnues", section: "Mots exclus › Sources", anchor: "Sources intégrées", keywords: "exclusions sources alias web bluray ajouts personnalisés" },
+  { window: "renaming-exclusions", label: "Plateformes exclues", section: "Mots exclus › Plateformes", anchor: "Plateformes intégrées", keywords: "exclusions providers plateformes ignorer ajouts personnalisés liste noire" },
+  { window: "renaming-exclusions", label: "Sources reconnues", section: "Mots exclus › Sources", anchor: "Sources intégrées", keywords: "exclusions sources alias web bluray dcp ajouts personnalisés" },
 
   // ── Nommage › Banc d'essai ────────────────────────────────────────────
   { window: "renaming-preview", label: "Essayer un nom de fichier", section: "Banc d'essai", anchor: "Noms à essayer", keywords: "tester aperçu du nom coller plusieurs noms mot de trop groupe généré série film" },

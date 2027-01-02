@@ -1484,6 +1484,8 @@ pub struct EncodingPrefs {
     pub year_format: String,
     #[serde(default = "default_web_source_format")]
     pub web_source_format: String,
+    #[serde(default = "default_dcp_source_format")]
+    pub dcp_source_format: String,
     #[serde(default)]
     pub keep_japanese_ver: bool,
     /// Retire les accents du nom de sortie (Pokémon → Pokemon). Lu par le frontend seulement.
@@ -1602,6 +1604,7 @@ fn default_codec_format()      -> String { "H265".to_string() }
 fn default_source_case()       -> String { "original".to_string() }
 fn default_year_parentheses()  -> String { "parentheses".to_string() }
 fn default_web_source_format() -> String { "WEB-DL".to_string() }
+fn default_dcp_source_format() -> String { "DCP".to_string() }
 fn default_tag_separator()     -> String { " ".to_string() }
 fn default_bit_depth_format()  -> String { "10bit".to_string() }
 fn default_audio_codec_style() -> String { "codec".to_string() }
@@ -1686,6 +1689,7 @@ impl Default for EncodingPrefs {
             provider_case: default_provider_case(),
             year_format: default_year_parentheses(),
             web_source_format: default_web_source_format(),
+            dcp_source_format: default_dcp_source_format(),
             keep_japanese_ver: false,
             strip_accents: false,
             bit_depth_format: default_bit_depth_format(),

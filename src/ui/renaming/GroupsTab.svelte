@@ -2,10 +2,11 @@
   import { invoke } from "@tauri-apps/api/core";
   import { Ban } from "@lucide/svelte";
   import { Button } from "#components/base";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
   import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
   import ServicePage from "#components/setting/service/ServicePage.svelte";
   import ServicePanel from "#components/setting/service/ServicePanel.svelte";
-  import NamingPreviewBar from "./NamingPreviewBar.svelte";
+  import RemovedWordsPanel from "./RemovedWordsPanel.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { exclusionsTab } from "#lib/ui/settingCells";
   import { EXCLUSIONS_TABS, type ExclusionsTabId } from "#lib/ui/windowTabs";
@@ -45,8 +46,6 @@
   // Une seule source de vérité pour les textes : le composant de liste est
   // identique pour les trois types, seuls le texte et les commandes changent.
   // « Sources » est rendu par SourceList.
-  // `note` n'est renseignée que si elle apporte plus que la règle et l'exemple
-  // (tags / providers : le cas « mot entier » est déjà dit par la règle).
 
   const CONFIGS: Record<ListMode, ExclusionConfig> = {
     groups: {
@@ -54,8 +53,7 @@
       plural: "groupes",
       placeholder: "ex : MonGroupe, Kizuna…",
       maxLen: 40, // miroir de MAX_CUSTOM_GROUP_LEN côté Rust
-      rule: "Le nom du groupe est retiré quand il termine le nom du fichier.",
-      note: "Reconnu après un tiret ou un codec (BluRay-MonGroupe, x264-MonGroupe).",
+      rule: "Retiré quand il termine le nom du fichier, après un tiret ou un codec.",
       example: {
         before: [
           { text: "Show.S01E01.1080p.BluRay" },
@@ -72,7 +70,7 @@
       plural: "tags",
       placeholder: "ex : DUAL, SUBBED…",
       maxLen: 40, // miroir de MAX_CUSTOM_TECH_TAG_LEN côté Rust
-      rule: "Le tag est retiré partout dans le nom, à condition de former un mot entier (DUALITY n'est pas touché).",
+      rule: "Retiré partout dans le nom, comme mot entier (DUALITY reste).",
       example: {
         before: [
           { text: "Film.2010." },
@@ -86,11 +84,12 @@
       toggleCmd: "set_tech_tag_enabled",
     },
     providers: {
-      singular: "provider",
-      plural: "providers",
+      singular: "plateforme",
+      plural: "plateformes",
+      feminine: true,
       placeholder: "ex : MAX, PARA, VIKI…",
       maxLen: 15, // miroir de MAX_CUSTOM_PROVIDER_LEN côté Rust
-      rule: "Le sigle de la plateforme est retiré partout dans le nom, à condition de former un mot entier (MAXIME n'est pas touché).",
+      rule: "Retirée du titre, comme mot entier (MAXIME reste).",
       example: {
         before: [
           { text: "Show.S01E01.1080p." },
@@ -187,14 +186,10 @@
     if (loadError) return { title: "Listes illisibles", detail: "Les mots exclus n'ont pas pu être lus.", ok: false };
     const groups = uniq([...gBuiltin, ...gCustom]);
     const tags = uniq([...tBuiltin, ...tCustom]), providers = uniq([...pBuiltin, ...pCustom]);
-    const sources = sData.builtin.length + sData.custom.length;
     const added = gCustom.length + tCustom.length + pCustom.length + sData.custom.length;
     return {
       title: `${groups + tags - tDisabled.length + providers - pDisabled.length} mots retirés des noms`,
-      detail: [
-        `${groups} groupes`, `${tags - tDisabled.length} tags sur ${tags}`, `${providers - pDisabled.length} providers sur ${providers}`,
-        `${sources - sData.disabled.length} sources reconnues sur ${sources}`, ...(added ? [`${added} ajout${added > 1 ? "s" : ""} de votre part`] : []),
-      ].join(" · "),
+      detail: added ? `${added} ajout${added > 1 ? "s" : ""} de votre part, le reste est intégré` : "Aucun ajout de votre part : tout est intégré",
       ok: true,
     };
   });
@@ -212,14 +207,15 @@
   <ServiceHeader title={head.title} detail={head.detail} color={head.ok ? "var(--color-success)" : "var(--color-danger)"}
     alert={loadError ? { title: "Impossible de charger les listes.", text: loadError, tone: "danger" } : null}>
     {#snippet mark()}<Ban class="ico" />{/snippet}
+    {#snippet actions()}<Button title="Voir ce que deviennent des noms de votre choix" onclick={() => void windows.open({ id: "renaming-preview" })}>Essayer un nom…</Button>{/snippet}
     {#snippet alertActions()}<Button size="sm" onclick={load}>Réessayer</Button>{/snippet}
   </ServiceHeader>
 {/snippet}
 
-<!-- Aperçu du nom au-dessus des panneaux, puis un onglet par type. Les quatre listes restent montées : leur filtre
+<!-- Le fichier choisi au-dessus des panneaux, puis un onglet par type. Les quatre listes restent montées : leur filtre
      survit au changement d'onglet. -->
 {#if loading || loadError}
-  <ServicePage label="Mots exclus" {header}>
+  <ServicePage label="Mots exclus" example {header}>
     <ServicePanel label="Listes de mots exclus">
       {#if loading}
         <div class="skeleton-rows" role="status" aria-label="Chargement de la liste">
@@ -233,19 +229,24 @@
     </ServicePanel>
   </ServicePage>
 {:else}
-  <ServicePage label="Mots exclus" idPrefix="exclusions" tabs={EXCLUSIONS_TABS} {tab} ontab={(id) => (tab = id)} {header}>
+  <ServicePage label="Mots exclus" example idPrefix="exclusions" tabs={EXCLUSIONS_TABS} {tab} ontab={(id) => (tab = id)} {header}>
     {#snippet tools()}
-      <span class="ex-apply" role="status">{applying ? "Recalcul des noms…" : applyResult || "Chaque changement recalcule les noms des fichiers chargés, sauf ceux modifiés à la main."}</span>
+      <span class="ex-apply" role="status">{applying ? "Recalcul des noms…" : applyResult || "Les noms modifiés à la main ne changent pas."}</span>
     {/snippet}
-    <NamingPreviewBar />
-    <div class="ex-pane" hidden={tab !== "groups"}><ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} /></div>
-    <div class="ex-pane" hidden={tab !== "tags"}><ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} /></div>
-    <div class="ex-pane" hidden={tab !== "providers"}><ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} /></div>
-    <div class="ex-pane" hidden={tab !== "sources"}><SourceList bind:data={sData} /></div>
+    <ServiceGrid cols="stack">
+      <RemovedWordsPanel />
+      <div class="ex-lists">
+        <div class="ex-pane" hidden={tab !== "groups"}><ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} /></div>
+        <div class="ex-pane" hidden={tab !== "tags"}><ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} /></div>
+        <div class="ex-pane" hidden={tab !== "providers"}><ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} /></div>
+        <div class="ex-pane" hidden={tab !== "sources"}><SourceList bind:data={sData} /></div>
+      </div>
+    </ServiceGrid>
   </ServicePage>
 {/if}
 
 <style>
+  .ex-lists { display: flex; flex-direction: column; }
   .ex-pane { display: contents; }
   .ex-pane[hidden] { display: none; }
   .ex-apply { font-size: var(--fs-xs); color: var(--color-subtext); }

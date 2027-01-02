@@ -4,6 +4,8 @@
 -->
 <script lang="ts">
   import { Button, Field, Select, Switch } from "#components/base";
+  import ServiceFoot from "#components/setting/service/ServiceFoot.svelte";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
   import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import { channelIdFrom, isSnowflake } from "./botHelpers";
@@ -15,18 +17,17 @@
   import { windows } from "#lib/stores/app/windows.svelte";
 
   const LIST = [
-    { id: "release", label: "Prévenir à chaque sortie", detail: "Une seule fois par épisode ou film" },
+    { id: "release", label: "Prévenir à chaque sortie de ma liste", detail: "Une seule fois par épisode ou film" },
     { id: "postpone", label: "Prévenir d'un report", detail: "Date ou heure modifiée" },
-    { id: "weekly", label: "Récap de la semaine", detail: "Le lundi, à l'heure d'envoi" },
   ] as const;
   const openList = () => { releases.showList(); void windows.open({ id: "releases" }); };
 
   let { calendar, form, botName, now }: { calendar: CalendarControl; form: BotConfigForm; botName: string; now: number } = $props();
 
-  const SOURCES: { id: CalendarSourceId; label: string; detail: string }[] = [
-    { id: "anime", label: "Animes", detail: "AniList, envoyés par ce PC" },
-    { id: "series", label: "Séries", detail: "TMDB" },
-    { id: "movies", label: "Films", detail: "TMDB" },
+  const SOURCES: { id: CalendarSourceId; label: string; title: string }[] = [
+    { id: "anime", label: "Animes", title: "AniList, envoyés par ce PC" },
+    { id: "series", label: "Séries", title: "TMDB" },
+    { id: "movies", label: "Films", title: "TMDB" },
   ];
   const s = $derived(calendar.state);
   const draft = $derived(calendar.draft);
@@ -45,8 +46,8 @@
     : "Le bot doit pouvoir y écrire.");
 </script>
 
-<div class="cal">
-  <ServicePanel title="Message du jour">
+<ServiceGrid>
+  <ServicePanel title="Envoi" note="Publié même quand ce PC est éteint">
     {#snippet actions()}
       <Switch checked={!!draft && !draft.paused} disabled={!draft} onchange={(on) => { if (calendar.draft) calendar.draft.paused = !on; }} label="Calendrier sur Discord" />
     {/snippet}
@@ -63,16 +64,16 @@
     <ServiceRow label="Heure d'envoi" detail="Puis tenu à jour toute la journée">
       <span class="cal-hour"><Select options={HOUR_OPTIONS} value={draft?.hour ?? 0} disabled={!draft} onchange={(hour) => { if (calendar.draft) calendar.draft.hour = hour; }} aria-label="Heure d'envoi du message du jour" /></span>
     </ServiceRow>
-    {#each SOURCES as source (source.id)}
-      <ServiceRow label={source.label} detail={source.detail}>
-        <Switch checked={draft?.sources[source.id] ?? true} disabled={!draft} onchange={(on) => { if (calendar.draft) calendar.draft.sources[source.id] = on; }} label={source.label} />
-      </ServiceRow>
-    {/each}
-  </ServicePanel>
-
-  <ServicePanel title="Ma liste">
-    {#snippet actions()}<Button variant="ghost" onclick={openList} aria-label="Ouvrir Ma liste dans le calendrier">Ouvrir</Button>{/snippet}
-    <ServiceRow label="Titres suivis" detail="Tenus à jour à chaque ajout ou retrait"><b>{releases.followed.length}</b></ServiceRow>
+    <ServiceRow label="Contenu">
+      <span class="cal-src">{#each SOURCES as source (source.id)}<label title={source.title}><input type="checkbox" checked={draft?.sources[source.id] ?? true} disabled={!draft}
+        onchange={(e) => { if (calendar.draft) calendar.draft.sources[source.id] = e.currentTarget.checked; }} />{source.label}</label>{/each}</span>
+    </ServiceRow>
+    <ServiceRow label="Récap de la semaine" detail="Le lundi, à l'heure d'envoi">
+      <Switch checked={draft?.list.weekly ?? false} disabled={!draft || draft.paused} onchange={(on) => { if (calendar.draft) calendar.draft.list.weekly = on; }} label="Récap de la semaine" />
+    </ServiceRow>
+    <ServiceRow label="Ma liste" detail="{releases.followed.length} titre{releases.followed.length > 1 ? 's' : ''} suivi{releases.followed.length > 1 ? 's' : ''}">
+      <Button variant="secondary" onclick={openList} aria-label="Ouvrir Ma liste dans le calendrier">Ouvrir</Button>
+    </ServiceRow>
     {#each LIST as option (option.id)}
       <ServiceRow label={option.label} detail={option.detail}>
         <Switch checked={draft?.list[option.id] ?? false} disabled={!draft || draft.paused} onchange={(on) => { if (calendar.draft) calendar.draft.list[option.id] = on; }} label={option.label} />
@@ -84,7 +85,7 @@
     </ServiceRow>
   </ServicePanel>
 
-  <ServicePanel title="Aperçu">
+  <ServicePanel title="Aperçu" note="Le message d'aujourd'hui">
     {#snippet actions()}<small>{s?.publishedAt ? `Mis à jour à ${shortTime(s.publishedAt, now)}` : ""}</small>{/snippet}
     <div class="cal-msg">
       {#if s?.today && s.day}
@@ -101,7 +102,7 @@
         <small>{calendar.busy === "load" ? "Lecture du calendrier…" : "Aperçu indisponible."}</small>
       {/if}
     </div>
-    <div class="cal-acts">
+    <ServiceFoot>
       <Button variant="secondary" onclick={calendar.refresh} busy={calendar.busy === "refresh"} disabled={!s || (calendar.busy !== null && calendar.busy !== "refresh")}
         title="Relit les séries et les films, puis met à jour le message du jour">Actualiser</Button>
       <Button variant="secondary" onclick={calendar.republish} busy={calendar.busy === "republish"} disabled={!s || (calendar.busy !== null && calendar.busy !== "republish")}
@@ -109,16 +110,17 @@
       <Button variant="secondary" onclick={calendar.test} busy={calendar.busy === "test"} disabled={(off && calendar.busy !== "test") || !isSnowflake(draft?.channel ?? "")}
         title="Envoie un court message d'essai dans le salon">Envoyer un test</Button>
       {#if calendar.failure && !s}<Button variant="secondary" onclick={calendar.load} busy={calendar.busy === "load"}>Réessayer</Button>{/if}
-    </div>
+    </ServiceFoot>
   </ServicePanel>
-</div>
+</ServiceGrid>
 
 <style>
-  .cal { flex: 1 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); }
   .cal-field { padding: var(--sp-5) 0; border-top: 1px solid var(--color-border); display: grid; gap: var(--sp-3); }
   .cal-field label { font-size: var(--fs-body-lg); line-height: 1.42; color: var(--color-text); }
   .cal-field label span { margin-left: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
   .cal-hour { flex: none; width: calc(var(--ctl-h-lg) * 2.5); }
+  .cal-src { flex: none; display: flex; gap: var(--sp-6); }
+  .cal-src label { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); }
   .cal-line { display: flex; gap: var(--sp-4); }
   .cal-line :global(.ctl-input) { flex: 1 1 0; min-width: 0; }
   small { font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); overflow-wrap: anywhere; }
@@ -126,20 +128,11 @@
   small.warn { color: var(--color-warning); }
   small.ko { color: var(--color-danger); }
   .cal-msg {
-    flex: 1 1 calc(var(--ctl-h-lg) * 5); min-height: calc(var(--ctl-h-lg) * 5); overflow-y: auto; padding: var(--sp-6);
+    flex: 1 1 calc(var(--ctl-h-lg) * 5); min-height: calc(var(--ctl-h-lg) * 5); overflow-y: auto; margin: var(--sp-4) 0 var(--sp-5); padding: var(--sp-6);
     border-radius: var(--r-card); background: var(--color-layer-0); font-size: var(--fs-sm); line-height: 1.42; color: var(--color-text);
   }
   .cal-embed { margin-top: var(--sp-4); padding: var(--sp-5) var(--sp-6); border: 1px solid var(--color-border); border-left: 3px solid var(--color-control-stroke); border-radius: var(--r-ctl); background: var(--color-layer-3); }
   .cal-embed p { margin: 0 0 var(--sp-4); }
   .cal-embed p:last-child { margin: 0; }
   .cal-more { display: inline-block; margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-5); border: 1px solid var(--color-border2); border-radius: var(--r-ctl); font-weight: 500; }
-  .cal-acts { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-5); }
-  @container win (max-width: 980px) {
-    .cal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .cal > :global(:last-child) { grid-column: 1 / -1; }
-  }
-  @container win (max-width: 660px) {
-    .cal { grid-template-columns: minmax(0, 1fr); }
-    .cal > :global(:last-child) { grid-column: auto; }
-  }
 </style>

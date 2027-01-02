@@ -312,6 +312,16 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     return dup;
   }
 
+  /** Rend à UN préréglage intégré sa version d'origine. */
+  function restoreBuiltinPreset(id: string) {
+    if (!s.builtinOverrides[id]) return;
+    const next = { ...s.builtinOverrides };
+    delete next[id];
+    s.builtinOverrides = next;
+    saveBuiltinOverrides(s.builtinOverrides);
+    if (s.activePresetId === id) applyPreset(id);
+  }
+
   /** Réaffiche et retire toute modification des préréglages intégrés masqués/modifiés. */
   function restoreBuiltinPresets() {
     s.hiddenBuiltinIds = new Set();
@@ -527,6 +537,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     setEncodePresetIcon,
     deleteEncodePreset,
     duplicateEncodePreset,
+    restoreBuiltinPreset,
     restoreBuiltinPresets,
     resetEncodePresets,
     setDefaultPreset,

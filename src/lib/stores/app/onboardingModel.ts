@@ -248,7 +248,7 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
     title: "Nommage",
     items: [
       { key: "template",   label: "Nom",         where: "Nommage › Nom de sortie",      desc: "Nom d'origine, nom propre ou complet, et réglage de chaque bloc pour les films, séries et animés." },
-      { key: "format",     label: "Écritures",   where: "Nommage › Nom de sortie",      desc: "Casse, séparateur, format saison/épisode, année, source web, nom de votre team." },
+      { key: "format",     label: "Écritures",   where: "Nommage › Nom de sortie",      desc: "Casse, séparateur, format saison/épisode, année, sources web et DCP, nom de votre team." },
       { key: "exclusions", label: "Exclusions",  where: "Nommage › Mots exclus", desc: "Mots et tags à retirer du nom source (plateformes, sources, tags techniques)." },
       { key: "lang-tags",  label: "Tags de langue", where: "Nommage › Langues", desc: "Règles, alias et régions (VFF / VFQ) pour le tag de langue." },
       { key: "preview",    label: "Aperçu",      where: "Nommage › Banc d'essai",     desc: "Résultat du nommage sur vos fichiers avant encodage." },
@@ -267,11 +267,11 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
     title: "Paramètres",
     items: [
       { key: "appearance", label: "Apparence",     where: "Paramètres › Apparence et Animations", desc: "Thèmes perso, zoom, densité, taille du texte, polices ; animations à part." },
-      { key: "notifications", label: "Notifications", where: "Paramètres › Notifications", desc: "Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1." },
+      { key: "notifications", label: "Notifications", where: "Paramètres › Notifications et Windows", desc: "Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1." },
       { key: "paths",      label: "Chemins",       where: "Encodage › Sortie",                  desc: "Dossiers de sortie récents et par défaut." },
       { key: "shortcuts",  label: "Raccourcis",    where: "Paramètres › Raccourcis",    desc: "Tous les raccourcis clavier sont modifiables." },
       { key: "discord",    label: "Discord",       where: "Paramètres › Bot Discord",       desc: "Notifications riches et bot de commandes (jeton chiffré)." },
-      { key: "transfer",   label: "Transfert",     where: "Paramètres › Sauvegardes",     desc: "Sauvegarde, export et import de la configuration." },
+      { key: "transfer",   label: "Transfert",     where: "Paramètres › Sauvegardes et réinitialisation",     desc: "Sauvegarde, export et import de la configuration." },
     ],
   },
 ] as const;

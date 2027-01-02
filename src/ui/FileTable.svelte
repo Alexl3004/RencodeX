@@ -16,7 +16,7 @@
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import GroupContextMenu from "#components/menus/GroupContextMenu.svelte";
   import WorkContextMenu from "#components/menus/WorkContextMenu.svelte";
-  import { filesOfWork, workKeyOf, workViews, type WorkView } from "#lib/fileTable/queueViewsModel";
+  import { filesOfWork, workKeys, workViews, type WorkView } from "#lib/fileTable/queueViewsModel";
   import QueueContextMenu from "#components/menus/QueueContextMenu.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
   import { notice } from "#lib/stores/app/notice.svelte";
@@ -263,6 +263,7 @@
   });
 
   // Œuvre isolée depuis la colonne Vues (null = toutes) ; retombe sur « toutes » si l'œuvre a quitté la file.
+  const workKeyOf = $derived(workKeys(encoder.files));
   let workFilter = $derived(tableView.work);
   $effect(() => {
     const w = tableView.work;

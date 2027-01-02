@@ -3,36 +3,44 @@
 <script lang="ts" generics="T extends string">
   import type { Snippet } from "svelte";
   import { Tabs } from "#components/base";
+  import ExampleFilePicker from "./ExampleFilePicker.svelte";
+  import { exampleFile } from "#lib/exampleFile.svelte";
   import WindowBody from "#components/windows/WindowBody.svelte";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
 
-  let { header, tools, tabs, tab, ontab, label, idPrefix = "service", children }: {
+  let { header, tools, example = false, tabs, tab, ontab, label, idPrefix = "service", footer, children }: {
     header: Snippet;
     /** Filtres de la page, à droite sur la ligne des onglets. */
     tools?: Snippet;
+    /** La page montre un fichier de la file : sélecteur commun, à droite sur la même ligne. */
+    example?: boolean;
     tabs?: readonly { id: T; label: string }[];
     tab?: T;
     ontab?: (id: T) => void;
     /** Nom de la page (liste d'onglets). */
     label: string;
     idPrefix?: string;
+    /** Barre d'enregistrement (<ServiceSave>), fixe en bas. */
+    footer?: Snippet;
     children: Snippet;
   } = $props();
+
+  const picker = $derived(example && exampleFile.file !== null);
 </script>
 
 {#snippet top()}
   {@render header()}
-  {#if (tabs && tab) || tools}
+  {#if (tabs && tab) || tools || picker}
     <div class="tabs">
       {#if tabs && tab}<Tabs {tabs} activeId={tab} onChange={(id) => ontab?.(id as T)} {label} {idPrefix} />{/if}
-      {#if tools}<div class="tools">{@render tools()}</div>{/if}
+      {#if tools || picker}<div class="tools">{#if picker}<ExampleFilePicker />{/if}{@render tools?.()}</div>{/if}
     </div>
   {:else}
     <div class="line"></div>
   {/if}
 {/snippet}
 
-<WindowBody header={top}>
+<WindowBody header={top} {footer}>
   {#if tabs && tab}
     <div class="page" id={panelDomId(idPrefix, tab)} role="tabpanel" aria-labelledby={tabDomId(idPrefix, tab)}>{@render children()}</div>
   {:else}

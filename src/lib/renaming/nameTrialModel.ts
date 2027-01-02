@@ -100,7 +100,7 @@ export function removedWords(raw: string, c: CleanedName): string[] {
     if (title.has(t) || edition.has(t) || known.has(t)) return true;
     if (se.size > 0 && /^(s\d+|(e|ep)?\d+(v\d)?|(s\d+)?((e|ep)\d+)+|\d+x\d+)$/.test(t) && digits(t.replace(/v\d$/, "")).every((n) => se.has(n))) return true;
     if (res && (digits(t)[0] === res && /^\d+[pi]?$/.test(t) || (res === 2160 && /^(4k|uhd)$/.test(t)))) return true;
-    if (c.source && /^(web|webdl|webrip|bluray|bdrip|brrip|bd|hdtv|dvd|dvdrip|remux)$/.test(t)) return true;
+    if (c.source && /^(web|webdl|webrip|webdlrip|webcap|bluray|bdrip|brrip|bd|bd\d+|bdmv|uhdrip|hdtv|hdtvrip|uhdtv|pdtv|tvrip|satrip|vodrip|dvd[59]?|dvdrip|hddvd|(?:dvd|bd|web)scr|screener|telesync|hdts|telecine|hdtc|camrip|hdcam|laserdisc|ldrip|vhsrip|(?:bd|uhd|dvd|web)?remux|dcp|dcprip)$/.test(t)) return true;
     return !!c.hdr && /^(hdr|hdr10\+?|dv|dovi|hlg)$/.test(t);
   };
 

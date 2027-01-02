@@ -325,8 +325,8 @@ export const PALETTE_TOGGLES: readonly ToggleDef[] = [
   { id: "batchRun", label: "Lot en cours au lancement", keywords: "progression avancement rendu encodage en cours tableau du lot afficher lancement", breadcrumb: "Encodage › Déroulement du lot" },
   { id: "batchSummary", label: "Synthèse à la fin d'un lot", keywords: "fin de lot résumé bilan terminé summary", breadcrumb: "Encodage › Déroulement du lot" },
   { id: "autoOpenInfos", label: "Rapport à la fin d'un fichier", keywords: "inspecteur ouverture automatique fichier terminé infos onglet", breadcrumb: "Encodage › Déroulement du lot" },
-  { id: "nativeBatch", label: "Notification Windows à la fin d'un lot", keywords: "notification native centre de notifications toast fin de lot windows", breadcrumb: "Paramètres › Notifications" },
-  { id: "nativeFile", label: "Notification Windows pour chaque fichier", keywords: "notification native centre de notifications toast fichier windows", breadcrumb: "Paramètres › Notifications" },
+  { id: "nativeBatch", label: "Notification Windows à la fin d'un lot", keywords: "notification native centre de notifications toast fin de lot windows", breadcrumb: "Paramètres › Notifications et Windows" },
+  { id: "nativeFile", label: "Notification Windows pour chaque fichier", keywords: "notification native centre de notifications toast fichier windows", breadcrumb: "Paramètres › Notifications et Windows" },
 ];
 
 export type ToggleValues = Readonly<Record<ToggleId, boolean>>;

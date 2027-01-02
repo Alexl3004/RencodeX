@@ -128,6 +128,7 @@ function createPrefsStore() {
     get sourceCase() { return s.sourceCase; },
     get yearFormat() { return s.yearFormat; },
     get webSourceFormat() { return s.webSourceFormat; },
+    get dcpSourceFormat() { return s.dcpSourceFormat; },
     get tagSeparator() { return s.tagSeparator; },
     get providerCase() { return s.providerCase; },
     get team() { return s.team; },

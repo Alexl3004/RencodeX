@@ -33,12 +33,10 @@ Un fichier peut avoir son **propre préréglage**, différent de celui de l'ongl
 
 ## Profils par type de contenu (film / série / animé)
 
-Deux mécanismes **séparés** attribuent un préréglage à l'ajout d'un fichier (Encodage → Attribution automatique), chacun avec son interrupteur :
+La page **Encodage › Attribution automatique** choisit le préréglage d'un fichier à son ajout : **Un seul préréglage** pour tous, ou **Selon des règles**.
 
-- les **règles automatiques** regardent la *source* (résolution, codec vidéo, codec audio) ;
-- les **profils par type de contenu** associent un préréglage aux films, un autre aux séries, un autre aux animés (liste déroulante par type, aucun profil par défaut).
-
-Quand les deux proposent un préréglage, un réglage tranche : le profil passe avant les règles (défaut) ou après.
+- **Règles** : lues de haut en bas, la première qui correspond gagne. Une règle peut porter sur le type de contenu, la résolution, le codec vidéo et le codec audio. Celle qui prend le fichier choisi en exemple est signalée. **Sinon** s'applique quand aucune ne correspond.
+- **Tester les règles** : montre la règle gagnante et pourquoi, pour le **fichier choisi** ou pour un fichier **simulé** dont vous réglez les critères.
 
 Le type est détecté par `mediaKind.ts` (pistes japonaises, numérotation d'épisode, groupe de fansub, durée…). En cas d'erreur : clic droit sur le fichier → **Type de contenu** → Film / Série / Animé, ou **Détection automatique** pour annuler la correction. Avec une sélection multiple, la correction s'applique à tous les fichiers sélectionnés.
 
@@ -59,12 +57,16 @@ Deux profils supplémentaires : **Film d'animation** et **Série d'animation**. 
 - **Animation** : score d'indices (`scoreAnimation`, seuil 3) — dossier parent contenant « animation », « animé(e)s », « dessins animés » ou « cartoons » (+4) ; tag `genre` / `keywords` du conteneur mentionnant l'animation (+4, +2 pour `description`) ; mot-clé `animation` / `animated` / `animée` / `cartoon` / `dessin animé` dans le nom (+3) ; titre ou dossier présent dans la liste de titres connus `animationTitles.ts` (+3 ; une entrée « Soul (2020) » exige l'année) ; studio connu dans le nom (+2, insuffisant seul).
 - **Correction** : clic droit → Type de contenu → **Animation (hors animé)** → Détection automatique / Animation / Prise de vue réelle (champ `animation_override`, persisté avec la session). L'infobulle du badge de type détaille le score et le profil retenu.
 
+## Fiche d'un préréglage
+
+Cinq onglets : **Récap**, **Vidéo**, **Audio et pistes**, **Sous-titres** et **Fichier**. Dans « Audio et pistes » et « Sous-titres », une étiquette dit si un réglage vaut pour **ce préréglage** ou pour **tous les préréglages**. Rien n'est gardé avant **Enregistrer**. **Comparer…** met deux préréglages côte à côte ; **Rétablir l'origine…** rend à un préréglage intégré ses réglages de départ.
+
 ## Pistes selon le type de contenu
 
 L'éditeur de préréglage règle les pistes gardées et les pistes par défaut avec des **exceptions par type de contenu** (film, série, animé), complétées au besoin par d'autres critères (« Plus de critères » : résolution, codecs, et pour l'audio par défaut des critères sur les pistes présentes). Le vocabulaire est celui de l'attribution automatique des préréglages. Pour chaque fichier, la **première exception activée qui correspond** s'applique ; sinon, la ligne « Tous les autres ».
 
-- **Langues conservées** (onglet Pistes) : un seul tableau pour l'audio et les sous-titres. Une exception peut ne toucher qu'à l'audio ou qu'aux sous-titres. Exemples proposés : animés en VO japonaise sous-titrée en français, séries en VO + VF sous-titrées.
-- **Pistes par défaut** (ex-« Audio par défaut ») : un tableau pour la piste audio par défaut, un autre pour la piste de sous-titres par défaut (inchangée, aucune, ou une langue).
+- **Langues conservées** (onglet **Audio et pistes**, « Régler… ») : un seul tableau pour l'audio et les sous-titres. Une exception peut ne toucher qu'à l'audio ou qu'aux sous-titres. Exemples proposés : animés en VO japonaise sous-titrée en français, séries en VO + VF sous-titrées.
+- **Pistes par défaut** (même onglet, « Audio lu d'office » et « Sous-titres affichés d'office ») : un tableau pour la piste audio par défaut, un autre pour la piste de sous-titres par défaut (inchangée, aucune, ou une langue).
 - **Priorité** : sélection choisie à la main pour le fichier > exception > valeur commune. Rien n'est recopié dans le fichier : modifier une règle s'applique tout de suite aux fichiers chargés, et effacer un choix manuel rend le fichier aux règles.
 - **Préréglages** : quand un préréglage embarque ses langues, il enregistre aussi ces exceptions, qui s'appliquent aux fichiers qui l'utilisent. Sinon, ce sont les règles globales.
 - Les exceptions sont **désactivées par défaut** (interrupteur « Exceptions selon le type de contenu ») : une configuration existante se comporte comme avant.
@@ -73,7 +75,7 @@ L'éditeur de préréglage règle les pistes gardées et les pistes par défaut 
 
 Réencoder une source déjà en HEVC ou AV1 ajoute une seconde compression avec perte. L'application le signale à deux endroits : un **badge** sur la ligne du tableau (« Mode copie » si la copie est conseillée, « HEVC / AV1 hors copie » sinon, avec teinte et liseré de la ligne) et un **bandeau** dans la fenêtre d'infos du fichier avec un bouton « Passer en copie ». Ni l'un ni l'autre n'apparaît quand le profil du fichier est déjà en copie.
 
-Tout se règle dans **Paramètres › Notifications › Windows et codecs** (valeurs par défaut = comportement historique) :
+Tout se règle dans **Paramètres › Notifications et Windows › Alertes de codec** (valeurs par défaut = comportement historique) :
 
 | Réglage | Valeurs | Effet |
 | --- | --- | --- |

@@ -72,7 +72,7 @@ fn try_strip_trail_group(base: &mut String) {
 /// (résolution, source, langue) ? Condition unique, partagée par les
 /// Phases 4 et 10 pour qu'elles restent cohérentes.
 fn looks_technical(after: &str) -> bool {
-    if regex::RESOLUTION.is_match(after) || regex::has_source_hint(after) {
+    if regex::RESOLUTION.is_match(after) || regex::RESOLUTION_NUM.is_match(after) || regex::has_source_hint(after) {
         return true;
     }
     let up = after.to_uppercase();
@@ -125,6 +125,24 @@ struct YearInfo {
     /// un épisode (Phase 5c) et du suffixe « (année) » (Phase 10) : elles
     /// doivent rester cohérentes entre elles (cf. ancien BUG-01).
     is_release_year: bool,
+    /// Fin de l'année dans le nom brut (octets).
+    end: usize,
+}
+
+/// Début de la zone technique du nom : après l'année du film ou la résolution,
+/// la première des deux. Une série datée (« Show 2024 S01E01 Titre ») ne compte
+/// pas l'année : le titre de l'épisode la suit.
+fn technical_start(base_raw_sp: &str, year: &YearInfo) -> Option<usize> {
+    let episode = [&regex::S_E, &regex::S_E_SHORT, &regex::NUM_X, &regex::EP_LONG, &regex::E_LONG]
+        .iter()
+        .any(|r| r.is_match(base_raw_sp));
+    let after_year = (year.is_release_year && !episode).then_some(year.end);
+    let after_res = [&regex::RESOLUTION, &regex::RESOLUTION_NUM]
+        .iter()
+        .filter_map(|r| r.find(base_raw_sp))
+        .map(|m| m.end())
+        .min();
+    after_year.into_iter().chain(after_res).min()
 }
 
 fn detect_year(base_raw: &str, base_raw_sp: &str) -> YearInfo {
@@ -132,14 +150,14 @@ fn detect_year(base_raw: &str, base_raw_sp: &str) -> YearInfo {
     let in_paren = regex::YEAR_PAREN.is_match(base_raw);
     let after = base_raw_sp.get(end..).unwrap_or("").trim();
     let is_release_year = !value.is_empty() && (in_paren || looks_technical(after));
-    YearInfo { value, is_release_year }
+    YearInfo { value, is_release_year, end }
 }
 
 // ── Résolution ───────────────────────────────────────────────────────────
 
 fn resolution_from_height(h: u32) -> Option<String> {
     match h {
-        2160 | 1080 | 720 | 480 => Some(format!("{h}P")),
+        4320 | 2160 | 1440 | 1080 | 720 | 576 | 480 => Some(format!("{h}P")),
         _ => None,
     }
 }
@@ -176,9 +194,13 @@ struct EarlyDetect {
 fn detect_early(base_raw: &str, base_raw_sp: &str) -> EarlyDetect {
     EarlyDetect {
         provider: regex::detect_provider(base_raw),
-        hdr: regex::HDR.captures(base_raw).map(|c| c[1].to_string()).unwrap_or_default(),
+        // Formats combinés (« DV HDR10+ ») ; « SDR » est gardé tel quel.
+        hdr: Some(regex::normalize_hdr_tags(base_raw_sp))
+            .filter(|h| !h.is_empty())
+            .or_else(|| regex::HDR.captures(base_raw_sp).map(|c| c[1].to_string()))
+            .unwrap_or_default(),
         edition: regex::EDITION
-            .captures(base_raw)
+            .captures(base_raw_sp)
             .map(|c| c[1].replace(['.', '_'], " "))
             .unwrap_or_default(),
         resolution: detect_resolution(base_raw).unwrap_or_default(),
@@ -216,7 +238,7 @@ fn clean_base_text(base_raw: &str) -> String {
 
 /// 5a + 5b : marqueurs explicites (S01E01E02, S01E01, 1x01, EP1180…).
 /// Coupe `base` au début du marqueur trouvé.
-fn extract_explicit_episode(base: &mut String) -> String {
+fn extract_explicit_episode(base: &mut String, is_release_year: bool) -> String {
     // 5a. Multi-épisodes (S01E01E02)
     if let Some(cap) = regex::S_E_MULTI.captures(base.as_str()) {
         let s:  u32 = cap[1].parse().unwrap_or(1);
@@ -229,16 +251,33 @@ fn extract_explicit_episode(base: &mut String) -> String {
         }
     }
 
+    // 5a'. Plage abrégée (S01E01-03) : seulement si le second nombre suit le premier.
+    if let Some(cap) = regex::S_E_RANGE.captures(base.as_str()) {
+        let n = |i: usize| cap[i].parse::<u32>().unwrap_or(0);
+        let (s, e1, e2) = (n(1), n(2), n(3));
+        if s <= 50 && e2 > e1 && e2 - e1 <= 50 {
+            let start = cap.get(0).unwrap().start();
+            base.truncate(start);
+            return format!("S{:02}E{:02}-E{:02}", s, e1, e2);
+        }
+    }
+
     // 5b. Format S01E01 et variantes
     let season_pats: &[(&once_cell::sync::Lazy<regex::Regex>, bool)] = &[
         (&regex::S_DASH_EP, true),  // "S3 - 01" / "S3 – 01" (anime fansub)
         (&regex::S_E,      true),
+        (&regex::S_E_SHORT, true),
         (&regex::NUM_X,    true),
         (&regex::SAISON_EP, true),
         (&regex::EP_LONG,  false), // "EP1180" — avant E_LONG (plus spécifique)
         (&regex::E_LONG,   false),
+        (&regex::EPISODE_WORD, false),
     ];
     for (r, two_groups) in season_pats {
+        // « Star Wars Episode 4 (1977) » est un film : « Episode » y fait partie du titre.
+        if is_release_year && std::ptr::eq(*r, &regex::EPISODE_WORD) {
+            continue;
+        }
         if let Some(cap) = r.captures(base.as_str()) {
             let se = if *two_groups {
                 let s: u32 = cap[1].parse().unwrap_or(1);
@@ -326,7 +365,7 @@ fn extract_ova_special(base: &mut String) -> String {
 /// Phase 5 complète : retourne le marqueur (« S01E03 », « E12 », « OVA 02 »…)
 /// ou une chaîne vide, et retire ce marqueur de `base`.
 fn extract_season_episode(base: &mut String, is_release_year: bool) -> String {
-    let mut season_episode = extract_explicit_episode(base);
+    let mut season_episode = extract_explicit_episode(base, is_release_year);
     if season_episode.is_empty() {
         season_episode = extract_mid_dash_episode(base);
     }
@@ -456,15 +495,31 @@ pub fn clean_filename_with_codec(
         .unwrap_or(&raw)
         .to_string();
     let base_raw = regex::HDLIGHT.replace_all(&base_raw, " ").to_string();
+    let base_raw = regex::LIGHT_SUFFIX.replace_all(&base_raw, "$1").to_string();
+    let base_raw = regex::MINI_HD.replace_all(&base_raw, " ").to_string();
 
     // Même nom avec `.` et `_` → espace (mêmes offsets d'octets). Les regex de
     // source (`WEB`, `BD`…) exigent des espaces : sur "Show.S01E03.1080p.WEB.x265"
     // elles ne voient rien.
     let base_raw_sp = base_raw.replace(['.', '_'], " ");
 
-    // Phase 1 : détections précoces sur le nom brut
-    let early = detect_early(&base_raw, &base_raw_sp);
     let year = detect_year(&base_raw, &base_raw_sp);
+
+    // Zone technique : mots courants qui n'y sont jamais un titre (« Uncut », « Paramount »…).
+    let (base_raw, tail) = match technical_start(&base_raw_sp, &year) {
+        Some(at) => {
+            let (rest, tail) = regex::take_tail_tags(&base_raw[at..]);
+            (format!("{}{rest}", &base_raw[..at]), tail)
+        }
+        None => (base_raw, regex::TailTags::default()),
+    };
+    let base_raw_sp = base_raw.replace(['.', '_'], " ");
+
+    // Phase 1 : détections précoces sur le nom brut
+    let mut early = detect_early(&base_raw, &base_raw_sp);
+    if early.source.is_empty() { early.source = tail.source; }
+    if early.provider.is_empty() { early.provider = tail.provider; }
+    early.edition = [early.edition, tail.edition].join(" ").trim().to_string();
 
     // Phase 2 : nettoyage du titre
     let mut base = clean_base_text(&base_raw);

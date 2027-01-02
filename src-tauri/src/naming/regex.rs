@@ -16,11 +16,23 @@ pub static S_E: Lazy<InnerRegex> = Lazy::new(||
 pub static S_E_MULTI: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)[Ss](\d{1,2})[\.\- ]?[Ee](\d{2,})[\.\- ]?[Ee](\d{2,})").unwrap()
 );
+/// Plage abrégée : « S01E01-03 » (le second nombre n'a pas de « E »).
+pub static S_E_RANGE: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)[Ss](\d{1,2})[\.\- ]?[Ee](\d{2,})-(\d{2,3})\b").unwrap()
+);
+/// Épisode à un seul chiffre : « S1E5 ».
+pub static S_E_SHORT: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bS(\d{1,2})[\s._-]?E(\d)\b").unwrap()
+);
+/// « Episode 5 » en toutes lettres. Jamais pour un film daté (« Star Wars Episode 4 1977 »).
+pub static EPISODE_WORD: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\b[EÉ]pisode[\s._-]?(\d{1,4})\b").unwrap()
+);
 pub static NUM_X: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)(?:^|\s)(\d{1,2})[xX](\d{2,})").unwrap()
 );
 pub static SAISON_EP: Lazy<InnerRegex> = Lazy::new(||
-    InnerRegex::new(r"(?i)Saison[ ._](\d+)[ ._]Episode[ ._](\d+)").unwrap()
+    InnerRegex::new(r"(?i)\b(?:Saison|Season)[ ._]?(\d+)[ ._-]+(?:[EÉ]pisode|Ep)[ ._]?(\d+)\b").unwrap()
 );
 pub static E_LONG: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)\bE(\d{2,})\b").unwrap()
@@ -47,7 +59,7 @@ pub static OVA_SPECIAL: Lazy<InnerRegex> = Lazy::new(||
 
 /// Mots-clés standards de résolution (insensible à la casse)
 pub static RESOLUTION: Lazy<InnerRegex> = Lazy::new(||
-    InnerRegex::new(r"(?i)\b(2160p|4K|UHD|1080p|FHD|720p|HD|480p|SD)\b").unwrap()
+    InnerRegex::new(r"(?i)\b(4320p|8K|2160p|4K|UHD|1440p|1080[pi]|FHD|720p|HD|576[pi]|540p|480[pi]|SD|360p)\b").unwrap()
 );
 /// Dimensions numériques ex: 1920x1080
 pub static RESOLUTION_NUM: Lazy<InnerRegex> = Lazy::new(||
@@ -62,10 +74,10 @@ pub static SRC_WEBDL: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)\bWEB[-\s]?DL\b").unwrap()     // Couvre WEB-DL et WEBDL
 );
 pub static SRC_WEBRIP: Lazy<InnerRegex> = Lazy::new(||
-    InnerRegex::new(r"(?i)\bWEB[-\s]?Rip\b").unwrap()    // Couvre WEBRip et WEB-Rip
+    InnerRegex::new(r"(?i)\bWEB[-\s]?(?:DL)?Rip\b").unwrap()    // Couvre WEBRip, WEB-Rip et WEB-DLRip
 );
 pub static SRC_BLURAY: Lazy<InnerRegex> = Lazy::new(||
-    InnerRegex::new(r"(?i)\bBlu[-\s]?Ray\b").unwrap()    // Couvre BluRay, Blu-Ray, Blu Ray
+    InnerRegex::new(r"(?i)\bBlu[-\s]?Ray\b|\bBDMV\b|\bBD(?:25|50|66|100)\b").unwrap()    // BluRay, Blu-Ray, Blu Ray et disques complets
 );
 pub static SRC_BDRIP: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)\bBD[-\s]?Rip\b").unwrap()
@@ -99,8 +111,64 @@ pub static SRC_WEB: Lazy<InnerRegex> = Lazy::new(||
 /// Remux : score 11 pour l'emporter sur BluRay (`Film.BluRay.REMUX` → « Remux »).
 /// Pour obtenir « BluRay Remux », il suffit de changer `label` dans `BUILTIN_SOURCES`.
 pub static SRC_REMUX: Lazy<InnerRegex> = Lazy::new(||
-    InnerRegex::new(r"(?i)\bRemux\b").unwrap()
+    InnerRegex::new(r"(?i)\b(?:(?:BD|UHD|DVD|WEB)[-\s]?)?Remux\b").unwrap()
 );
+
+/// DCP (Digital Cinema Package, copie de cinéma) et DCPRip. Score 11 : plus précis
+/// qu'un `WEB` ou `BluRay` présent dans le même nom.
+pub static SRC_DCP: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bDCP(?:[-.\s]?Rip)?\b").unwrap()
+);
+
+// Captations, diffusions et supports plus rares.
+pub static SRC_UHDRIP: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bUHD[-\s]?Rip\b").unwrap()
+);
+pub static SRC_HDTVRIP: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bHDTV[-\s]?Rip\b").unwrap()
+);
+pub static SRC_UHDTV: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bUHDTV\b").unwrap()
+);
+pub static SRC_VODRIP: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bVOD[-\s]?Rip\b").unwrap()
+);
+pub static SRC_WEBCAP: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bWEB[-\s]?Cap\b").unwrap()
+);
+pub static SRC_TVRIP: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bTV[-\s]?Rip\b").unwrap()
+);
+pub static SRC_PDTV: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bPDTV\b").unwrap()
+);
+pub static SRC_SATRIP: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bSAT[-\s]?Rip\b").unwrap()
+);
+pub static SRC_HDDVD: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bHDDVD(?:[-\s]?Rip)?\b").unwrap()
+);
+pub static SRC_LASERDISC: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bLaserDisc\b|\bLD[-\s]?Rip\b").unwrap()
+);
+pub static SRC_VHSRIP: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bVHS[-\s]?Rip\b").unwrap()
+);
+pub static SRC_SCR: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\b(?:DVD|BD|WEB)[-\s]?SCR(?:EENER)?\b").unwrap()
+);
+pub static SRC_TELECINE: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bTelecine\b|\bHD[-\s]?TC\b").unwrap()
+);
+pub static SRC_TELESYNC: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bTelesync\b|\bHD[-\s]?TS\b").unwrap()
+);
+pub static SRC_CAMRIP: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bCAM[-\s]?Rip\b|\bHD[-\s]?CAM\b").unwrap()
+);
+/// « DVD », « DVD5 », « DVD9 » et « Screener » : mots courants, lus seulement dans la zone technique.
+pub static SRC_DVD: Lazy<InnerRegex> = Lazy::new(|| tail_pattern("DVD[59]?"));
+pub static SRC_SCREENER: Lazy<InnerRegex> = Lazy::new(|| tail_pattern("Screener"));
 
 // ── Sources : table intégrée + sources personnalisées ─────────────────────
 //
@@ -123,6 +191,8 @@ pub struct BuiltinSource {
     /// `true` si la source, placée après l'année, signale un millésime de série
     /// (remplace les tests en dur de `looks_technical`).
     pub year_hint: bool,
+    /// `true` : lue seulement dans la zone technique du nom (voir `take_tail_tags`).
+    pub tail: bool,
     re: &'static Lazy<InnerRegex>,
 }
 
@@ -135,18 +205,37 @@ pub const CUSTOM_SOURCE_SCORE: i32 = 7;
 
 /// Table intégrée, dans l'ordre historique de `strip_sources`.
 pub static BUILTIN_SOURCES: &[BuiltinSource] = &[
-    BuiltinSource { label: "Remux",  score: 11, aliases: &["REMUX"],                       year_hint: false, re: &SRC_REMUX },
-    BuiltinSource { label: "WEB-DL", score: 10, aliases: &["WEB-DL", "WEBDL", "WEB DL"],   year_hint: true,  re: &SRC_WEBDL },
-    BuiltinSource { label: "WEBRip", score: 9,  aliases: &["WEBRip", "WEB-Rip"],           year_hint: true,  re: &SRC_WEBRIP },
-    BuiltinSource { label: "BluRay", score: 10, aliases: &["BluRay", "Blu-Ray", "Blu Ray"], year_hint: true,  re: &SRC_BLURAY },
-    BuiltinSource { label: "BDRip",  score: 8,  aliases: &["BDRip", "BD-Rip"],             year_hint: false, re: &SRC_BDRIP },
-    BuiltinSource { label: "BRRip",  score: 7,  aliases: &["BRRip", "BR-Rip"],             year_hint: false, re: &SRC_BRRIP },
-    BuiltinSource { label: "HDTV",   score: 6,  aliases: &["HDTV"],                        year_hint: false, re: &SRC_HDTV },
-    BuiltinSource { label: "DVDRip", score: 5,  aliases: &["DVDRip", "DVD-Rip"],           year_hint: false, re: &SRC_DVDRIP },
-    BuiltinSource { label: "HDRip",  score: 5,  aliases: &["HDRip", "HD-Rip"],             year_hint: false, re: &SRC_HDRIP },
+    BuiltinSource { label: "Remux",  score: 11, aliases: &["REMUX", "BDRemux"],                       year_hint: false, tail: false, re: &SRC_REMUX },
+    BuiltinSource { label: "DCP",    score: 11, aliases: &["DCP", "DCPRip", "DCP-Rip"],    year_hint: true,  tail: false, re: &SRC_DCP },
+    BuiltinSource { label: "WEB-DL", score: 10, aliases: &["WEB-DL", "WEBDL", "WEB DL"],   year_hint: true,  tail: false, re: &SRC_WEBDL },
+    BuiltinSource { label: "WEBRip", score: 9,  aliases: &["WEBRip", "WEB-Rip", "WEB-DLRip"],           year_hint: true,  tail: false, re: &SRC_WEBRIP },
+    BuiltinSource { label: "BluRay", score: 10, aliases: &["BluRay", "Blu-Ray", "Blu Ray", "BDMV", "BD50"], year_hint: true,  tail: false, re: &SRC_BLURAY },
+    BuiltinSource { label: "BDRip",  score: 8,  aliases: &["BDRip", "BD-Rip"],             year_hint: false, tail: false, re: &SRC_BDRIP },
+    BuiltinSource { label: "BRRip",  score: 7,  aliases: &["BRRip", "BR-Rip"],             year_hint: false, tail: false, re: &SRC_BRRIP },
+    BuiltinSource { label: "HDTV",   score: 6,  aliases: &["HDTV"],                        year_hint: false, tail: false, re: &SRC_HDTV },
+    BuiltinSource { label: "DVDRip", score: 5,  aliases: &["DVDRip", "DVD-Rip"],           year_hint: false, tail: false, re: &SRC_DVDRIP },
+    BuiltinSource { label: "HDRip",  score: 5,  aliases: &["HDRip", "HD-Rip"],             year_hint: false, tail: false, re: &SRC_HDRIP },
+    BuiltinSource { label: "UHDRip", score: 8, aliases: &["UHDRip"], year_hint: true, tail: false, re: &SRC_UHDRIP },
+    BuiltinSource { label: "HDTV", score: 6, aliases: &["HDTVRip"], year_hint: true, tail: false, re: &SRC_HDTVRIP },
+    BuiltinSource { label: "UHDTV", score: 6, aliases: &["UHDTV"], year_hint: true, tail: false, re: &SRC_UHDTV },
+    BuiltinSource { label: "VODRip", score: 6, aliases: &["VODRip"], year_hint: true, tail: false, re: &SRC_VODRIP },
+    BuiltinSource { label: "WEBCap", score: 6, aliases: &["WEBCap"], year_hint: true, tail: false, re: &SRC_WEBCAP },
+    BuiltinSource { label: "TVRip", score: 5, aliases: &["TVRip"], year_hint: true, tail: false, re: &SRC_TVRIP },
+    BuiltinSource { label: "PDTV", score: 5, aliases: &["PDTV"], year_hint: true, tail: false, re: &SRC_PDTV },
+    BuiltinSource { label: "SATRip", score: 5, aliases: &["SATRip"], year_hint: true, tail: false, re: &SRC_SATRIP },
+    BuiltinSource { label: "HDDVD", score: 8, aliases: &["HDDVD"], year_hint: true, tail: false, re: &SRC_HDDVD },
+    BuiltinSource { label: "LaserDisc", score: 5, aliases: &["LaserDisc", "LDRip"], year_hint: true, tail: false, re: &SRC_LASERDISC },
+    BuiltinSource { label: "VHSRip", score: 5, aliases: &["VHSRip"], year_hint: true, tail: false, re: &SRC_VHSRIP },
+    BuiltinSource { label: "Screener", score: 5, aliases: &["DVDSCR", "BDSCR", "WEBSCR"], year_hint: true, tail: false, re: &SRC_SCR },
+    BuiltinSource { label: "Telecine", score: 5, aliases: &["Telecine", "HDTC"], year_hint: true, tail: false, re: &SRC_TELECINE },
+    BuiltinSource { label: "Telesync", score: 5, aliases: &["Telesync", "HDTS"], year_hint: true, tail: false, re: &SRC_TELESYNC },
+    BuiltinSource { label: "CAMRip", score: 5, aliases: &["CAMRip", "HDCAM"], year_hint: true, tail: false, re: &SRC_CAMRIP },
+    // Zone technique seulement (voir `take_tail_tags`).
+    BuiltinSource { label: "DVD", score: 5, aliases: &["DVD", "DVD5", "DVD9"], year_hint: true, tail: true, re: &SRC_DVD },
+    BuiltinSource { label: "Screener", score: 5, aliases: &["Screener"], year_hint: true, tail: true, re: &SRC_SCREENER },
     // Génériques : toujours en dernier.
-    BuiltinSource { label: "BluRay", score: 4,  aliases: &["BD"],                          year_hint: false, re: &SRC_BD },
-    BuiltinSource { label: "WEB",    score: 4,  aliases: &["WEB"],                         year_hint: true,  re: &SRC_WEB },
+    BuiltinSource { label: "BluRay", score: 4,  aliases: &["BD"],                          year_hint: false, tail: false, re: &SRC_BD },
+    BuiltinSource { label: "WEB",    score: 4,  aliases: &["WEB"],                         year_hint: true,  tail: false, re: &SRC_WEB },
 ];
 
 /// Contenu éditable d'une source personnalisée (format de `sources.json`).
@@ -427,7 +516,7 @@ pub fn detect_source(text: &str) -> String {
     let extra = EXTRA_ALIASES.read().unwrap_or_else(|e| e.into_inner());
     let mut best: (String, i32) = (String::new(), 0);
     for s in BUILTIN_SOURCES {
-        if s.score <= best.1 || disabled.contains(&s.label.to_lowercase()) {
+        if s.tail || s.score <= best.1 || disabled.contains(&s.label.to_lowercase()) {
             continue;
         }
         if builtin_hit(s, text, &extra) {
@@ -449,7 +538,7 @@ fn strip_builtin(
     extra: &BTreeMap<String, Vec<ExtraAlias>>,
 ) {
     let key = s.label.to_lowercase();
-    if disabled.contains(&key) {
+    if s.tail || disabled.contains(&key) {
         return;
     }
     let next = s.re.replace_all(&*out, " ").into_owned();
@@ -521,7 +610,7 @@ pub fn has_source_hint(text: &str) -> bool {
 /// Le suffix `(?:[^A-Za-z0-9]|$)` empêche de matcher "HDR" dans "HDRip".
 pub static HDR: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(
-        r"(?i)\b(HDR10\+|HDR10|HLG|DV|DoVi|Dolby[\s.]?Vision|HDR|SDR)(?:[^A-Za-z0-9]|$)"
+        r"(?i)\b(HDR10\+|HDR10Plus|HDR10P|HDR10|HLG|DV|DoVi|Dolby[\s.]?Vision|HDR|SDR)(?:[^A-Za-z0-9]|$)"
     ).unwrap()
 );
 
@@ -563,7 +652,7 @@ pub fn normalize_hdr_tags(name: &str) -> String {
         let up = raw.to_uppercase().replace([' ', '.'], "");
         match up.as_str() {
             "DV" | "DOVI" | "DOLBYVISION" => has_dv     = true,
-            "HDR10+"                       => has_hdr10p = true,
+            "HDR10+" | "HDR10PLUS" | "HDR10P" => has_hdr10p = true,
             "HDR10"                        => has_hdr10  = true,
             "HLG"                          => has_hlg    = true,
             "HDR"                          => has_hdr    = true,
@@ -590,9 +679,129 @@ pub fn normalize_hdr_tags(name: &str) -> String {
 
 pub static EDITION: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(
-        r"(?i)\b(Extended(?:[.\s]Cut)?|Director[s']?(?:[.\s]Cut)?|IMAX|Theatrical|Unrated|REMASTERED|Criterion|Anniversary(?:[.\s]Edition)?)\b"
+        concat!(
+            r"(?i)\b(Extended(?:[.\s](?:Cut|Edition|Version))?",
+            r"|Director(?:['’]s|s['’]?|')?(?:[.\s]Cut)?",
+            r"|IMAX(?:[.\s](?:Enhanced|Edition))?",
+            r"|Theatrical(?:[.\s](?:Cut|Edition|Version))?",
+            r"|Unrated(?:[.\s](?:Cut|Edition|Version))?",
+            r"|REMASTERED(?:[.\s]Edition)?",
+            r"|Criterion(?:[.\s](?:Collection|Edition))?",
+            r"|Anniversary(?:[.\s]Edition)?",
+            r"|Ultimate[.\s](?:Cut|Edition)",
+            r"|(?:Special|Deluxe|Collector(?:['’]?s)?)[.\s]Edition",
+            r"|Open[.\s]Matte|Version[.\s](?:Longue|Restaur[ée]e)",
+            r"|Uncensored|Non[.\s-]Censur[ée]e?)\b",
+        )
     ).unwrap()
 );
+
+/// Éditions qui sont aussi des mots de titre (« Uncut Gems », « The Final Cut ») :
+/// lues seulement dans la zone technique.
+static TAIL_EDITION: Lazy<InnerRegex> = Lazy::new(||
+    tail_pattern(r"Uncut|Final[\s._]Cut|Redux|Restored")
+);
+/// Relief, avec sa disposition éventuelle (« 3D.Half-SBS », « HSBS », « HOU »).
+static TAIL_3D: Lazy<InnerRegex> = Lazy::new(||
+    tail_pattern(r"3D(?:[\s._-]?(?:H(?:alf)?[\s._-]?|Full[\s._-]?)?(?:SBS|OU|TAB))?|H(?:alf)?-?SBS|H(?:alf)?-?OU")
+);
+
+// ── Zone technique ───────────────────────────────────────────────────────
+//
+// Partie du nom qui suit l'année du film ou la résolution. Un titre n'y figure
+// jamais : des mots courants (« Complete », « Paramount », « Uncut »…) peuvent
+// donc y être lus comme des tags sans risque pour le titre.
+
+/// Motif d'un tag de zone technique. Jamais juste après un tiret : ce serait le
+/// groupe de release (« x264-STARZ »).
+fn tail_pattern(body: &str) -> InnerRegex {
+    InnerRegex::new(&format!(r"(?i)(^|[\s._\[(])({body})($|[\s._\])-])")).unwrap()
+}
+
+/// Ce que la zone technique a donné.
+#[derive(Default, Debug)]
+pub struct TailTags {
+    pub source: String,
+    pub provider: String,
+    pub edition: String,
+}
+
+/// Lit puis retire de `tail` (zone technique seulement) les sources, plateformes,
+/// éditions et tags réservés à cette zone. Les éléments désactivés restent.
+pub fn take_tail_tags(tail: &str) -> (String, TailTags) {
+    let mut out = tail.to_string();
+    let mut found = TailTags::default();
+    let strip = |text: &str, re: &InnerRegex| re.replace_all(text, "${1} ${3}").into_owned();
+
+    // Une source plus précise (DVDRip, Remux…) l'emporte sur « DVD ».
+    if detect_source(&out.replace(['.', '_'], " ")).is_empty() {
+        let disabled = DISABLED_SOURCES.read().unwrap_or_else(|e| e.into_inner());
+        for s in BUILTIN_SOURCES.iter().filter(|s| s.tail && !disabled.contains(&s.label.to_lowercase())) {
+            if s.re.is_match(&out) {
+                found.source = s.label.to_string();
+                out = strip(&out, s.re);
+                break;
+            }
+        }
+    }
+    {
+        let disabled = DISABLED_PROVIDERS.read().unwrap_or_else(|e| e.into_inner());
+        for (name, re) in TAIL_PROVIDER_NAMES.iter().zip(TAIL_PROVIDERS.iter()) {
+            if !disabled.contains(&name.to_lowercase()) && re.is_match(&out) {
+                if found.provider.is_empty() {
+                    found.provider = name.to_string();
+                }
+                out = strip(&out, re);
+            }
+        }
+    }
+    let mut editions: Vec<String> = Vec::new();
+    if let Some(c) = TAIL_EDITION.captures(&out) {
+        editions.push(c[2].replace(['.', '_'], " "));
+        out = strip(&out, &TAIL_EDITION);
+    }
+    if TAIL_3D.is_match(&out) {
+        editions.push("3D".into());
+        out = strip(&out, &TAIL_3D);
+    }
+    found.edition = editions.join(" ");
+    {
+        let disabled = DISABLED_TECH_TAGS.read().unwrap_or_else(|e| e.into_inner());
+        for (name, re) in TAIL_TECH_TAG_NAMES.iter().zip(TAIL_TECH_TAGS.iter()) {
+            if !disabled.contains(&name.to_lowercase()) {
+                out = strip(&out, re);
+            }
+        }
+    }
+    (out, found)
+}
+
+/// Plateformes lues seulement dans la zone technique (noms courants ou récents).
+pub const TAIL_PROVIDER_NAMES: &[&str] = &[
+    "HBO", "NETFLIX", "CRUNCHYROLL", "DISNEY+", "APPLETV", "PARAMOUNT+", "PARAMOUNT",
+    "CANAL+", "CANALPLUS", "MYCANAL", "OCS", "SALTO", "TF1", "6PLAY", "FRTV", "MUBI",
+    "BBC", "ITV", "STARZ", "STZ", "SYFY", "ROKU", "TUBI", "SKST", "RKTN",
+    "VIKI", "IQIYI", "WETV", "KOCOWA", "BILIBILI", "BILI", "FUNI", "KNPY", "U-NEXT",
+];
+static TAIL_PROVIDERS: Lazy<Vec<InnerRegex>> = Lazy::new(||
+    TAIL_PROVIDER_NAMES.iter().map(|n| tail_pattern(&regex::escape(n))).collect()
+);
+
+/// Mentions de version qui sont aussi des mots de titre.
+pub const TAIL_TECH_TAG_NAMES: &[&str] = &["COMPLETE", "INTEGRALE", "CUSTOM", "SUBBED", "DUBBED"];
+static TAIL_TECH_TAGS: Lazy<Vec<InnerRegex>> = Lazy::new(||
+    TAIL_TECH_TAG_NAMES.iter().map(|n| tail_pattern(n)).collect()
+);
+
+/// `true` si ce tag n'est retiré que dans la zone technique : l'utilisateur peut
+/// alors l'ajouter aux siens pour le retirer partout.
+pub fn is_tail_tech_tag(name: &str) -> bool {
+    TAIL_TECH_TAG_NAMES.iter().any(|t| t.eq_ignore_ascii_case(name))
+}
+/// Même chose pour une plateforme.
+pub fn is_tail_provider(name: &str) -> bool {
+    TAIL_PROVIDER_NAMES.iter().any(|t| t.eq_ignore_ascii_case(name))
+}
 
 // ── Année ────────────────────────────────────────────────────────────────
 // FIX : couverture étendue jusqu'à 2099 (au lieu de 2029 dans l'original)
@@ -688,13 +897,13 @@ pub fn normalize_provider(raw: &str) -> Result<String, String> {
 /// `true` si `name` existe déjà (insensible à la casse) dans la liste
 /// intégrée ou parmi les providers personnalisés.
 pub fn is_provider_known(name: &str) -> bool {
-    is_builtin_provider(name)
+    (is_builtin_provider(name) && !is_tail_provider(name))
         || custom_provider_names().iter().any(|t| t.to_lowercase() == name.to_lowercase())
 }
 
 /// `true` si `name` fait partie de la liste intégrée (insensible à la casse).
 pub fn is_builtin_provider(name: &str) -> bool {
-    BUILTIN_PROVIDER_NAMES.iter().any(|t| t.eq_ignore_ascii_case(name))
+    BUILTIN_PROVIDER_NAMES.iter().any(|t| t.eq_ignore_ascii_case(name)) || is_tail_provider(name)
 }
 
 fn custom_provider_pattern(name: &str) -> Option<InnerRegex> {
@@ -721,7 +930,7 @@ pub fn set_custom_providers(names: &[String]) {
     for raw in names {
         let Ok(name) = normalize_provider(raw) else { continue };
         let lower = name.to_lowercase();
-        let dup = is_builtin_provider(&name)
+        let dup = (is_builtin_provider(&name) && !is_tail_provider(&name))
             || out.iter().any(|t| t.name.to_lowercase() == lower);
         if dup { continue; }
         let Some(pattern) = custom_provider_pattern(&name) else { continue };
@@ -748,7 +957,7 @@ pub fn set_disabled_providers(names: &[String]) {
     let set: HashSet<String> = names
         .iter()
         .map(|n| n.trim().to_lowercase())
-        .filter(|n| BUILTIN_PROVIDER_NAMES.iter().any(|t| t.to_lowercase() == *n))
+        .filter(|n| is_builtin_provider(n))
         .collect();
     *DISABLED_PROVIDERS.write().unwrap_or_else(|e| e.into_inner()) = set;
 }
@@ -810,7 +1019,7 @@ pub static AUDIO_DD: Lazy<InnerRegex> = Lazy::new(||
 );
 /// DTS et ses variantes (DTS-HD, DTS-MA, DTS:X)
 pub static AUDIO_DTS: Lazy<InnerRegex> = Lazy::new(||
-    InnerRegex::new(r"(?i)\bDTS(?:[-:\s]?(?:HD|MA|X))?\b").unwrap()
+    InnerRegex::new(r"(?i)\bDTS(?:[-:\s]?(?:HD|MA|X))?(?:[-\s](?:HRA|HR))?\b").unwrap()
 );
 
 /// Codec audio COMPLET + canaux éventuels, à retirer AVANT la détection
@@ -822,10 +1031,10 @@ pub static AUDIO_DTS: Lazy<InnerRegex> = Lazy::new(||
 pub static AUDIO_FULL: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(concat!(
         r"(?i)\b(?:HE-?AAC|AAC|ACC|E-?AC-?3|EAC3|AC-?3|TrueHD",
-        r"|DTS(?:-?HD)?(?:[ -]?MA)?(?:-?X)?)\b",
+        r"|DTS(?:-?HD)?(?:[ -]?(?:MA|HRA|HR))?(?:-?X)?)\b",
         r"(?:[ ._]?Atmos\b)?(?:[ ._]?[1-9][ ._][0-9]\b)?",
-        r"|\b(?:FLAC|OPUS|MP[23])[ ._]?[1-9][ ._][0-9]\b",
-        r"|\bDDP?\+?[ ._]?[1-9][ ._][0-9]\b",
+        r"|\b(?:FLAC|OPUS|MP[23]|L?PCM|AC-?4)[ ._]?[1-9][ ._][0-9]\b",
+        r"|\bDDP?A?\+?[ ._]?[1-9][ ._][0-9]\b",
         r"|\bDDP?\+",
     )).unwrap()
 );
@@ -834,6 +1043,15 @@ pub static AUDIO_FULL: Lazy<InnerRegex> = Lazy::new(||
 /// une résolution. À retirer avant RESOLUTION (sinon `\bHD\b` → 720P).
 pub static HDLIGHT: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)\bHD[ ._-]?Light\b").unwrap()
+);
+
+/// Versions allégées : le mot « Light » part, la source ou la résolution reste (« 4KLight » → « 4K »).
+pub static LIGHT_SUFFIX: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\b(4K|UHD|WEB|BluRay)[._-]?Light\b").unwrap()
+);
+/// « mHD » / « microHD » : casse exacte pour mHD, trop court sinon.
+pub static MINI_HD: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"\b(?:mHD|(?i:microHD))\b").unwrap()
 );
 
 /// Numéro d'épisode en fin de nom précédé d'un tiret explicite (" - 12").
@@ -932,20 +1150,20 @@ pub const BUILTIN_TECH_TAG_NAMES: &[&str] = &[
     // Langue / multi
     "MULTI", "MULTi", "MULTi4", "MULTi9", "Multi4", "Multi9",
     "VOSTFR", "VOSTKR", "VOSTCH", "VFF", "VFQ", "FRENCH", "TRUEFRENCH",
-    "SUBFRENCH", "SUBFR", "VO", "VF", "VF2", "VFi",
+    "SUBFRENCH", "SUBFR", "VOSTA", "VOST", "FASTSUB", "SUBFORCED", "Dual Audio", "Dual-Audio", "VO", "VF", "VF2", "VFi",
     // Codecs vidéo
     "x264", "x265", "H265", "H264", "H.264", "H.265",
     "HEVC", "AVC", "AV1", "VP9", "VC-1", "XviD", "DivX",
-    "H 264", "H 265",
+    "H 264", "H 265", "x266", "H266", "H.266", "H 266", "VVC", "VC1", "MPEG2", "MPEG-2",
     // Profondeur colorimétrique
-    "10BIT", "10bit", "10bits", "8bit",
+    "10BIT", "10bit", "10bits", "8bit", "12bit", "12bits", "Hi10P",
     // Codecs audio
     "E-AC-3", "EAC3", "TrueHD", "Atmos", "Dolby Atmos", "Dolby",
-    "FLAC", "OPUS", "MP3", "MP2", "AC3", "AAC",
+    "FLAC", "LPCM", "PCM", "AC4", "AC-4", "OPUS", "MP3", "MP2", "AC3", "AAC",
     // Canaux audio (isolés après suppression des codecs)
     "5 1", "7 1", "2 0",
     // Méta release
-    "REPACK", "PROPER", "RERIP", "REMUX", "INTERNAL",
+    "REPACK", "REPACK2", "PROPER", "PROPER2", "READNFO", "NFOFIX", "DIRFIX", "60fps", "HFR", "RERIP", "REMUX", "INTERNAL",
     "FANSUB",
     // NOTE : "END" et "Special" intentionnellement absents —
     // ce sont des mots communs présents dans des titres légitimes
@@ -1022,13 +1240,13 @@ pub fn normalize_tech_tag(raw: &str) -> Result<String, String> {
 /// `true` si `name` existe déjà (insensible à la casse) dans la liste
 /// intégrée ou parmi les tags personnalisés.
 pub fn is_tech_tag_known(name: &str) -> bool {
-    is_builtin_tech_tag(name)
+    (is_builtin_tech_tag(name) && !is_tail_tech_tag(name))
         || custom_tech_tag_names().iter().any(|t| t.to_lowercase() == name.to_lowercase())
 }
 
 /// `true` si `name` fait partie de la liste intégrée (insensible à la casse).
 pub fn is_builtin_tech_tag(name: &str) -> bool {
-    BUILTIN_TECH_TAG_NAMES.iter().any(|t| t.eq_ignore_ascii_case(name))
+    BUILTIN_TECH_TAG_NAMES.iter().any(|t| t.eq_ignore_ascii_case(name)) || is_tail_tech_tag(name)
 }
 
 /// Compile le motif d'un tag personnalisé.
@@ -1070,7 +1288,7 @@ pub fn set_custom_tech_tags(names: &[String]) {
     for raw in names {
         let Ok(name) = normalize_tech_tag(raw) else { continue };
         let lower = name.to_lowercase();
-        let dup = is_builtin_tech_tag(&name)
+        let dup = (is_builtin_tech_tag(&name) && !is_tail_tech_tag(&name))
             || out.iter().any(|t| t.name.to_lowercase() == lower);
         if dup { continue; }
         let Some(pattern) = custom_tech_tag_pattern(&name) else { continue };
@@ -1098,7 +1316,7 @@ pub fn set_disabled_tech_tags(names: &[String]) {
     let set: HashSet<String> = names
         .iter()
         .map(|n| n.trim().to_lowercase())
-        .filter(|n| BUILTIN_TECH_TAG_NAMES.iter().any(|t| t.to_lowercase() == *n))
+        .filter(|n| is_builtin_tech_tag(n))
         .collect();
     *DISABLED_TECH_TAGS.write().unwrap_or_else(|e| e.into_inner()) = set;
 }

@@ -19,6 +19,6 @@ describe("modifiedSettings", () => {
 
   it("nomme l'emplacement par espace puis section", () => {
     expect(whereOf("settings-library")).toBe("Encodage › Rangement");
-    expect(whereOf("settings-notifications")).toBe("Paramètres › Notifications");
+    expect(whereOf("settings-notifications")).toBe("Paramètres › Notifications et Windows");
   });
 });

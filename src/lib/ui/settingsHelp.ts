@@ -99,10 +99,3 @@ export const ALERT_HELP = {
     "compressée ; la réencoder n'apporterait presque rien.\n\n" +
     "Un seuil plus large signale plus de fichiers ; un seuil plus strict ne garde que les cas évidents.",
 } as const;
-
-export const FFMPEG_HELP = {
-  testEncoder:
-    "Encode une seconde de vidéo avec l'encodeur NVIDIA (hevc_nvenc ou h264_nvenc) pour vérifier que tout est prêt.\n\n" +
-    "Un échec vient presque toujours d'un pilote NVIDIA trop ancien ou absent, ou d'une carte qui ne gère pas ce codec : " +
-    "mettez le pilote à jour, puis relancez le test.",
-} as const;

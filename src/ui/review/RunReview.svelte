@@ -36,6 +36,7 @@
   import { posters } from "#lib/stores/app/posters.svelte";
   import { shortcutsStore, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { workTmdbRef } from "#lib/fileTable/posterModel";
+  import { createLiveFrame } from "#lib/encoding/liveFrame";
   import { toTimestamp } from "#lib/inspector/previewModel";
   import { toJpegDataUri } from "#lib/stores/app/thumbnails.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
@@ -172,24 +173,22 @@
   const cur = $derived<AppFile | null>(runPath ? (encoder.files.find((f) => f.path === runPath) ?? null) : null);
   let frame = $state<string | null>(null);
   let frameSec = $state(0);
+  const liveFrame = createLiveFrame(async (path, sec) => toJpegDataUri(await invoke<string>("generate_thumbnail", { path, timestamp: toTimestamp(sec) })));
+  // Valeurs simples : `cur` est un nouvel objet à chaque progression, l'effet ne doit repartir qu'au changement de fichier.
+  const framePath = $derived(cur?.path ?? null);
+  const frameDuration = $derived(cur?.duration_secs || 0);
   $effect(() => {
-    const f = cur;
-    if (!f || spoilerGuard.renderHidden) { frame = null; return; }
-    let alive = true;
-    let busy = false;
-    const grab = async () => {
-      if (busy || !alive) return;
-      busy = true;
-      const sec = Math.max(1, Math.floor((f.duration_secs || 0) * ((encoder.progress?.percent ?? 0) / 100)));
-      try {
-        const src = toJpegDataUri(await invoke<string>("generate_thumbnail", { path: f.path, timestamp: toTimestamp(sec) }));
-        if (alive) { frame = src; frameSec = sec; }
-      } catch { /* aperçu indisponible : l'image précédente reste */ }
-      busy = false;
-    };
-    void grab();
-    const id = setInterval(() => void grab(), 10_000);
-    return () => { alive = false; clearInterval(id); };
+    const path = framePath;
+    const duration = frameDuration;
+    if (!path || spoilerGuard.renderHidden) { frame = null; return; }
+    // `untrack` : la première demande lit la progression tout de suite. Suivie, elle relançait l'effet, donc un FFmpeg, à
+    // chaque progression (ALE-174).
+    untrack(() => liveFrame.start({
+      path,
+      second: () => Math.max(1, Math.floor(duration * ((encoder.progress?.percent ?? 0) / 100))),
+      onFrame: (src, sec) => { frame = src; frameSec = sec; },
+    }));
+    return () => liveFrame.stop();
   });
   // Anti-spoil : aperçu masqué → affiche TMDB de l'œuvre si détectée, sinon pas d'image.
   const coverRef = $derived(cur ? workTmdbRef([cur]) : null);

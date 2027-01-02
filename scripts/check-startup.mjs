@@ -10,7 +10,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 const TIMEOUT_MS = 90_000;
 const exe = resolve(process.argv[2] ?? "src-tauri/target/release/rencodex.exe");
@@ -53,6 +53,13 @@ const dir = mkdtempSync(join(tmpdir(), "rencodex-startup-"));
 const config = join(dir, "config");
 const errorLog = join(config, "startup-error.log");
 const port = await freePort();
+const debugArg = `--remote-debugging-port=${port}`;
+// Sur GitHub, tout tourne en administrateur, et WebView2 ignore alors les variables WEBVIEW2_* : seule une stratégie
+// machine est acceptée. Jamais écrite ailleurs, pour ne pas toucher au registre du PC qui lance ce script.
+if (process.env.GITHUB_ACTIONS) {
+  const key = "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments";
+  execFileSync("reg", ["add", key, "/v", basename(exe), "/t", "REG_SZ", "/d", debugArg, "/f"], { stdio: "inherit" });
+}
 const started = Date.now();
 const app = spawn(exe, [], {
   stdio: "inherit",
@@ -60,7 +67,7 @@ const app = spawn(exe, [], {
     ...process.env,
     RENCODEX_CONFIG_DIR: config,
     WEBVIEW2_USER_DATA_FOLDER: join(dir, "webview"),
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: debugArg,
   },
 });
 let ended = null;

@@ -78,7 +78,7 @@ export function readPresetFile(raw: unknown, makeId: () => string = () => `enc_c
     return {
       ok: false,
       error: looksLikeConfig
-        ? "Ce fichier est une configuration complète, pas un préréglage seul — utilisez Paramètres › Sauvegardes › Importer une configuration."
+        ? "Ce fichier est une configuration complète, pas un préréglage seul — utilisez Paramètres › Sauvegardes et réinitialisation › Autre PC."
         : "Fichier invalide — ce n'est pas un préréglage RencodeX.",
     };
   }

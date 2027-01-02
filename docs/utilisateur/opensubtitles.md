@@ -14,9 +14,9 @@ RenCodeX peut chercher un sous-titre sur OpenSubtitles, le télécharger, le **c
 
 ## 2. Activer la recherche
 
-**Paramètres › OpenSubtitles**, panneau **Compte** : collez la clé, renseignez votre identifiant et votre mot de passe OpenSubtitles (nécessaires au téléchargement), puis cliquez sur **Tester la connexion**, en haut de la page. Activez l'interrupteur du panneau **Recherche en ligne**, puis **Enregistrer** en bas de la page. La clé et le mot de passe sont chiffrés sur votre machine et ne sont jamais exportés.
+**Paramètres › OpenSubtitles**, panneau **Compte** : collez la clé, renseignez votre identifiant et votre mot de passe OpenSubtitles (nécessaires au téléchargement), puis cliquez sur **Tester la connexion**, en haut de la page. Choisissez **Activée**, à côté, puis **Enregistrer** en bas. La clé et le mot de passe sont chiffrés sur votre machine et ne sont jamais exportés.
 
-Le panneau **Recherche en ligne** donne aussi les téléchargements restants, et le panneau **Langues** les langues demandées, avec leur ordre de préférence. L'en-tête dit si la recherche est active et ce qui manque sinon. La barre du bas indique si tout est enregistré ; **Annuler** revient aux réglages enregistrés.
+Le panneau **Compte** donne aussi les téléchargements restants, et le panneau **Langues demandées** les langues, avec leur ordre de préférence. L'en-tête dit si la recherche est active et ce qui manque sinon. La barre du bas indique si tout est enregistré ; **Annuler** revient aux réglages enregistrés.
 
 `[capture: Paramètres › OpenSubtitles]`
 
@@ -27,7 +27,7 @@ Comme pour Détection et Bot Discord, « OpenSubtitles » est un sous-menu du me
 - l'état (Activée, Incomplète ou Désactivée) et la case **Activer la recherche OpenSubtitles**, enregistrée tout de suite ;
 - **Identifiants ▸** : présence de la clé API, identifiant, présence du mot de passe (jamais leur valeur), **Saisir / Modifier les identifiants…** (ouvre la page sur le panneau Compte, car il faut les taper) et **Tester la connexion** avec son résultat ;
 - **Quota ▸** : téléchargements restants et **Actualiser le quota** (une requête réseau, seulement quand vous le demandez) ;
-- **Langues préférées ▸** : une case par langue, enregistrée tout de suite, l'ordre de préférence rappelé et **Changer l'ordre…** (ouvre la page sur le panneau Langues) ;
+- **Langues préférées ▸** : une case par langue, enregistrée tout de suite, l'ordre de préférence rappelé et **Changer l'ordre…** (ouvre la page sur le panneau Langues demandées) ;
 - **Ouvrir OpenSubtitles…** : la fenêtre complète.
 
 Une saisie en cours dans la fenêtre (clé, mot de passe, identifiant) n'est jamais effacée par une action du menu. **Supprimer les identifiants** n'y figure pas volontairement : cette action demande une confirmation et reste dans le panneau Compte.

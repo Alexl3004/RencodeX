@@ -1,46 +1,40 @@
 <!--
   SettingsHomeWindow.svelte — Paramètres › Vue d'ensemble : en-tête d'état (tout est prêt, ou ce qui demande une action),
-  puis trois panneaux.
-    État : une ligne par outil ou service (détail, état, action rapide) ; un clic ouvre sa page.
+  puis deux panneaux.
+    Outils et services : une ligne par outil ou service (détail, état, action rapide) ; un clic ouvre sa page.
     Réglages modifiés : ce qui diffère des valeurs d'origine (modifiedSettings) ; un clic ouvre la section sur la ligne,
       « Rétablir » passe par les mêmes setters que la section.
-    En bref : les autres sections résumées, et le clic droit de l'Explorateur.
   Lecture seule sur les stores ; à l'ouverture, ne relance que les lectures que les pages concernées lancent déjà à leur
   montage (binaire FFmpeg, cache TMDB, quota OpenSubtitles, sauvegardes).
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ChevronRight, House } from "@lucide/svelte";
-  import { Button, Switch } from "#components/base";
-  import { explorerMenu } from "#lib/stores/app/explorerMenu.svelte";
+  import { House } from "@lucide/svelte";
+  import { Button, EmptyState } from "#components/base";
   import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
   import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
   import ServicePage from "#components/setting/service/ServicePage.svelte";
   import ServicePanel from "#components/setting/service/ServicePanel.svelte";
-  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
-  import { SPACES } from "#lib/stores/app/spacesModel";
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
   import { encoderTest, NVENC_ENCODERS } from "#lib/stores/app/encoderTest.svelte";
   import { detectionSettings as det } from "#lib/stores/prefs/detectionSettings.svelte";
-  import { formatCacheSize, formatEntries } from "#lib/stores/prefs/detectionModel";
+  import { formatCount } from "#lib/stores/prefs/detectionModel";
   import { openSubtitlesSettings as os } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
-  import { languageLabel, quotaLine } from "#lib/stores/prefs/opensubtitlesModel";
+  import { quotaLine } from "#lib/stores/prefs/opensubtitlesModel";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { createBackup, getBackupSettings, listBackups, DEFAULT_BACKUP_SETTINGS, type BackupInfo, type BackupSettings } from "#lib/stores/prefs/backup";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { theme } from "#lib/stores/appearance/theme.svelte";
-  import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
-  import { modifiedSettings, SETTING_DEFAULTS as D, type ModifiedRow, type TrackedSettingId } from "#lib/stores/app/modifiedSettings";
-  import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { modifiedSettings, TRACKED_COUNT, SETTING_DEFAULTS as D, type ModifiedRow, type TrackedSettingId } from "#lib/stores/app/modifiedSettings";
 
   type Tone = "ok" | "warn" | "error" | "off" | "busy";
   type Action = { label: string; run: () => void | Promise<void>; disabled?: boolean };
-  type StatusRow = { id: WindowId; key?: string; name: string; tone: Tone; state: string; detail: string; action?: Action };
+  type StatusRow = { id: WindowId; name: string; tone: Tone; state: string; detail: string; action?: Action };
 
   const bot = getBotConnection();
 
@@ -58,7 +52,6 @@
   }
 
   onMount(() => {
-    void explorerMenu.load();
     void cfg.load().then(() => cfg.runFfmpegCheck(cfg.form.ffmpeg_path));
     void det.load();
     void det.refreshStats();
@@ -123,12 +116,12 @@
         action: { label: "Détecter…", run: () => ffmpegSetup.open() },
       };
     }
-    return { ...base, tone: "ok", state: "Prêt", detail: [c.version, c.path].filter(Boolean).join(" · ") };
+    return { ...base, tone: "ok", state: "Prêt", detail: c.version ? `Version ${c.version}` : c.path };
   });
 
-  // Maquette L5-01 : carte « Encodeur NVENC » (test de 1 s par codec, lancé à la demande ; résultat partagé avec FFmpeg).
+  // Maquette L5-01 : ligne « Encodeurs NVIDIA » (test de 1 s par codec, lancé à la demande ; résultat partagé avec Matériel).
   const nvencRow = $derived.by((): StatusRow => {
-    const base = { id: "settings-ffmpeg" as const, key: "nvenc", name: "Encodeur NVENC" };
+    const base = { id: "settings-hardware" as const, name: "Encodeurs NVIDIA" };
     const ffOk = !!cfg.ffmpegCheck?.executable;
     const action: Action = {
       label: "Tester", run: () => encoderTest.testAll(cfg.form.ffmpeg_path),
@@ -149,34 +142,35 @@
   });
 
   const tmdbRow = $derived.by((): StatusRow => {
-    const base = { id: "settings-detection" as const, name: "TMDB" };
-    const cache = det.stats ? `${formatEntries(det.stats.entries)} en cache · ${formatCacheSize(det.stats.size_bytes)}` : "Cache non lu";
+    const base = { id: "settings-detection" as const, name: "Détection (TMDB)" };
+    const cache = det.stats ? `${formatCount(det.stats.entries)} recherche${det.stats.entries > 1 ? "s" : ""} gardée${det.stats.entries > 1 ? "s" : ""}` : "Recherches gardées non lues";
+    const toggle: Action = { label: det.enabled ? "Couper" : "Activer", run: () => det.setEnabled(!det.enabled), disabled: det.saving };
     if (!det.loaded) return { ...base, tone: "busy", state: "Lecture…", detail: "" };
-    if (det.active) return { ...base, tone: "ok", state: "Active", detail: cache };
-    if (det.enabled) return { ...base, tone: "warn", state: "Clé manquante", detail: "Aucune requête ne part tant que la clé n'est pas saisie" };
-    return { ...base, tone: "off", state: "Désactivée", detail: cache };
+    if (det.active) return { ...base, tone: "ok", state: "Active", detail: cache, action: toggle };
+    if (det.enabled) return { ...base, tone: "warn", state: "Clé manquante", detail: "Aucune requête ne part tant que la clé n'est pas saisie", action: toggle };
+    return { ...base, tone: "off", state: "Coupée", detail: `${cache}, aucune requête ne part`, action: toggle };
   });
 
   const osRow = $derived.by((): StatusRow => {
     const base = { id: "settings-opensubtitles" as const, name: "OpenSubtitles" };
     if (!os.loaded) return { ...base, tone: "busy", state: "Lecture…", detail: "" };
-    if (!os.enabled) return { ...base, tone: "off", state: "Désactivé", detail: "Recherche de sous-titres inactive" };
+    if (!os.enabled) return { ...base, tone: "off", state: "Coupé", detail: "Recherche de sous-titres inactive" };
     if (!os.configured) return { ...base, tone: "warn", state: "Incomplet", detail: "Clé API, identifiant ou mot de passe manquant" };
     const out = os.quota?.remaining === 0;
     return {
       ...base, tone: out ? "warn" : "ok", state: out ? "Quota épuisé" : "Actif",
-      detail: `Quota : ${os.quotaLoading ? "…" : quotaLine(os.quota)}`,
+      detail: os.quotaLoading ? "Lecture du quota…" : `Téléchargements restants : ${quotaLine(os.quota)}`,
       action: { label: "Actualiser", run: () => os.refreshQuota(), disabled: os.quotaLoading },
     };
   });
 
   const botRow = $derived.by((): StatusRow => {
     const base = { id: "settings-discord" as const, name: "Bot Discord" };
-    if (!bot.enabled) return { ...base, tone: "off", state: "Désactivé", detail: "Notifications et commandes Discord inactives" };
+    if (!bot.enabled) return { ...base, tone: "off", state: "Coupé", detail: "Notifications et commandes Discord inactives" };
     const name = bot.botName ?? "";
     switch (bot.status) {
       case "connected":
-        return { ...base, tone: "ok", state: "Connecté", detail: [name, bot.uptimeStr].filter(Boolean).join(" · ") };
+        return { ...base, tone: "ok", state: "Connecté", detail: bot.uptimeStr !== "—" ? `En ligne depuis ${bot.uptimeStr}` : name };
       case "connecting":
         return { ...base, tone: "busy", state: "Connexion…", detail: name };
       case "error":
@@ -198,8 +192,8 @@
     state: backupSettings.enabled ? "Automatiques" : "Manuelles",
     detail: [
       backupSettings.enabled ? freqLabel(backupSettings.intervalHours) : "",
-      latestBackup ? `dernière : ${fmtDate(latestBackup.createdAt)}` : backups ? "aucune sauvegarde" : "",
-    ].filter(Boolean).join(" · "),
+      latestBackup ? `la dernière le ${fmtDate(latestBackup.createdAt)}` : backups ? "aucune sauvegarde" : "",
+    ].filter(Boolean).join(", "),
     action: { label: "Sauvegarder", run: backupNow, disabled: backupBusy },
   }));
 
@@ -211,43 +205,17 @@
   const busy = $derived(statusRows.some((r) => r.tone === "busy"));
   const head = $derived.by(() => {
     const ready = statusRows.filter((r) => r.tone === "ok").map((r) => r.name);
-    const off = statusRows.filter((r) => r.tone === "off").map((r) => `${r.name} ${r.state.toLowerCase()}`);
+    const off = statusRows.filter((r) => r.tone === "off").map((r) => `${r.name} : ${r.state.toLowerCase()}`);
     return {
       title: todo.length ? plural(todo.length, "point à vérifier", "points à vérifier") : busy ? "Vérification en cours…" : "Tout est prêt",
-      detail: [ready.length ? `En service : ${ready.join(", ")}` : "", ...off].filter(Boolean).join(" · "),
+      detail: [ready.length ? `En service : ${ready.join(", ")}` : "", ...off].filter(Boolean).join(". "),
       color: `var(--color-${failing ? "danger" : todo.length ? "warning" : busy ? "subtext2" : "success"})`,
       alert: todo.length ? { title: `${todo[0]!.name} :`, text: [todo[0]!.state.toLowerCase(), todo[0]!.detail].filter(Boolean).join(". ") + (todo.length > 1 ? `. Aussi : ${todo.slice(1).map((r) => r.name).join(", ")}.` : "."), tone: failing ? ("danger" as const) : ("warning" as const) } : null,
     };
   });
 
-  // ── Résumés des sections ──────────────────────────────────────────────────
-  const MOTION: Record<string, string> = { full: "Complètes", reduced: "Réduites", none: "Désactivées" };
   const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
-
-  const activeThemeName = $derived(
-    appearance.allThemes.find((t) =>
-      theme.backgroundColor.toLowerCase() === t.bg && theme.accent.toLowerCase() === t.accent && theme.dark === t.dark,
-    )?.label ?? "Thème personnalisé",
-  );
-
-  const summaries = $derived.by((): Partial<Record<WindowId, string>> => {
-    const custom = Object.keys(shortcutsStore.exportOverrides()).length;
-    const notifs = [
-      encoder.nativeNotifyBatch && "fin de lot",
-      encoder.nativeNotifyFile && "chaque fichier",
-    ].filter(Boolean) as string[];
-    const codec = [appearance.codecAlert.hevc && "HEVC", appearance.codecAlert.av1 && "AV1"].filter(Boolean).join(" et ");
-    return {
-      "settings-appearance": `${activeThemeName} · interface ${appearance.uiScale} %`,
-      "settings-motion": MOTION[appearance.motion.level] ?? "",
-      "settings-shortcuts": `${plural(shortcutsStore.shortcuts.length, "raccourci", "raccourcis")}${custom ? ` · ${plural(custom, "personnalisé", "personnalisés")}` : ""}`,
-      "settings-notifications": [notifs.length ? `Windows : ${notifs.join(", ")}` : "Aucune notification Windows", codec ? `alertes ${codec}` : ""].filter(Boolean).join(" · "),
-      "settings-hardware": "Processeur, carte graphique, encodeurs et disques",
-    };
-  });
-
-  /** Sections sans ligne d'état : résumées dans « En bref ». */
-  const brief = $derived((SPACES.find((s) => s.id === "settings")?.sections ?? []).filter((s) => s.windowId in summaries));
+  const lower = (v: string) => v.charAt(0).toLowerCase() + v.slice(1);
 </script>
 
 <ServicePage label="Vue d'ensemble des paramètres">
@@ -258,47 +226,34 @@
     </ServiceHeader>
   {/snippet}
 
-  <ServiceGrid cols="third">
-    <ServicePanel title="État" note="Cliquez une ligne pour ouvrir sa page.">
+  <ServiceGrid>
+    <ServicePanel title="Outils et services" note="Cliquez une ligne pour ouvrir sa page">
       <div class="rows">
-        {#each statusRows as r (r.key ?? r.id)}
+        {#each statusRows as r (r.id)}
           <div class="row">
             {@render link(r.name, r.detail, `Ouvrir ${r.name}`, () => open(r.id))}
             <span class="state state--{r.tone}">{r.state}</span>
-            {#if r.action}<Button variant="secondary" size="sm" disabled={r.action.disabled} onclick={() => void r.action?.run()} aria-label="{r.action.label} : {r.name}">{r.action.label}</Button>{/if}
+            <span class="slot">{#if r.action}<Button variant="secondary" disabled={r.action.disabled} onclick={() => void r.action?.run()} aria-label="{r.action.label} : {r.name}">{r.action.label}</Button>{/if}</span>
           </div>
         {/each}
       </div>
     </ServicePanel>
 
-    <ServicePanel title="Réglages modifiés" note={modified.length ? `${plural(modified.length, "réglage diffère", "réglages diffèrent")} des valeurs d'origine.` : "Par rapport aux valeurs d'origine."}>
+    <ServicePanel title="Réglages modifiés" note={modified.length ? `${plural(modified.length, "réglage", "réglages")} sur les ${TRACKED_COUNT} suivis ici` : `${TRACKED_COUNT} réglages suivis ici`}>
       {#if modified.length}
         <div class="rows">
           {#each modified as r (r.id)}
             <div class="row">
-              {@render link(r.label, `${r.value}, par défaut ${r.defaultValue}`, `Ouvrir ${r.where}`, () => openAt(r))}
-              <Button variant="ghost" size="sm" onclick={() => RESET[r.id]()} title="Remettre « {r.label} » sur {r.defaultValue}">Rétablir</Button>
+              {@render link(r.label, `Actuellement ${lower(r.value)}. À l'origine : ${lower(r.defaultValue)}`, `Ouvrir ${r.where}`, () => openAt(r))}
+              <Button variant="ghost" onclick={() => RESET[r.id]()} title="Remettre « {r.label} » sur {r.defaultValue}">Rétablir</Button>
             </div>
           {/each}
         </div>
       {:else}
-        <p class="none">Aucun : tout est aux valeurs d'origine.</p>
+        <div class="none"><EmptyState variant="zone" title="Rien à signaler" description="Tout est aux valeurs d'origine." /></div>
       {/if}
     </ServicePanel>
 
-    <ServicePanel title="En bref">
-      <div class="rows">
-        {#each brief as s (s.windowId)}
-          <div class="row">
-            {@render link(s.label, summaries[s.windowId] ?? "", `Ouvrir ${s.label}`, () => open(s.windowId))}
-            <ChevronRight class="ico chev" aria-hidden="true" />
-          </div>
-        {/each}
-        <ServiceRow label="Clic droit de l'Explorateur" wrap detail="« Ouvrir avec RenCodeX » sur les vidéos et « Ajouter à RenCodeX » sur les dossiers. Sous Windows 11 : dans « Afficher plus d'options ».">
-          <Switch checked={explorerMenu.enabled} disabled={explorerMenu.busy} label="Ajouter RenCodeX au clic droit de l'Explorateur" onchange={(v) => void explorerMenu.set(v)} />
-        </ServiceRow>
-      </div>
-    </ServicePanel>
   </ServiceGrid>
 </ServicePage>
 
@@ -317,10 +272,11 @@
   .row :global(.btn-bare.home-link) { flex: 1 1 0; align-self: stretch; display: flex; flex-direction: column; align-items: stretch; justify-content: center; min-width: 0; text-align: left; font-size: var(--fs-body-lg); line-height: 1.42; color: var(--color-text); }
   .row :global(.home-link > *) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row small { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .row :global(.chev) { flex: none; color: var(--color-subtext2); }
+  /* Largeur fixe : les états restent alignés, avec ou sans bouton. */
+  .slot { flex: none; display: flex; justify-content: flex-end; width: calc(var(--ctl-h-lg) * 3 - var(--sp-3)); }
   .state { flex: none; font-size: var(--fs-sm); color: var(--color-subtext); }
   .state--ok { color: var(--color-success); }
   .state--warn { color: var(--color-warning); }
   .state--error { color: var(--color-danger); }
-  .none { margin: 0; padding: var(--sp-5) 0; font-size: var(--fs-sm); color: var(--color-subtext); }
+  .none { flex: 1 0 auto; display: grid; place-items: center; }
 </style>

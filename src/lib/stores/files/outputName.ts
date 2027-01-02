@@ -8,7 +8,7 @@ import type { AppFile, CleanedName, LangEntry, LookupState, RemoteKindResult, St
 import { tmdbNamingOf, withTmdbYear } from "../tmdbNaming";
 import type { EncodeSettings } from "../encoding/filePreset";
 import {
-  computeTag,
+  type computeTag,
   computeAudioTag,
   computeVideoCodecTag,
   buildOutputNameFromTemplate,
@@ -18,7 +18,7 @@ import {
   withDetectedResolution,
 } from "../naming";
 import type { MediaKind, NamingTemplate } from "../types";
-import { collapseByLang } from "./langTags";
+import { collapseByLang, computeLangTag, DEFAULT_LANG_TAG_MAPPING, type LangTagInput } from "./langTags";
 import { includedIndexes } from "../encoding/trackEdits";
 import type { FileTrackEdits } from "../types";
 
@@ -41,6 +41,7 @@ export interface NamingPrefs {
   sourceCase: NamingOptions["sourceCase"];
   yearFormat: NamingOptions["yearFormat"];
   webSourceFormat: NamingOptions["webSourceFormat"];
+  dcpSourceFormat: NamingOptions["dcpSourceFormat"];
   tagSeparator: NamingOptions["tagSeparator"];
   providerCase: NamingOptions["providerCase"];
   keepJapaneseVer: NamingOptions["keepJapaneseVer"];
@@ -64,6 +65,7 @@ export function buildNamingOptions(p: NamingPrefs): NamingOptions {
     sourceCase:      p.sourceCase,
     yearFormat:      p.yearFormat,
     webSourceFormat: p.webSourceFormat,
+    dcpSourceFormat: p.dcpSourceFormat,
     tagSeparator:    p.tagSeparator,
     providerCase:    p.providerCase,
     keepJapaneseVer: p.keepJapaneseVer,
@@ -172,11 +174,8 @@ export function keepVff(tag: string, filename: string | undefined): string {
   return tag === "VF" && /(?:^|[^a-z0-9])(?:VFF|TRUEFRENCH)(?=$|[^a-z0-9])/i.test(filename ?? "") ? "VFF" : tag;
 }
 
-/**
- * Nom de sortie d'un fichier d'après les réglages globaux et son préréglage propre.
- * `templates` : modèles à essayer à la place de ceux enregistrés (exemples de la page « Nom de sortie »).
- */
-export function computeFileOutputName(p: NamingPrefs, f: FileNameInput, templates: NamingTemplate = p.namingTemplates): string {
+/** Pistes gardées d'un fichier, telles que les lisent les règles de langue. */
+export function langInputOf(p: Pick<NamingPrefs, "langOrder">, f: FileNameInput): LangTagInput {
   const effAudioLangs = effectiveLangs(f.streams, f.audioOverrides, "audio",    f.regionOverrides, p.langOrder);
   let effSubLangs     = effectiveLangs(f.streams, f.subOverrides,   "subtitle", undefined,         p.langOrder);
   let selSubs         = f.selSubs;
@@ -189,8 +188,16 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput, template
       .map((l) => effSubLangs.find((e) => e.lang === l) ?? extra.find((e) => e.lang === l)!);
     selSubs = new Set([...f.selSubs, ...extLangs]);
   }
+  return { audio: effAudioLangs.filter((e) => f.selAudio.has(e.lang)), subs: effSubLangs.filter((e) => selSubs.has(e.lang)) };
+}
+
+/**
+ * Nom de sortie d'un fichier d'après les réglages globaux et son préréglage propre.
+ * `templates` : modèles à essayer à la place de ceux enregistrés (exemples de la page « Nom de sortie »).
+ */
+export function computeFileOutputName(p: NamingPrefs, f: FileNameInput, templates: NamingTemplate = p.namingTemplates): string {
   const own      = f.settings ?? p.settingsFor(f.presetId);   // = réglages globaux si pas de préréglage
-  const tag      = keepVff(computeTag(effAudioLangs, effSubLangs, f.selAudio, selSubs, p.langTagMapping), f.filename);
+  const tag      = keepVff(computeLangTag(langInputOf(p, f), p.langTagMapping ?? DEFAULT_LANG_TAG_MAPPING), f.filename);
   const audioTag = computeAudioTag(f.streams, f.selAudio, own.audioCodecRules);
   const codecTag = computeVideoCodecTag(f.streams, own.videoMode, p.codecFormat, own.videoCodec);
   const kind     = f.kind ?? detectMediaKind(f.cleaned, false);

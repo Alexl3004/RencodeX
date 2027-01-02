@@ -1,20 +1,22 @@
-<!-- BotEncoding.svelte — onglet « Encodage » : les cinq messages, le contenu de celui choisi, les salons et mentions, les commandes. -->
+<!-- BotEncoding.svelte — onglet « Encodage » : à gauche les cinq messages, leur salon et les mentions ; à droite le contenu du
+     message choisi. Les commandes à taper s'ouvrent dans une fenêtre. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, Switch } from "#components/base";
+  import { Button, Modal, Switch } from "#components/base";
   import { DISCORD_NOTIF_IDS, DISCORD_NOTIF_LABELS, discordNotifKey, type DiscordNotifId } from "#lib/stores/app/discordMenuModel";
   import { settingsConfig as cfg, type SavedConfig } from "#lib/stores/app/settingsConfig.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import NotifRow from "../NotifRow.svelte";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
   import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import BotChannels from "./BotChannels.svelte";
   import BotCommandsRef from "./BotCommandsRef.svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";
 
-  let { form: bot, diag, envToken, envCmd, envLog }: {
-    form: BotConfigForm; diag: BotDiagnostic; envToken: boolean; envCmd: boolean; envLog: boolean;
+  let { form: bot, diag, envToken, envLog }: {
+    form: BotConfigForm; diag: BotDiagnostic; envToken: boolean; envLog: boolean;
   } = $props();
 
   const form = $derived(cfg.form);
@@ -24,6 +26,7 @@
   type NotifKey = "discord_notify_start" | "discord_notify_file_done" | "discord_notify_progress" | "discord_notify_summary" | "discord_notify_error";
   const keyOf = (id: DiscordNotifId) => discordNotifKey(id) as NotifKey & keyof SavedConfig;
 
+  let commands = $state(false);
   let picked = $state<DiscordNotifId>("file_done");
   // Message choisi dans la palette ou la recherche : son contenu s'affiche.
   $effect(() => {
@@ -48,8 +51,8 @@
   }
 </script>
 
-<div class="en">
-  <ServicePanel title="Messages">
+<ServiceGrid cols="pair">
+  <ServicePanel title="Messages" note="Choisissez un message pour régler son contenu">
     {#snippet actions()}
       <Switch checked={!form.discord_encoding_off} onchange={(on) => { form.discord_encoding_off = !on; }} label="Encodage sur Discord" />
     {/snippet}
@@ -70,6 +73,7 @@
         title={activeCount === 0 ? "Activez au moins un message" : canTest ? "Envoie un exemple de chaque message activé" : "Il faut un token et un salon des messages"}>Tout essayer</Button>
       <small class={[cfg.testMessage && (cfg.testFailed ? "ko" : "ok")]} role="status">{cfg.testMessage || (form.discord_encoding_off ? "Encodage désactivé : ni message, ni commande" : "")}</small>
     </div>
+    <BotChannels form={bot} {diag} {envToken} {envLog} />
   </ServicePanel>
 
   {#key picked}
@@ -86,15 +90,21 @@
       onToggleAllFields={cfg.toggleAllFields}
       {canTest}
       onTest={sendExample}
+      off={form.discord_encoding_off || !form[keyOf(picked)]}
+      oncommands={() => (commands = true)}
     />
   {/key}
 
-  <ServicePanel title="Salons et mentions"><BotChannels form={bot} {diag} {envToken} {envCmd} {envLog} /></ServicePanel>
-  <ServicePanel title="Commandes à taper dans Discord" wide><BotCommandsRef /></ServicePanel>
-</div>
+</ServiceGrid>
+
+{#if commands}
+  <Modal title="Commandes à taper dans Discord" size="lg" onclose={() => (commands = false)}>
+    <div class="en-cmds"><BotCommandsRef /></div>
+  </Modal>
+{/if}
 
 <style>
-  .en { flex: 1 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 1fr auto; gap: var(--sp-6); }
+  .en-cmds { display: grid; gap: var(--sp-6); padding: var(--sp-6); }
   .en-list { flex: 1 0 auto; display: flex; flex-direction: column; margin: 0 calc(-1 * var(--sp-5)); }
   .en-row {
     flex: 1 0 auto; display: flex; align-items: stretch; min-height: calc(var(--ctl-h-lg) + var(--sp-2)); max-height: calc(var(--ctl-h-lg) * 3);
@@ -112,15 +122,8 @@
   .en-row--off :global(.btn.en-pick) { color: var(--color-subtext); }
   small { font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
   .en-row small { display: block; }
-  .en-all { display: flex; align-items: center; gap: var(--sp-4); margin: var(--sp-4) 0 0 calc(-1 * var(--sp-5)); }
+  .en-all { display: flex; align-items: center; gap: var(--sp-4); margin: var(--sp-4) 0 var(--sp-4) calc(-1 * var(--sp-5)); }
   .en-all small { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
   .en-all small.ok { color: var(--color-success); }
   .en-all small.ko { color: var(--color-danger); }
-  @container win (max-width: 980px) {
-    .en { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
-    .en > :global(:nth-child(3)) { grid-column: 1 / -1; }
-  }
-  @container win (max-width: 660px) {
-    .en { grid-template-columns: minmax(0, 1fr); }
-  }
 </style>

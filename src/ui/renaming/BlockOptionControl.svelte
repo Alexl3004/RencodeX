@@ -11,13 +11,13 @@
   import type { BlockOption, OptionId } from "#lib/renaming/blockSettingsModel";
   import type {
     AudioCodecStyle, BitDepthFormat, CodecFormat, EpisodeOnlyFormat, ProviderCase, ResolutionCase, SeasonEpisodeFormat,
-    SourceCase, TagSeparator, TitleCaseMode, TitleSource, WebSourceFormat, YearFormat,
+    SourceCase, TagSeparator, TitleCaseMode, TitleSource, WebSourceFormat, DcpSourceFormat, YearFormat,
   } from "#lib/stores/types";
 
-  let { option: o, row = false }: {
+  let { option: o, scope }: {
     option: BlockOption;
-    /** En ligne de panneau (<ServiceRow>) au lieu d'un libellé collé au contrôle. */
-    row?: boolean;
+    /** Où le réglage s'applique : l'affiche alors en ligne de panneau (<ServiceRow>), sinon libellé collé au contrôle. */
+    scope?: string;
   } = $props();
 
   // Un réglage = un getter + un setter du store. Les valeurs sont des chaînes (identifiants des choix) ou des booléens.
@@ -32,6 +32,7 @@
       case "resolutionCase": return encoder.resolutionCase;
       case "providerCase": return encoder.providerCase;
       case "webSourceFormat": return encoder.webSourceFormat;
+      case "dcpSourceFormat": return encoder.dcpSourceFormat;
       case "sourceCase": return encoder.sourceCase;
       case "codecFormat": return encoder.codecFormat;
       case "bitDepthFormat": return encoder.bitDepthFormat;
@@ -55,6 +56,7 @@
       case "resolutionCase": return encoder.setResolutionCase(v as ResolutionCase);
       case "providerCase": return encoder.setProviderCase(v as ProviderCase);
       case "webSourceFormat": return encoder.setWebSourceFormat(v as WebSourceFormat);
+      case "dcpSourceFormat": return encoder.setDcpSourceFormat(v as DcpSourceFormat);
       case "sourceCase": return encoder.setSourceCase(v as SourceCase);
       case "codecFormat": return encoder.setCodecFormat(v as CodecFormat);
       case "bitDepthFormat": return encoder.setBitDepthFormat(v as BitDepthFormat);
@@ -91,8 +93,8 @@
   {/if}
 {/snippet}
 
-{#if row}
-  <ServiceRow label={o.label} detail={o.kind === "switch" ? o.hint : undefined} wrap stacked={o.kind === "segmented" || o.kind === "text"}>{@render control()}</ServiceRow>
+{#if scope}
+  <ServiceRow label={o.label} detail={o.kind === "switch" && o.hint ? `${o.hint}. ${scope}` : scope} wrap>{@render control()}</ServiceRow>
 {:else}
   <span class="op" title={o.kind === "switch" ? o.hint : undefined}><span class="op-label">{o.label}</span>{@render control()}</span>
 {/if}

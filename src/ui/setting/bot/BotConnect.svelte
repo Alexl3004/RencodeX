@@ -1,10 +1,10 @@
-<!-- BotConnect.svelte — panneau « Connexion » : token du bot, serveur et invitation, aide pour obtenir un token, vérification complète. -->
+<!-- BotConnect.svelte — panneau « Connexion » : token du bot, serveur et invitation, salon des commandes, aide pour obtenir un token. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Field } from "#components/base";
   import { openDiscordPage } from "#lib/actions/openDiscordPage";
-  import BotDiagnosticView from "./BotDiagnostic.svelte";
+  import BotChannel from "./BotChannel.svelte";
   import BotField from "./BotField.svelte";
   import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import ServiceRow from "#components/setting/service/ServiceRow.svelte";
@@ -12,10 +12,10 @@
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";
   import { botIdFromToken, DISCORD_PORTAL, inviteUrl } from "./botHelpers";
 
-  let { form, diag, env, ready, shared }: {
+  let { form, diag, env, envCmd, shared }: {
     form: BotConfigForm; diag: BotDiagnostic; env: boolean;
-    /** Token et salon des commandes renseignés. */
-    ready: boolean;
+    /** Le salon des commandes vient d'une variable d'environnement. */
+    envCmd: boolean;
     /** Le calendrier en ligne utilise le même token. */
     shared: boolean;
   } = $props();
@@ -45,6 +45,7 @@
       <Button variant="secondary" disabled={!botId} title={botId ? undefined : "Collez d'abord le token"} onclick={() => { if (botId) void openDiscordPage(inviteUrl(botId)); }}>Inviter le bot</Button>
     </ServiceRow>
   </div>
+  <BotChannel kind="cmd" {form} {diag} envToken={env} env={envCmd} />
   <div class="bt-fixed">
     <ServiceRow label="Obtenir un token" detail="Les étapes sur le portail Discord">
       <Button variant="secondary" onclick={() => (helpOpen = !helpOpen)} aria-expanded={helpOpen} aria-controls="{uid}-help">{helpOpen ? "Masquer l'aide" : "Afficher l'aide"}</Button>
@@ -57,7 +58,6 @@
       <li>Testez-le, puis invitez le bot sur votre serveur.</li>
     </ol>
   {/if}
-  <BotDiagnosticView {diag} {ready} />
 </ServicePanel>
 
 <style>

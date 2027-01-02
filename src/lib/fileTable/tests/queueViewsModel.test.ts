@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AppFile } from "#lib/stores/types";
 import type { StatusCounts } from "#lib/fileTable/sortFilter";
-import { filesOfWork, seriesViews, statusViews, workKeyOf, workProgress, workSummary, workViews } from "#lib/fileTable/queueViewsModel";
+import { filesOfWork, seriesViews, statusViews, workKeys, workProgress, workSummary, workViews } from "#lib/fileTable/queueViewsModel";
 import { queueViewsShown, QUEUE_VIEWS_MIN_WIDTH } from "#lib/stores/app/queueViews.svelte";
 
 const counts = (over: Partial<StatusCounts> = {}): StatusCounts => ({
@@ -58,6 +58,38 @@ describe("workViews", () => {
   });
 });
 
+describe("versions d'un même film", () => {
+  let n = 0;
+  const film = (filename: string, title: string, year = "2026", over: Record<string, unknown> = {}) =>
+    ({ path: `/f/${++n}.mkv`, filename, output_name: title, size_mb: 1024, status: "ready", audio_langs: [], cleaned: { title, year, season_episode: "" }, streams: [], content_kind_override: "movie", animation_override: false, ...over }) as unknown as AppFile;
+  const tmdb = (id: number, media_type = "movie") => ({ remote_kind: { provider: "tmdb", provider_id: id, media_type } });
+
+  it("même identifiant TMDB : une œuvre, avec son nombre de versions et sa taille totale", () => {
+    const files = [
+      film("Avengers.Doomsday.2026.2160p.DCP.{tmdb-1003596}.mkv", "Avengers Doomsday"),
+      film("Avengers.Doomsday.2026.1080p.[tmdbid=1003596].mkv", "Avengers : Doomsday VO"),
+      film("a.mkv", "Autre titre", "", tmdb(1003596)),
+    ];
+    const works = workViews(files);
+    expect(works.map((w) => [w.kind, w.count])).toEqual([["movie", 3]]);
+    expect(filesOfWork(files, works[0])).toEqual(files);
+    expect(workSummary(works[0], files).content.replace(/\u00a0/g, " ")).toBe("3 versions · 3,00 Go");
+  });
+  it("deux films de même titre restent séparés ; sans identifiant, titre et année décident", () => {
+    expect(workViews([film("Dune tmdb-841.mkv", "Dune"), film("Dune tmdb-438631.mkv", "Dune")])).toHaveLength(2);
+    expect(workViews([film("a.mkv", "Dune", "1984"), film("b.mkv", "Dune", "2021")])).toHaveLength(2);
+    expect(workViews([film("a.mkv", "Dune", "2021"), film("b.mkv", "dune", "2021")])).toHaveLength(1);
+  });
+  it("un fichier sans identifiant rejoint le seul film identifié du même nom, jamais l'un de plusieurs", () => {
+    const sure = [film("a tmdb-841.mkv", "Dune", "1984"), film("b.mkv", "Dune", "1984")];
+    expect(workViews(sure)).toHaveLength(1);
+    expect(workViews([...sure, film("c tmdb-999.mkv", "Dune", "1984")])).toHaveLength(3);
+  });
+  it("l'identifiant d'une série ne sert pas de clé à un film", () => {
+    expect(workViews([film("a.mkv", "Dune", "1984", tmdb(7, "tv")), film("b.mkv", "Alien", "1979", tmdb(7, "tv"))])).toHaveLength(2);
+  });
+});
+
 describe("workProgress / workSummary", () => {
   let n = 0;
   const ep = (se: string, status: string, size = 1024) =>
@@ -78,7 +110,7 @@ describe("workProgress / workSummary", () => {
     const files = [ep("S01E01", "done"), ep("S02E01", "ready"), ep("S03E04", "error")];
     const [w] = workViews(files);
     expect(filesOfWork(files, w)).toHaveLength(3);
-    expect(workKeyOf(files[0])).toBe(w.key);
+    expect(workKeys(files)(files[0])).toBe(w.key);
     const s = workSummary(w, files);
     expect(s.title).toBe("Severance");
     expect(s.meta).toContain("Non identifié");

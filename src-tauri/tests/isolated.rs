@@ -112,3 +112,7 @@ mod tests_session_codec;
 // Ouverture de la base sur un vrai chemin Windows : fichier temporaire, aucun global.
 #[path = "tests_db_open.rs"]
 mod tests_db_open;
+
+// Mots de version lus dans les noms : listes intégrées seulement, aucun global modifié.
+#[path = "tests_release_words.rs"]
+mod tests_release_words;

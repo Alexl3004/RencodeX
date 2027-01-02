@@ -114,7 +114,7 @@ pub struct Providers {
 #[tauri::command]
 pub fn get_providers() -> Providers {
     Providers {
-        builtin: rx::BUILTIN_PROVIDER_NAMES.iter().map(|s| s.to_string()).collect(),
+        builtin: rx::BUILTIN_PROVIDER_NAMES.iter().chain(rx::TAIL_PROVIDER_NAMES).map(|s| s.to_string()).collect(),
         custom: rx::custom_provider_names(),
         disabled: rx::disabled_provider_names(),
     }
@@ -125,7 +125,7 @@ pub fn get_providers() -> Providers {
 pub fn add_custom_provider(name: String) -> Result<Vec<String>, String> {
     let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let name = rx::normalize_provider(&name)?;
-    if rx::is_builtin_provider(&name) {
+    if rx::is_builtin_provider(&name) && !rx::is_tail_provider(&name) {
         return Err(format!(
             "« {name} » fait déjà partie des providers intégrés (réactivez-le dans la liste ci-dessous)."
         ));

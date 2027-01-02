@@ -4,7 +4,9 @@
 
 import { encoder } from "#lib/stores/encoder.svelte";
 import { fileMediaKind } from "#lib/fileTable/sortFilter";
-import { selectedFile } from "#lib/renamingPreview";
+import { exampleFile } from "#lib/exampleFile.svelte";
+import { winningRule } from "#lib/stores/files/langTags";
+import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
 import {
   MEDIA_KIND_LABELS, buildOutputNameFromTemplate, computeVideoCodecTag, originalNameOf, type TemplateExtras,
 } from "#lib/stores/naming";
@@ -60,6 +62,7 @@ const mockOptions = (): NamingOptions => ({
   sourceCase:      encoder.sourceCase,
   yearFormat:      encoder.yearFormat,
   webSourceFormat: encoder.webSourceFormat,
+  dcpSourceFormat: encoder.dcpSourceFormat,
   tagSeparator:    encoder.tagSeparator,
   providerCase:    encoder.providerCase,
   keepJapaneseVer: encoder.keepJapaneseVer,
@@ -72,7 +75,7 @@ const mockOptions = (): NamingOptions => ({
 });
 
 class NameExample {
-  file = $derived(selectedFile());
+  file = $derived(exampleFile.file);
   fileKind = $derived<MediaKind | null>(this.file ? kindOfFile(this.file) : null);
   /** Type dont on montre les blocs ; suit le fichier sélectionné, puis le choix de l'utilisateur. */
   kind = $state<MediaKind>("series");
@@ -88,6 +91,16 @@ class NameExample {
   nameKind = $derived<MediaKind>(this.fileKind ?? this.kind);
   sourceName = $derived(this.file ? this.file.filename : MOCKS[this.kind].filename);
   ext = $derived(this.file?.output_ext || ".mkv");
+  /** Bloc demandé par une autre page (Banc d'essai) : la page « Nom de sortie » le choisit, puis l'oublie. */
+  wanted = $state<{ block: string; kind: MediaKind } | null>(null);
+
+  /** Ce qui a été lu pour les blocs affichés : le fichier choisi, sinon l'œuvre fictive de ce type. */
+  read = $derived<{ name: string; cleaned: CleanedName; hdr: string }>(this.ofFile && this.file?.cleaned
+    ? { name: this.file.filename, cleaned: this.file.cleaned, hdr: this.file.hdr_format ?? "" }
+    : { name: MOCKS[this.kind].filename, cleaned: MOCKS[this.kind].cleaned, hdr: "" });
+  /** Pistes gardées du fichier choisi, et règle de langue qui s'y applique (-1 : aucune). */
+  langs = $derived(this.file ? encoder.langInputFor(this.file) : null);
+  langRule = $derived(this.langs ? winningRule(this.langs, prefs.langTagMapping) : -1);
 
   /** Nom que donnent ces modèles pour l'exemple du bandeau. */
   nameWith(templates: NamingTemplate): string {

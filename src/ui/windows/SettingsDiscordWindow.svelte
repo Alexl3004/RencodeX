@@ -1,19 +1,22 @@
 <!-- SettingsDiscordWindow.svelte — Paramètres › Bot Discord : état du bot en tête (et contrôle de l'encodage en cours), puis
-     quatre onglets : vue d'ensemble, encodage, calendrier (PC relié seulement), réglages. Les panneaux occupent toute la
+     cinq onglets : vue d'ensemble, encodage, calendrier (PC relié seulement), connexion et accès, journal. Les panneaux occupent toute la
      fenêtre. Une barre en bas enregistre toute la page ; la garde « modifications non enregistrées » est posée sur CETTE
      fenêtre, à la fermeture. -->
 <script lang="ts">
   import { onMount, onDestroy, untrack } from "svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, Tabs } from "#components/base";
-  import WindowBody from "./WindowBody.svelte";
+  import { Button } from "#components/base";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServicePage from "#components/setting/service/ServicePage.svelte";
+  import ServiceSave from "#components/setting/service/ServiceSave.svelte";
   import BotHeader from "#components/setting/bot/BotHeader.svelte";
   import BotControlPanel from "#components/setting/bot/BotControlPanel.svelte";
   import BotOverview from "#components/setting/bot/BotOverview.svelte";
   import BotEncoding from "#components/setting/bot/BotEncoding.svelte";
   import BotCalendar from "#components/setting/bot/BotCalendar.svelte";
   import BotConnect from "#components/setting/bot/BotConnect.svelte";
+  import BotDiagnosticView from "#components/setting/bot/BotDiagnostic.svelte";
   import BotAccess from "#components/setting/bot/BotAccess.svelte";
   import BotLog from "#components/setting/bot/BotLog.svelte";
   import { CalendarControl } from "#components/setting/bot/calendarControl.svelte";
@@ -25,7 +28,6 @@
   import { mergeHistory, type SentMessage } from "#components/setting/bot/botHistory";
   import { isSnowflake, missingToStart } from "#components/setting/bot/botHelpers";
   import { DISCORD_TABS } from "#lib/ui/windowTabs";
-  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import type { DiscordSubTab } from "#lib/stores/prefs/settingsIndex";
   import { navMemory } from "#lib/stores/app/nav.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -186,52 +188,28 @@
 
 <svelte:window onbeforeunload={onBeforeUnload} />
 
-<!-- Toujours affichée, boutons inactifs quand il n'y a rien à enregistrer : modifier un réglage ne déplace rien. -->
-{#snippet saveFooter()}
-  <div class="save">
-    <span class={["save-note", (form.saveError || (calendar.dirty && calendar.failure)) && "save-note--error"]} role="status" title={saveNote}>{saveNote}</span>
-    <Button variant="ghost" onclick={discard} disabled={!loaded || !dirty || saving}>Annuler</Button>
-    <Button variant="secondary" onclick={() => void save(true)} busy={conn.restarting} disabled={!canRestart || saving}
-      title="Utile après un changement de token ou de salon">Enregistrer et redémarrer</Button>
-    <Button variant="primary" onclick={() => void save(false)} busy={saving} disabled={!loaded || !dirty}>Enregistrer</Button>
-  </div>
-{/snippet}
-
-<WindowBody footer={saveFooter}>
+<ServicePage label="Bot Discord" {tabs} tab={shownTab} ontab={(id) => (tab = id)} idPrefix="bot">
   {#snippet header()}
     <BotHeader {conn} {missing} last={history[0]} calendarOn={!!calendar.state && !calendar.state.paused} onfixtoken={() => (tab = "settings")} />
     {#if conn.encoding}<BotControlPanel {conn} />{/if}
-    <div class="tabs"><Tabs {tabs} activeId={shownTab} onChange={(id) => (tab = id as DiscordSubTab)} label="Bot Discord" idPrefix="bot" /></div>
   {/snippet}
-  <div class="page" id={panelDomId("bot", shownTab)} role="tabpanel" aria-labelledby={tabDomId("bot", shownTab)}>
-    {#if shownTab === "overview"}<BotOverview {conn} {form} {calendar} {history} onopen={(id) => (tab = id)} />
-    {:else if shownTab === "encoding"}<BotEncoding {form} {diag} {envToken} {envCmd} {envLog} />
-    {:else if shownTab === "calendar"}<BotCalendar {calendar} {form} botName={conn.botName ?? "RenCodeX"} now={conn.now} />
-    {:else}
-      <div class="settings">
-        <BotConnect {form} {diag} env={envToken} ready={(!!form.token.trim() || envToken) && !!form.cmd.trim()} shared={!!calendar.state?.sameBot} />
-        <BotAccess {form} {diag} />
-        <BotLog {log} />
-      </div>
-    {/if}
-  </div>
-</WindowBody>
-
-<style>
-  .tabs { padding: 0 var(--sp-6); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border); }
-  .tabs :global(.tabs) { border-bottom: 0; }
-  .tabs :global(.tab) { height: var(--ctl-h-lg); font-size: var(--fs-body-lg); }
-  /* Les panneaux descendent jusqu'en bas de la fenêtre ; trop petite, la page défile. */
-  .page { box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; padding: var(--sp-6); }
-  .settings { flex: 1 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); }
-  @container win (max-width: 980px) {
-    .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .settings > :global(:nth-child(3)) { grid-column: 1 / -1; }
-  }
-  @container win (max-width: 660px) {
-    .settings { grid-template-columns: minmax(0, 1fr); }
-  }
-  .save { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-4); }
-  .save-note { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-subtext); }
-  .save-note--error { color: var(--color-danger); }
-</style>
+  {#if shownTab === "overview"}<BotOverview {conn} {form} {calendar} {history} onopen={(id) => (tab = id)} />
+  {:else if shownTab === "encoding"}<BotEncoding {form} {diag} {envToken} {envLog} />
+  {:else if shownTab === "calendar"}<BotCalendar {calendar} {form} botName={conn.botName ?? "RenCodeX"} now={conn.now} />
+  {:else if shownTab === "journal"}<BotLog {log} />
+  {:else}
+    <ServiceGrid cols="third">
+      <BotConnect {form} {diag} env={envToken} {envCmd} shared={!!calendar.state?.sameBot} />
+      <BotDiagnosticView {diag} ready={(!!form.token.trim() || envToken) && (!!form.cmd.trim() || envCmd)} />
+      <BotAccess {form} {diag} />
+    </ServiceGrid>
+  {/if}
+  {#snippet footer()}
+    <ServiceSave note={saveNote} failed={!!form.saveError || (calendar.dirty && !!calendar.failure)} {dirty} busy={saving} locked={!loaded} ondiscard={discard} onsave={() => void save(false)}>
+      {#snippet extra()}
+        <Button variant="secondary" onclick={() => void save(true)} busy={conn.restarting} disabled={!canRestart || saving}
+          title="Utile après un changement de token ou de salon">Enregistrer et redémarrer</Button>
+      {/snippet}
+    </ServiceSave>
+  {/snippet}
+</ServicePage>

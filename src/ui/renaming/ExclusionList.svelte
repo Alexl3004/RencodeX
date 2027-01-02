@@ -6,15 +6,14 @@
   export type Segment = { text: string; removed?: boolean };
 
   export type ExclusionConfig = {
-    /** « groupe » / « tag » / « provider » (masculin dans les trois cas) */
+    /** « groupe » / « tag » / « plateforme » */
     singular: string;
     plural: string;
+    feminine?: boolean;
     placeholder: string;
     maxLen: number;
     /** Règle principale : où et comment l'élément est retiré. */
     rule: string;
-    /** Précision facultative (ex : cas qui ne matchent pas). */
-    note?: string;
     /** Exemple avant / après. Les segments `removed` sont mis en évidence. */
     example: { before: Segment[]; after: string };
     addCmd: string;
@@ -51,6 +50,8 @@
 
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+  const e = $derived(config.feminine ? "e" : "");
+
   let toggleable = $derived(!!config.toggleCmd);
   let disabledSet = $derived(new Set(disabled));
 
@@ -76,25 +77,27 @@
 
   let activeCount = $derived(uniqueBuiltin.length - disabledSet.size);
 
-  async function add() {
+  /** Ajoute le mot saisi, ou celui cherché en vain dans la liste intégrée. */
+  async function add(word = input) {
     if (busy) return;
-    const name = input.trim();
+    const name = word.trim();
     if (!name) {
-      error = `Saisissez un ${config.singular}.`;
+      error = `Saisissez un${e} ${config.singular}.`;
       return;
     }
     busy = true;
     error = "";
     try {
       custom = await invoke<string[]>(config.addCmd, { name });
-      input = "";
+      if (word === input) input = "";
+      else filter = "";
       const shown = config.stripBrackets
         ? name.replace(/^[\[({]|[\])}]$/g, "").trim()
         : name;
-      appLog(`${cap(config.singular)} « ${shown} » ajouté`, "success");
-    } catch (e) {
+      appLog(`${cap(config.singular)} « ${shown} » ajouté${e}`, "success");
+    } catch (err) {
       // Le backend renvoie un message lisible (doublon, nom invalide…)
-      error = String(e);
+      error = String(err);
     } finally {
       busy = false;
     }
@@ -105,9 +108,9 @@
     busy = true;
     try {
       custom = await invoke<string[]>(config.removeCmd, { name });
-      showUndo(`${cap(config.singular)} « ${name} » supprimé`, () => void restore(name));
-    } catch (e) {
-      appLogFail(e, "Suppression impossible");
+      showUndo(`${cap(config.singular)} « ${name} » supprimé${e}`, () => void restore(name));
+    } catch (err) {
+      appLogFail(err, "Suppression impossible");
     } finally {
       busy = false;
     }
@@ -117,8 +120,8 @@
   async function restore(name: string) {
     try {
       custom = await invoke<string[]>(config.addCmd, { name });
-    } catch (e) {
-      appLogFail(e, "Annulation impossible");
+    } catch (err) {
+      appLogFail(err, "Annulation impossible");
     }
   }
 
@@ -128,146 +131,99 @@
     try {
       const enabled = disabledSet.has(name.toLowerCase());
       disabled = await invoke<string[]>(config.toggleCmd, { name, enabled });
-    } catch (e) {
-      appLogFail(e, "Modification impossible");
+    } catch (err) {
+      appLogFail(err, "Modification impossible");
     } finally {
       busy = false;
     }
   }
 
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key === "Enter") {
-      e.preventDefault();
+  function onKeydown(ev: KeyboardEvent) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
       add();
     }
   }
 </script>
 
-<!-- Deux colonnes de panneaux sur toute la hauteur : « Ajouter » (règle + exemple) et vos éléments à gauche, la liste intégrée à
-     droite (seule sa grille de puces défile si elle dépasse). -->
-<ServiceGrid cols="aside">
-<ServiceGrid cols="stack">
-<ServicePanel title="Ajouter un {config.singular}" note="{config.rule} Majuscules et minuscules sont équivalentes.">
-  <div class="add">
-    <div class="add-row">
-      <Field
-        mono
-        invalid={!!error}
-        class="flex-1 min-w-0"
-        bind:value={input}
-        oninput={() => (error = "")}
-        onkeydown={onKeydown}
-        maxlength={config.maxLen + 2}
-        placeholder={config.placeholder}
-        aria-label={`Ajouter un ${config.singular}`}
-        disabled={busy}
-      />
-      <Button variant="primary" onclick={add} disabled={busy || !input.trim()}>
-        <Plus class="ico-sm" /> Ajouter
-      </Button>
-    </div>
-    {#if error}<Note tone="warn">{error}</Note>{/if}
-    <div class="how-example" aria-label="Exemple avant et après nettoyage">
-      <span class="ex-label">Exemple</span>
-      <code class="ex ex--before">
-        {#each config.example.before as seg}
-          {#if seg.removed}<span class="ex-removed">{seg.text}</span>{:else}{seg.text}{/if}
-        {/each}
-      </code>
-      <ArrowRight class="ico how-arrow" />
-      <code class="ex ex--after">{config.example.after}</code>
-    </div>
-    {#if config.note}<Note>{config.note}</Note>{/if}
+<!-- Deux panneaux égaux : vos mots (ajout, liste, exemple) et la liste intégrée, qui défile dans son panneau. -->
+<ServiceGrid>
+<ServicePanel title="Vos {config.plural}" note={config.rule}>
+  {#snippet actions()}{#if custom.length > 0}<span class="count">{custom.length} ajouté{e}{custom.length > 1 ? "s" : ""}</span>{/if}{/snippet}
+  <div class="add-row">
+    <Field
+      mono
+      invalid={!!error}
+      class="flex-1 min-w-0"
+      bind:value={input}
+      oninput={() => (error = "")}
+      onkeydown={onKeydown}
+      maxlength={config.maxLen + 2}
+      placeholder={config.placeholder}
+      aria-label="Ajouter un{e} {config.singular}"
+      disabled={busy}
+    />
+    <Button onclick={() => add()} disabled={busy || !input.trim()}><Plus class="ico-sm" /> Ajouter</Button>
   </div>
-</ServicePanel>
-
-<ServicePanel title="Vos {config.plural}" note={custom.length === 0 ? undefined : `${custom.length} ajouté${custom.length > 1 ? "s" : ""}`}>
+  {#if error}<Note tone="warn">{error}</Note>{/if}
   {#if custom.length === 0}
-    <Note>Aucun {config.singular} ajouté. Ajoutez ci-dessus ceux qui restent collés au titre.</Note>
+    <p class="none">Rien d'ajouté. Ajoutez ici ce qui reste collé au titre.</p>
   {:else}
     <ul class="chip-list mine" use:listAnimate>
       {#each custom as c (c)}
         <li class="chip chip--custom">
           <span>{c}</span>
-          <Button
-            variant="ghost"
-            class="btn-chip-x btn-del"
-            onclick={() => remove(c)}
-            disabled={busy}
-            aria-label={`Supprimer ${c}`}
-            title="Supprimer"
-          >
-            <X class="ico-sm" />
-          </Button>
+          <Button variant="ghost" class="btn-chip-x btn-del" onclick={() => remove(c)} disabled={busy} aria-label={`Supprimer ${c}`} title="Supprimer"><X class="ico-sm" /></Button>
         </li>
       {/each}
     </ul>
   {/if}
+  <div class="how-example">
+    <span class="count">Exemple</span>
+    <code>{#each config.example.before as seg}{#if seg.removed}<s>{seg.text}</s>{:else}{seg.text}{/if}{/each}</code>
+    <ArrowRight class="ico how-arrow" aria-label="devient" />
+    <code>{config.example.after}</code>
+  </div>
 </ServicePanel>
 
-</ServiceGrid>
 <ServicePanel
-  title="{cap(config.plural)} intégrés"
-  note={toggleable
-    ? `${activeCount}/${uniqueBuiltin.length} retirés du titre. Cliquez sur un élément pour le basculer.`
-    : `${uniqueBuiltin.length} éléments, toujours retirés du titre (non modifiable).`}
+  title="{cap(config.plural)} intégré{e}s"
+  note={toggleable ? "Coché : retiré du titre. Cliquez sur un mot pour le garder." : "Toujours retirés du titre."}
 >
-  <div class="builtin">
-    {#if toggleable}
-      <div class="legend">
-        <span class="legend-item">
-          <span class="chip chip--toggle chip--sample"><Check class="ico-sm" />ABC</span>
-          Retiré du titre
-        </span>
-        <span class="legend-item">
-          <span class="chip chip--toggle chip--off chip--sample">ABC</span>
-          Conservé dans le titre
-        </span>
+  {#snippet actions()}<span class="count">{toggleable && disabled.length > 0 ? `${activeCount} sur ${uniqueBuiltin.length}` : `${uniqueBuiltin.length} ${config.plural}`}</span>{/snippet}
+  <div class="find"><SearchField mono hotkey bind:value={filter} placeholder="Chercher un mot : est-il déjà reconnu ?" label={`Chercher dans les ${config.plural} intégré${e}s`} /></div>
+  <div class="builtin-box">
+    {#if displayBuiltin.length === 0}
+      <div class="empty">
+        <span>« {filter.trim()} » n'est pas intégré{e}.</span>
+        {#if custom.some((c) => c.toLowerCase() === filter.trim().toLowerCase())}<span>Il est déjà dans vos {config.plural}.</span>
+        {:else}<Button onclick={() => add(filter)} disabled={busy}>Ajouter à vos {config.plural}</Button>{/if}
+        {#if error}<Note tone="warn">{error}</Note>{/if}
       </div>
-    {/if}
-
-    <SearchField mono hotkey bind:value={filter} placeholder="Filtrer la liste…" label={`Filtrer les ${config.plural} intégrés`} />
-
-    <div class="builtin-box">
-      {#if displayBuiltin.length === 0}
-        <div class="empty">Aucun résultat pour « {filter} ».</div>
-      {:else}
-        <ul class="chip-list">
-          {#each displayBuiltin as b (b.toLowerCase())}
-            {#if toggleable}
-              {@const off = disabledSet.has(b.toLowerCase())}
-              <li>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  class={["chip chip--toggle", off && "chip--off"].filter(Boolean).join(" ")}
-                  onclick={() => toggle(b)}
-                  disabled={busy}
-                  aria-pressed={!off}
-                  title={off
-                    ? "Conservé dans le titre. Cliquez pour le retirer à nouveau."
-                    : "Retiré du titre. Cliquez pour le conserver."}
-                >
-                  {#if !off}<Check class="ico-sm" />{/if}
-                  {b}
-                </Button>
-              </li>
-            {:else}
-              <li class="chip">{b}</li>
-            {/if}
-          {/each}
-        </ul>
-      {/if}
-    </div>
-
-    {#if filter.trim()}
-      <p class="count-hint">{displayBuiltin.length} résultat{displayBuiltin.length > 1 ? "s" : ""}</p>
-    {:else if toggleable && disabled.length > 0}
-      <p class="count-hint">
-        {disabled.length}
-        {config.singular}{disabled.length > 1 ? "s" : ""} intégré{disabled.length > 1 ? "s" : ""}
-        conservé{disabled.length > 1 ? "s" : ""} dans le titre.
-      </p>
+    {:else}
+      <ul class="chip-list">
+        {#each displayBuiltin as b (b.toLowerCase())}
+          {#if toggleable}
+            {@const off = disabledSet.has(b.toLowerCase())}
+            <li>
+              <Button
+                variant="ghost"
+                size="sm"
+                class={["chip chip--toggle", off && "chip--off"].filter(Boolean).join(" ")}
+                onclick={() => toggle(b)}
+                disabled={busy}
+                aria-pressed={!off}
+                title={off ? "Gardé dans le titre. Cliquez pour le retirer à nouveau." : "Retiré du titre. Cliquez pour le garder."}
+              >
+                {#if !off}<Check class="ico-sm" />{/if}
+                {b}
+              </Button>
+            </li>
+          {:else}
+            <li class="chip">{b}</li>
+          {/if}
+        {/each}
+      </ul>
     {/if}
   </div>
 </ServicePanel>
@@ -276,25 +232,14 @@
 <style>
   code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
 
-  /* ── Exemple avant / après (dans « Ajouter ») ──────────────────────────── */
-  .how-example { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
-  .ex-label { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ex {
-    padding: var(--sp-2) var(--sp-4);
-    border-radius: var(--r-ctl);
-    background: var(--color-layer-1);
-    border: 1px solid var(--color-border);
-    word-break: break-all;
-  }
-  .ex-removed {
-    text-decoration: line-through;
-    color: var(--color-danger);
-  }
+  s { color: var(--color-danger); }
+  .count { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .none { flex: 1 1 auto; margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .add-row, .find { display: flex; gap: var(--sp-4); margin-top: var(--sp-4); padding: var(--sp-5) 0; border-top: 1px solid var(--color-border); }
+  .find :global(> *) { flex: 1 1 0; }
+  .how-example { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-5); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  .how-example code { overflow-wrap: anywhere; }
   :global(.how-arrow) { color: var(--color-subtext2); }
-
-  /* ── Ajout ─────────────────────────────────────────────────────────────── */
-  .add { display: flex; flex-direction: column; gap: var(--sp-5); margin-top: var(--sp-5); }
-  .add-row { display: flex; gap: var(--sp-4); }
 
   /* ── Chips ─────────────────────────────────────────────────────────────── */
   .chip-list { display: flex; flex-wrap: wrap; gap: var(--sp-3); list-style: none; margin: 0; padding: 0; }
@@ -314,7 +259,7 @@
   }
   /* Croix de retrait à droite. */
   .chip--custom { padding: 0 var(--sp-2) 0 var(--sp-4); }
-  .mine { align-content: flex-start; flex: 1 1 0; min-height: calc(var(--ctl-h-lg) * 2); margin-top: var(--sp-5); overflow-y: auto; }
+  .mine { align-content: flex-start; flex: 1 1 0; min-height: calc(var(--ctl-h-lg) * 2); overflow-y: auto; }
 
   /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). Puce à bascule = <Button> : mêmes mesures que
      .chip (taille, filet, police), le voile de survol de .btn s'ajoute par-dessus. */
@@ -327,22 +272,8 @@
   .chip-list :global(.btn.chip--toggle:hover:not(:disabled)) { border-color: var(--color-subtext2); }
   .chip-list :global(.btn.chip--off) { color: var(--color-subtext); border: 1px dashed var(--color-border2); background-color: transparent; }
   .chip-list :global(.btn.chip--off:hover:not(:disabled)) { color: var(--color-text); }
-  .chip--sample.chip--off { color: var(--color-subtext); border: 1px dashed var(--color-border2); background: transparent; }
-  .chip--sample { cursor: default; pointer-events: none; }
 
-  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .legend-item { display: inline-flex; align-items: center; gap: var(--sp-4); }
-
-  /* ── Liste intégrée ────────────────────────────────────────────────────── */
-  .builtin { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-5); margin-top: var(--sp-5); }
-  /* Liste intégrée : pleine hauteur (elle défile dans son panneau ; le filtre au-dessus réduit la liste). */
-  .builtin-box {
-    flex: 1 1 0;
-    min-height: calc(var(--ctl-h-lg) * 5);
-    overflow-y: auto;
-    /* Posée à plat dans la carte : pas de second cadre. */
-    padding: var(--sp-1) 0;
-  }
-  .empty { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
-  .count-hint { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  /* ── Liste intégrée : pleine hauteur, elle défile dans son panneau. ──────── */
+  .builtin-box { flex: 1 1 0; min-height: calc(var(--ctl-h-lg) * 5); overflow-y: auto; }
+  .empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4); font-size: var(--fs-body-lg); color: var(--color-subtext); }
 </style>

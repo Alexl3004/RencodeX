@@ -32,6 +32,8 @@ describe("GroupBy", () => {
   });
 });
 
+const film2 = (filename: string) => file({ filename, cleaned: { title: filename, season_episode: "" }, content_kind_override: "movie", animation_override: false });
+
 describe("seriesInfo / hasSeriesMeta / resolveGroupBy", () => {
   it("seriesInfo / hasSeriesMeta / resolveGroupBy", () => {
     // exige un titre ET un marqueur d'épisode
@@ -57,6 +59,8 @@ describe("seriesInfo / hasSeriesMeta / resolveGroupBy", () => {
       expect(resolveGroupBy("none", films)).toBe("none");
       expect(resolveGroupBy("season", [...films, ep("X", "S01E01")])).toBe("season");
       expect(resolveGroupBy("season", [])).toBe("none");
+      // un film en plusieurs versions suffit à regrouper
+      expect(resolveGroupBy("series", [...films, film2("x tmdb-5.mkv"), film2("y tmdb-5.mkv")])).toBe("series");
     }
   });
 });
@@ -125,6 +129,11 @@ describe("groupFiles", () => {
       const g = groupFiles([m1, m2], "series");
       expect(g).toHaveLength(1);
       expect(g[0].files).toEqual([m1, m2]);
+    }
+    // versions nommées différemment mais de même identifiant TMDB : un groupe ; identifiants différents : deux
+    {
+      const a = film2("Dune 2160p tmdb-5.mkv"), b = film2("Dune 1080p tmdb-5.mkv"), c = film2("Dune tmdb-6.mkv");
+      expect(groupFiles([a, c, b], "series").map((g) => g.files)).toEqual([[a, b], [c]]);
     }
     // le reste sans série (ni film) va en dernier, dans « Sans série »
     {

@@ -27,7 +27,8 @@ pub fn set_app_version(version: &str) {
     let _ = APP_VERSION.set(version.to_string());
 }
 
-fn app_version() -> &'static str {
+/// Version réelle de l'application, aussi lue par le client Discord (`notify`).
+pub fn app_version() -> &'static str {
     APP_VERSION.get().map(String::as_str).unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 

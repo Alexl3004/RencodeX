@@ -157,7 +157,15 @@ pub async fn cancel_encoding_and_cleanup(app: AppHandle) {
     tokio::spawn(async move {
         // Laisse le temps à l'OS de libérer le handle après le kill
         tokio::time::sleep(Duration::from_millis(500)).await;
-        let deleted = delete_partial_output(&out_path);
+        let mut deleted = delete_partial_output(&out_path);
+        // Disque saturé par un gros fichier : le handle peut rester tenu plus longtemps après le kill.
+        for _ in 0..10 {
+            if deleted || !std::path::Path::new(&out_path).exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            deleted = delete_partial_output(&out_path);
+        }
         // Écriture directe dans la bibliothèque : le dossier de titre créé pour ce fichier ne doit pas rester vide.
         // Après la suppression du temporaire seulement (avant, il n'est pas vide et rien ne serait retiré).
         let dirs: Vec<std::path::PathBuf> = prune_dirs.iter().map(std::path::PathBuf::from).collect();

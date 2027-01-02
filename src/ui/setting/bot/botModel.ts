@@ -129,3 +129,17 @@ export function formatAgo(at: number, now: number): string {
 
 /** Faut-il proposer « Sauvegarder et redémarrer » (bot actif ou en cours de connexion) ? */
 export const canRestartAfterSave = (status: BotStatus) => status === "connected" || status === "connecting";
+
+/** Ligne affichée du journal : les événements identiques qui se suivent n'en font qu'une. */
+export interface LogGroup { entry: BotLogEntry; count: number; /** Heure du plus ancien. */ since: string; }
+
+/** Regroupe les lignes identiques qui se suivent (journal récent en tête : `entry` est la plus récente). */
+export function groupLog(entries: readonly BotLogEntry[]): LogGroup[] {
+  const out: LogGroup[] = [];
+  for (const entry of entries) {
+    const last = out.at(-1);
+    if (last && last.entry.msg === entry.msg && last.entry.type === entry.type) { last.count++; last.since = entry.time; }
+    else out.push({ entry, count: 1, since: entry.time });
+  }
+  return out;
+}

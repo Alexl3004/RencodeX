@@ -1,5 +1,5 @@
 <!-- ThemePicker.svelte — choix et gestion des thèmes en un seul endroit.
-     - aperçu en direct du thème actuel + réglage fin des couleurs ;
+     - couleurs du thème actuel, modifiables ;
      - une seule grille (thèmes par défaut et personnalisés, sombres et clairs) :
        un clic applique le thème, le menu « ⋯ » permet de modifier, dupliquer,
        rétablir ou supprimer n'importe quel thème ;
@@ -19,6 +19,7 @@
   import { scrollBehavior } from "#lib/motion";
   import { encoder } from "#lib/stores/encoder.svelte";
 
+  import ServiceFoot from "./service/ServiceFoot.svelte";
   import ServiceGrid from "./service/ServiceGrid.svelte";
   import ServicePanel from "./service/ServicePanel.svelte";
   import ServiceRow from "./service/ServiceRow.svelte";
@@ -193,10 +194,8 @@
   {@render mini(m[0], m[1])}
 {/snippet}
 
-<ServiceGrid cols="aside">
-  <ServicePanel title="Couleurs">
-    {#snippet actions()}<span class={["now", !activeTheme && "now--warn"]}>{activeTheme?.label ?? "Non enregistrées"}</span>{/snippet}
-    <div class="current-prev">{@render miniInMode(theme.backgroundColor, theme.effectiveAccent)}</div>
+<ServiceGrid cols="pair">
+  <ServicePanel title="Couleurs" note={activeTheme ? "Celles du thème choisi, modifiables" : "Modifiées, pas encore enregistrées comme thème"}>
     <ServiceRow label="Mode" detail="« Système » suit Windows" wrap>
       <Segmented label="Mode d'affichage" options={THEME_MODES} value={theme.mode} onchange={(m) => theme.setMode(m)} />
     </ServiceRow>
@@ -209,7 +208,7 @@
           onchange={(e) => theme.setBackground((e.currentTarget as HTMLInputElement).value.trim())} />
       </span>
     </ServiceRow>
-    <ServiceRow label="Couleur primaire">
+    <ServiceRow label="Couleur primaire" detail="Boutons, sélection, barres">
       <span class="pick-ctl">
         <label class="swatch" class:swatch--off={appearance.systemAccent} style="background: {theme.effectiveAccent};" title="Choisir la couleur primaire">
           <input type="color" value={theme.effectiveAccent} aria-label="Couleur primaire" disabled={appearance.systemAccent}
@@ -247,10 +246,6 @@
   <ServicePanel title="Thèmes" note="Un clic applique le thème. « ⋯ » permet de le modifier, le dupliquer ou le supprimer.">
     {#snippet actions()}
       <Button variant="primary" onclick={startNew} title="Créer un thème à partir des couleurs actuelles">Nouveau thème</Button>
-      <Button variant="secondary" onclick={importThemes}>Importer…</Button>
-      <Button variant="secondary" onclick={exportThemes} disabled={appearance.customThemes.length === 0} title="Exporte vos thèmes personnalisés">Exporter…</Button>
-      <Button variant="secondary" disabled={!appearance.builtinChanges} onclick={() => appearance.restoreBuiltinThemes()}
-        title="Remet les thèmes par défaut modifiés ou supprimés">Restaurer{appearance.builtinChanges ? ` (${appearance.builtinChanges})` : ""}</Button>
     {/snippet}
     <p class={["notice", notice && `notice--${notice.kind}`]} role="status">{notice?.text ?? ""}</p>
     <div class="grid">
@@ -340,6 +335,13 @@
         </div>
       </div>
     {/if}
+    <div class="gap"></div>
+    <ServiceFoot>
+      <Button variant="secondary" onclick={importThemes}>Importer…</Button>
+      <Button variant="secondary" onclick={exportThemes} disabled={appearance.customThemes.length === 0} title="Exporte vos thèmes personnalisés">Exporter…</Button>
+      <Button variant="ghost" disabled={!appearance.builtinChanges} onclick={() => appearance.restoreBuiltinThemes()}
+        title="Remet les thèmes par défaut modifiés ou supprimés">Restaurer les thèmes d'origine{appearance.builtinChanges ? ` (${appearance.builtinChanges})` : ""}</Button>
+    </ServiceFoot>
     </ServicePanel>
 </ServiceGrid>
 
@@ -355,10 +357,7 @@
   .mini-line--s { width: 55%; opacity: 0.3; }
   .mini-pill { display: block; height: 14%; min-height: 4px; width: 38%; margin-top: 4%; border-radius: var(--r-ctl); }
 
-  .now { font-size: var(--fs-sm); color: var(--color-subtext); }
-  .now--warn { color: var(--color-warning); }
-  .current-prev { margin-bottom: var(--sp-5); }
-  .current-prev .mini { aspect-ratio: 5 / 1; min-height: calc(var(--ctl-h-lg) * 2); }
+  .gap { flex: none; height: var(--sp-6); }
 
   .pick-row { display: flex; flex-wrap: wrap; gap: 16px; }
   .pick { display: flex; flex-direction: column; gap: 5px; }

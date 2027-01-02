@@ -1,7 +1,7 @@
 <!--
   HardwareTab — matériel de la machine : processeur, cartes graphiques, mémoire, système, encodeurs NVENC et disques.
   Les encodeurs sont essayés pour de vrai (1 s chacun) à la première ouverture, jamais pendant un encodage ; le résultat
-  est partagé avec Paramètres › FFmpeg et gardé jusqu'à la fermeture de l'app.
+  est partagé avec la Vue d'ensemble et Paramètres › FFmpeg et gardé jusqu'à la fermeture de l'app.
   Page de lecture : trois panneaux de même hauteur, dont les lignes se partagent la place.
 -->
 <script lang="ts">
@@ -9,6 +9,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { Cpu } from "@lucide/svelte";
   import { Button } from "#components/base";
+  import ServiceFoot from "#components/setting/service/ServiceFoot.svelte";
   import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
   import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
   import ServicePage from "#components/setting/service/ServicePage.svelte";
@@ -107,6 +108,7 @@
           </div>
         {/each}
       </dl>
+      <ServiceFoot note="Un échec vient souvent d'un pilote NVIDIA absent ou trop ancien." />
     </ServicePanel>
     <ServicePanel title="Stockage">
       <dl>

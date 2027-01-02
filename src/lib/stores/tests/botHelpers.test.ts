@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { groupLog } from "../../../ui/setting/bot/botModel";
 import { accessVerdict, botIdFromToken, channelIdFrom, inviteUrl, missingToStart, tidyResult } from "../../../ui/setting/bot/botHelpers";
 
 const A = "111111111111111111", B = "222222222222222222", C = "333333333333333333";
@@ -43,5 +44,13 @@ describe("démarrage", () => {
     expect(missingToStart("", "")).toBe("Il manque le token et le salon de commandes");
     expect(missingToStart("t", " ")).toBe("Il manque le salon de commandes");
     expect(missingToStart("t", "1")).toBeNull();
+  });
+});
+
+describe("journal", () => {
+  it("réunit les lignes identiques qui se suivent, la plus récente en tête", () => {
+    const e = (time: string, msg: string, type = "info") => ({ time, msg, type }) as unknown as Parameters<typeof groupLog>[0][number];
+    const g = groupLog([e("12:03", "a"), e("12:02", "a"), e("12:01", "b"), e("12:00", "a"), e("11:59", "a", "error")]);
+    expect(g.map((x) => [x.entry.time, x.count, x.since])).toEqual([["12:03", 2, "12:02"], ["12:01", 1, "12:01"], ["12:00", 1, "12:00"], ["11:59", 1, "11:59"]]);
   });
 });

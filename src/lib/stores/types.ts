@@ -993,6 +993,7 @@ export type CodecFormat     = "H265" | "H.265" | "HEVC";
 export type CodecTag        = CodecFormat | "H264" | "H.264" | "AVC";
 export type SourceCase      = "original" | "upper" | "lower";
 export type WebSourceFormat = "WEB-DL" | "WEBDL" | "Web-DL";
+export type DcpSourceFormat = "DCP" | "dcp" | "DCPRip" | "DCP-Rip";
 export type TagSeparator    = " " | "." | "_" | "-";
 export type ProviderCase = "original" | "upper" | "lower" | "hidden";
 export type YearFormat      = "parentheses" | "plain" | "brackets";
@@ -1015,6 +1016,7 @@ export interface NamingOptions {
   sourceCase?:      SourceCase;
   yearFormat?:      YearFormat;
   webSourceFormat?: WebSourceFormat;
+  dcpSourceFormat?: DcpSourceFormat;
   tagSeparator?:    TagSeparator;
   providerCase?:    ProviderCase;
   keepJapaneseVer?: boolean;

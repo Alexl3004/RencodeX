@@ -1,4 +1,4 @@
-// explorerMenu.svelte.ts — option « Clic droit de l'Explorateur » (Paramètres › Vue d'ensemble).
+// explorerMenu.svelte.ts — option « Clic droit de l'Explorateur » (Paramètres › Notifications et Windows).
 // L'état fait foi côté Rust (fichier témoin + clés HKCU) : voir src-tauri/src/commands/explorer_menu.rs.
 import { invoke } from "@tauri-apps/api/core";
 import { encoder } from "#lib/stores/encoder.svelte";
