@@ -12,7 +12,7 @@ use std::time::Duration;
 static HTTP_CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
-        .user_agent("RenCodeX/2.0")
+        .user_agent(format!("RenCodeX/{}", super::subtitles::opensubtitles::app_version()))
         .build()
         .expect("Failed to create reqwest::Client")
 });

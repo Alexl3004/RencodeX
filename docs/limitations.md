@@ -17,7 +17,6 @@
 - Le score **VMAF** exige une build FFmpeg avec `libvmaf` ; le score de qualité et l'action sur la source sont **désactivés par défaut**. La vérification est active au niveau Essentielle sur une nouvelle installation seulement. Une seule extraction de sous-titres à la fois.
 - Préréglage par fichier : pas de raccourci clavier dédié (`Ctrl+P` ne change que le préréglage global) ; le préréglage n'est pas un critère de tri.
 - `Cargo.toml` n'est pas synchronisé avec la version de l'application (choix assumé).
-- Le User-Agent des requêtes Discord reste `RenCodeX/2.0`.
 - Les mises à jour exigent que le Worker `update-proxy` et le secret `GH_TOKEN` soient déployés et valides.
 - **Détection TMDB** : facultative, clé API personnelle requise. Sans réseau ou sans clé, le type vient de l'heuristique (nom, pistes, durée) et peut se tromper (par exemple « Bluey - 12 » reste classé Animé hors ligne, un drama japonais peut l'être aussi). La qualité du rapprochement titre ↔ œuvre sur des titres traduits ou en romaji n'est mesurée que sur un lot réel ([protocole](dev/mesure-detection.md)). Le logo TMDB doit être ajouté à la main avant diffusion, et la durée de conservation du cache (90 / 7 jours) reste à confirmer avec les conditions d'utilisation de l'API ⚠️.
 

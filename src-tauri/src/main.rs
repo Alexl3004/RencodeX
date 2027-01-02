@@ -391,7 +391,7 @@ fn main() {
             commands_lang_tags::set_lang_tag_mapping,
         ])
         .setup(move |app| {
-            // Le User-Agent OpenSubtitles doit porter la vraie version (tauri.conf.json).
+            // Les User-Agent OpenSubtitles et Discord doivent porter la vraie version (tauri.conf.json).
             services::subtitles::opensubtitles::set_app_version(&app.package_info().version.to_string());
 
             // Boutons Pause / Passer / Annuler sous l'aperçu de l'app dans la barre des tâches (masqués hors encodage).

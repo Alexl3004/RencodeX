@@ -17,7 +17,7 @@
 | Conteneur MKV ou MP4                                                                                                                              | ✅                                                       |
 | Règles audio par codec source (copie / AAC, AC3, Opus)                                                                                            | ✅                                                       |
 | Règles sous-titres par codec source (copie / SRT, ASS, `mov_text`)                                                                                | ✅                                                       |
-| Sous-titres externes `.srt` / `.ass` (ajout manuel par fichier)                                                                                   | ✅                                                       |
+| Sous-titres externes `.srt` / `.ass` (ajout par fichier)                                                                                   | ✅                                                       |
 | Piste audio par défaut pilotée par règles ordonnées                                                                                               | ✅                                                       |
 | Piste de sous-titres par défaut (langue, ou aucune)                                                                                               | ✅                                                       |
 | Sous-titres tous gardés si aucun n'est dans les langues choisies (réglage strict possible), fichiers concernés signalés dans la revue           | ✅                                                       |
@@ -79,4 +79,4 @@
 | Fenêtre : taille et position mémorisées (`tauri-plugin-window-state`), tailles des fenêtres d'outils mémorisées par fenêtre                       | ✅ |
 | Encodage CPU (`libx265`)                                                                                                                          | ❌ NVENC uniquement                                      |
 | Autres systèmes d'exploitation                                                                                                                    | ❌ Windows uniquement                                    |
-| Détection automatique de sous-titres externes voisins                                                                                             | ❌ ajout manuel uniquement                               |
+| Sous-titres voisins (même dossier, `Subs` ou `Subtitles`) trouvés et proposés, jamais ajoutés d'office — [détails](utilisateur/interface.md) | ✅ |
