@@ -2,6 +2,12 @@
 
 Les changements notables de RenCodeX, du plus récent au plus ancien. Le détail de chaque version majeure ou mineure est dans [docs/releases/](docs/releases/) ; les binaires et notes de chaque version sont sur la [page des releases](https://github.com/Alexl3004/RencodeX/releases).
 
+## [2.5.2](https://github.com/Alexl3004/RencodeX/releases/tag/v2.5.2) — 2027-01-02 · Gros fichiers sans gel, réglages plus clairs
+
+La 2.5.2 corrige un gel de l'application et du PC pendant le traitement de très gros fichiers. Elle redessine aussi les pages Encodage, Nommage et Paramètres, et reconnaît bien plus de noms de fichiers.
+
+Détail : [docs/releases/2.5.2.md](docs/releases/2.5.2.md).
+
 ## [2.5.1](https://github.com/Alexl3004/RencodeX/releases/tag/v2.5.1) — 2027-01-01 · L'application démarre de nouveau
 
 La 2.5.0 s'arrêtait dès l'ouverture avec le message « Impossible d'ouvrir la base de données ». La 2.5.1 corrige cette panne et quelques défauts plus petits.
