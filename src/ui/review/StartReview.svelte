@@ -24,7 +24,7 @@
   import { clock } from "#lib/encoding/batchTimeline";
   import { fileLabel } from "#lib/encoding/renderModel";
   import { estimateTitle, formatGain } from "#lib/fileTable/outputEstimate";
-  import { workKeyOf } from "#lib/fileTable/queueViewsModel";
+  import { workKeys } from "#lib/fileTable/queueViewsModel";
   import { durationClock } from "#lib/fileTable/rowModel";
   import { sizeTotal } from "#lib/inspector/summaryText";
   import { formatApproxDuration } from "#lib/stores/encoding/diskSpace";
@@ -482,6 +482,7 @@
     { id: "out", label: "Hors du lot", count: listed.length - rows.length },
   ].filter((t) => t.id === "all" || t.count > 0));
   const filtered = $derived(view === "check" ? listed.filter((r) => toCheck.has(r.key)) : view === "out" ? listed.filter((r) => excluded.has(r.key)) : listed);
+  const workKeyOf = $derived(workKeys([...byPath.values()]));
   const workOf = (key: string) => { const f = byPath.get(key); return (f && workKeyOf(f)) ?? key; };
   const groups = $derived(lotGroups(filtered, (r) => workOf(r.key), true));
   const items = $derived(lotItems(groups, closed, (r) => r.key));

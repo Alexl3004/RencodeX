@@ -8,13 +8,13 @@
 
 import type { WindowId } from "../app/windowsModel";
 
-export type DiscordSubTab = "overview" | "encoding" | "calendar" | "settings";
+export type DiscordSubTab = "overview" | "encoding" | "calendar" | "settings" | "journal";
 export type NotificationsSubTab = "app" | "windows" | "codec";
 
 export interface SettingsEntry {
   /** Fenêtre de section qui porte ce réglage (`settings-paths` pour Chemins, etc.). */
   window:    WindowId;
-  /** Vue de la fenêtre (Discord : Vue d'ensemble / Encodage / Calendrier / Réglages ; Notifications : Application / Windows / Alertes codec). */
+  /** Vue de la fenêtre (Discord : Vue d'ensemble / Encodage / Calendrier / Connexion et accès / Journal ; Notifications : Messages de l'app / Windows / Alertes de codec). */
   sub?:      DiscordSubTab | NotificationsSubTab;
   label:     string;
   /** Fil d'Ariane affiché sous le libellé : « Bot Discord › Encodage ». */
@@ -29,14 +29,17 @@ const AP_THEME = `${AP} › Thème`;
 const AP_SIZE  = `${AP} › Taille et textes`;
 const ANIM = "Animations";
 const AP_QUEUE = `${AP} › File d'attente`;
-const N = "Notifications";
+const N = "Notifications et Windows";
 const BATCH = "Déroulement du lot";
-const N_WIN = "Notifications › Windows";
-const N_APP = "Notifications › Application";
-const N_COD = "Notifications › Alertes codec";
+const N_WIN = "Notifications et Windows › Windows";
+const N_APP = "Notifications et Windows › Messages de l'app";
+const N_COD = "Notifications et Windows › Alertes de codec";
 const D_VUE = "Bot Discord › Vue d'ensemble";
-const D_REG = "Bot Discord › Réglages";
+const D_REG = "Bot Discord › Connexion et accès";
+const D_LOG = "Bot Discord › Journal";
 const D_ENC = "Bot Discord › Encodage";
+
+const BK = "Sauvegardes et réinitialisation";
 
 const SETTINGS_RAW: SettingsEntry[] = [
   // ── Apparence (ex-Interface) ───────────────────────────────────────────
@@ -50,10 +53,10 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Taille de l'interface",   section: AP_SIZE, keywords: "interface zoom échelle agrandir réduire texte police grande petite" },
   { window: "settings-appearance", label: "Taille du texte",         section: AP_SIZE, keywords: "interface police texte agrandir réduire lisibilité petit grand caractères taille" },
   { window: "settings-appearance", label: "Densité",                 section: AP_SIZE, keywords: "interface compact confortable espacement hauteur lignes marges" },
-  { window: "settings-appearance", label: "Lignes de la liste",      section: AP_SIZE, keywords: "liste fichiers une ligne deux lignes détails compact explorateur densité hauteur nom source" },
-  { window: "settings-appearance", label: "Éléments par ligne",      section: AP_SIZE, keywords: "grille vignettes colonnes nombre par ligne file d'attente cartes" },
-  { window: "settings-appearance", label: "Taille des éléments",     section: AP_SIZE, keywords: "grille vignettes taille curseur agrandir réduire cartes file d'attente" },
-  { window: "settings-appearance", label: "Affichage de la file",    section: AP_QUEUE, anchor: "Contenu de la file", keywords: "liste grille colonnes vignettes cartes aperçu personnaliser file d'attente" },
+  { window: "settings-appearance", label: "Lignes de la liste",      section: AP_QUEUE, keywords: "liste fichiers une ligne deux lignes détails compact explorateur densité hauteur nom source" },
+  { window: "settings-appearance", label: "Éléments par ligne",      section: AP_QUEUE, keywords: "grille vignettes colonnes nombre par ligne file d'attente cartes" },
+  { window: "settings-appearance", label: "Taille des éléments",     section: AP_QUEUE, keywords: "grille vignettes taille curseur agrandir réduire cartes file d'attente" },
+  { window: "settings-appearance", label: "Affichage de la file",    section: AP_QUEUE, anchor: "Vue réglée", keywords: "liste grille colonnes vignettes cartes aperçu personnaliser file d'attente" },
   { window: "settings-appearance", label: "Colonnes",                section: AP_QUEUE, keywords: "liste colonnes taille audio sous-titres résolution durée préréglage masquer afficher" },
   { window: "settings-appearance", label: "Infos de la sous-ligne",  section: AP_QUEUE, keywords: "liste deux lignes détails type épisode résolution codec durée conteneur audio" },
   { window: "settings-appearance", label: "Miniature",               section: AP_QUEUE, keywords: "liste image capture affiche poster tmdb vignette ligne" },
@@ -70,15 +73,15 @@ const SETTINGS_RAW: SettingsEntry[] = [
 
   // ── Animations (page à part depuis la sortie d'Apparence ; tout est déplié) ─────────────────────
   // Mot-clé « apparence » conservé : la recherche d'avant le déplacement marche toujours.
-  { window: "settings-motion",     label: "Niveau d'animation",              section: ANIM, keywords: "animations apparence complet réduit aucun mouvement désactiver couper supprimer accessibilité processeur cpu léger" },
-  { window: "settings-motion",     label: "Vitesse globale des animations",  section: ANIM, anchor: "Vitesse globale", keywords: "animations apparence rapide normale lente durée transitions accélérer ralentir multiplicateur motion scale" },
+  { window: "settings-motion",     label: "Niveau d'animation",              section: ANIM, anchor: "Toutes", keywords: "animations apparence complet réduit aucun mouvement désactiver couper supprimer accessibilité processeur cpu léger" },
+  { window: "settings-motion",     label: "Vitesse globale des animations",  section: ANIM, anchor: "Vitesse", keywords: "animations apparence rapide normale lente durée transitions accélérer ralentir multiplicateur motion scale" },
   { window: "settings-motion",     label: "Réglage de Windows (réduire les animations)", section: ANIM, anchor: "Réglage de Windows", keywords: "animations apparence suivre windows toujours animer accessibilité effets d'animation prefers-reduced-motion" },
   { window: "settings-motion",     label: "Défilement fluide",               section: ANIM, keywords: "animations apparence smooth scroll défilement animé liste fichiers recherche éditeur thème" },
   { window: "settings-motion",     label: "Animation des fenêtres (modales)", section: ANIM, anchor: "Ouverture des fenêtres", keywords: "animations apparence modale popup dialogue fondu zoom aucune ouverture" },
   { window: "settings-motion",     label: "Animation des menus contextuels",  section: ANIM, anchor: "Ouverture des menus", keywords: "animations apparence clic droit menu fondu zoom aucune sous-menu" },
   { window: "settings-motion",     label: "Effets de survol",                 section: ANIM, keywords: "animations apparence hover boutons lignes liens transitions immédiat instantané retours visuels" },
-  { window: "settings-motion",     label: "Mise en évidence après une recherche", section: ANIM, anchor: "Mise en évidence", keywords: "animations apparence surlignage contour clignotement fixe fondu durée settings-hit résultat retours visuels" },
-  { window: "settings-motion",     label: "Animation des listes et du tableau", section: ANIM, anchor: "Tableau de fichiers", keywords: "animations apparence listes tableau fichiers fondu glissement durée ajout retrait" },
+  { window: "settings-motion",     label: "Mise en évidence après une recherche", section: ANIM, anchor: "Réglage trouvé par la recherche", keywords: "animations apparence surlignage contour clignotement fixe fondu durée settings-hit résultat retours visuels" },
+  { window: "settings-motion",     label: "Animation des listes et du tableau", section: ANIM, anchor: "File d'attente", keywords: "animations apparence listes tableau fichiers fondu glissement durée ajout retrait" },
   { window: "settings-motion",     label: "Barres de progression",            section: ANIM, keywords: "animations apparence largeur fluide instantanée encodage cpu mises à jour pourcentage" },
 
   { window: "settings-notifications", sub: "app", label: "Messages dans l'application : activer ou couper", section: N_APP, anchor: "Messages d'information", keywords: "toast notification interne bulle message flottant confirmation annuler couper désactiver" },
@@ -95,12 +98,12 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N_COD, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1 h264" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N_COD, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie h264 h.264 réencoder" },
 
-  // ── Vue d'ensemble : intégration à Windows ─────────────────────────────
-  { window: "settings-home", label: "Clic droit de l'Explorateur", section: "Vue d'ensemble", anchor: "Clic droit de l'Explorateur", keywords: "menu contextuel windows ouvrir avec ajouter à rencodex intégration dossier vidéo à propos shell" },
+  // ── Notifications et Windows : Explorateur de fichiers ─────────────────────────────
+  { window: "settings-notifications", sub: "windows", label: "Clic droit de l'Explorateur", section: N_WIN, anchor: "Clic droit de l'Explorateur", keywords: "menu contextuel windows ouvrir avec ajouter à rencodex intégration dossier vidéo à propos shell" },
 
   // ── FFmpeg ─────────────────────────────────────────────────────────────
-  { window: "settings-ffmpeg", label: "Installer automatiquement les mises à jour", section: "FFmpeg", keywords: "mise à jour automatique ffmpeg build stable démarrage installer" },
-  { window: "settings-ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },
+  { window: "settings-ffmpeg", label: "Installer automatiquement les mises à jour", section: "FFmpeg", anchor: "Installer automatiquement", keywords: "mise à jour automatique ffmpeg build stable démarrage installer" },
+  { window: "settings-ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", anchor: "Emplacement", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },
 
   // ── Sortie (Encodage) ────────────────────────────────────────────────────────────
   { window: "settings-paths", label: "Chemins de sortie",          section: "Sortie", anchor: "Dossiers de sortie", keywords: "dossier destination presets dropzone historique chemins" },
@@ -120,33 +123,33 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-library", label: "Source du titre (bibliothèque)", section: "Rangement", anchor: "Nom du dossier", keywords: "tmdb nom du fichier titre officiel année" },
 
   // ── Détection ──────────────────────────────────────────────────────────
-  { window: "settings-detection", label: "Détection par base TMDB", section: "Détection", anchor: "Reconnaissance des titres", keywords: "activer désactiver interrupteur type de contenu animation animé film série réseau en ligne opt-in" },
-  { window: "settings-detection", label: "Clé API TMDB", section: "Détection", anchor: "Clé API TMDB", keywords: "tmdb themoviedb jeton token secret tester connexion enregistrer supprimer dpapi" },
-  { window: "settings-detection", label: "Cache de détection", section: "Détection", anchor: "Recherches gardées", keywords: "cache entrées taille durée de conservation ttl vider purger métadonnées hors ligne" },
-  { window: "settings-detection", label: "Historique des requêtes TMDB", section: "Détection", anchor: "Dernières requêtes", keywords: "journal requêtes envoyées réponses erreurs injoignable cache périmé diagnostic session" },
-  { window: "settings-detection", label: "Attribution TMDB", section: "Détection", anchor: "This product uses", keywords: "tmdb crédits mention licence logo" },
+  { window: "settings-detection", label: "Détection par base TMDB", section: "Détection (TMDB)", anchor: "Activée", keywords: "activer désactiver interrupteur type de contenu animation animé film série réseau en ligne opt-in" },
+  { window: "settings-detection", label: "Clé API TMDB", section: "Détection (TMDB)", anchor: "Clé API TMDB", keywords: "tmdb themoviedb jeton token secret tester connexion enregistrer supprimer dpapi" },
+  { window: "settings-detection", label: "Cache de détection", section: "Détection (TMDB)", anchor: "Titres déjà trouvés", keywords: "cache entrées taille durée de conservation ttl vider purger métadonnées hors ligne" },
+  { window: "settings-detection", label: "Historique des requêtes TMDB", section: "Détection (TMDB)", anchor: "Voir les recherches", keywords: "journal requêtes envoyées réponses erreurs injoignable cache périmé diagnostic session" },
+  { window: "settings-detection", label: "Attribution TMDB", section: "Détection (TMDB)", anchor: "This product uses", keywords: "tmdb crédits mention licence logo" },
 
   // ── OpenSubtitles ──────────────────────────────────────────────────────
-  { window: "settings-opensubtitles", label: "Recherche de sous-titres OpenSubtitles", section: "OpenSubtitles", anchor: "Recherche en ligne", keywords: "activer désactiver interrupteur srt télécharger sous-titres réseau en ligne opt-in" },
+  { window: "settings-opensubtitles", label: "Recherche de sous-titres OpenSubtitles", section: "OpenSubtitles", anchor: "Activée", keywords: "activer désactiver interrupteur srt télécharger sous-titres réseau en ligne opt-in" },
   { window: "settings-opensubtitles", label: "Identifiants OpenSubtitles", section: "OpenSubtitles", anchor: "Clé API", keywords: "clé api identifiant mot de passe compte tester connexion supprimer dpapi secret" },
-  { window: "settings-opensubtitles", label: "Quota de téléchargements", section: "OpenSubtitles", anchor: "Remise à zéro", keywords: "restant limite réinitialisation actualiser téléchargements par jour" },
-  { window: "settings-opensubtitles", label: "Langues préférées des sous-titres", section: "OpenSubtitles", anchor: "Langues", keywords: "français anglais langue ordre préférence filtre" },
+  { window: "settings-opensubtitles", label: "Quota de téléchargements", section: "OpenSubtitles", anchor: "Téléchargements restants", keywords: "restant limite réinitialisation actualiser téléchargements par jour" },
+  { window: "settings-opensubtitles", label: "Langues préférées des sous-titres", section: "OpenSubtitles", anchor: "Langues demandées", keywords: "français anglais langue ordre préférence filtre" },
   { window: "settings-opensubtitles", label: "Attribution OpenSubtitles", section: "OpenSubtitles", anchor: "Subtitles provided", keywords: "crédits mention licence logo" },
 
   // ── Raccourcis ─────────────────────────────────────────────────────────
   { window: "settings-shortcuts", label: "Raccourcis clavier", section: "Raccourcis", anchor: "Catégories", keywords: "touches bindings personnaliser modifier réinitialiser ctrl" },
 
   // ── Bot Discord ────────────────────────────────────────────────────────
-  { window: "settings-discord", sub: "overview", label: "Bot Discord",              section: D_VUE, anchor: "Encodage", keywords: "statut connexion arrêté démarrer contrôle" },
+  { window: "settings-discord", sub: "overview", label: "Bot Discord",              section: D_VUE, anchor: "Vos encodages", keywords: "statut connexion arrêté démarrer contrôle" },
   { window: "settings-discord", sub: "settings", label: "Connecter le bot",         section: D_REG, anchor: "Connexion", keywords: "identifiants credentials connexion inviter serveur" },
   { window: "settings-discord", sub: "settings", label: "Token du bot",             section: D_REG, keywords: "jeton secret clé api variable environnement env RENCODEX_DISCORD_TOKEN" },
-  { window: "settings-discord", sub: "encoding", label: "Salon de commandes",       section: D_ENC, anchor: "Salon des commandes", keywords: "channel canal id variable environnement env RENCODEX_DISCORD_CMD_CHANNEL" },
+  { window: "settings-discord", sub: "settings", label: "Salon de commandes",       section: D_REG, anchor: "Salon des commandes", keywords: "channel canal id variable environnement env RENCODEX_DISCORD_CMD_CHANNEL" },
   { window: "settings-discord", sub: "encoding", label: "Salon des messages",       section: D_ENC, keywords: "channel canal id logs journal variable environnement env RENCODEX_DISCORD_LOG_CHANNEL" },
-  { window: "settings-discord", sub: "overview", label: "Contrôle encodage",        section: D_VUE, anchor: "Encodage", keywords: "pause reprendre annuler skip boutons" },
+  { window: "settings-discord", sub: "overview", label: "Contrôle encodage",        section: D_VUE, anchor: "Vos encodages", keywords: "pause reprendre annuler skip boutons" },
   { window: "settings-discord", sub: "encoding", label: "Commandes à taper dans Discord", section: D_ENC, keywords: "slash /panel /status /history /stats /fin historique statistiques veille arrêt aide liste commandes" },
-  { window: "settings-discord", sub: "settings", label: "Journal du bot",           section: D_REG, anchor: "Journal", keywords: "événements log" },
+  { window: "settings-discord", sub: "journal", label: "Journal du bot",           section: D_LOG, anchor: "Journal", keywords: "événements log" },
   { window: "settings-discord", sub: "settings", label: "Choisir qui peut piloter le bot", section: D_REG, anchor: "Qui peut piloter", keywords: "accès restreindre liste blanche utilisateurs autorisés" },
-  { window: "settings-discord", sub: "settings", label: "Vérifier toute la configuration du bot", section: D_REG, anchor: "Vérifier la configuration", keywords: "diagnostic tester token salons panneau accès" },
+  { window: "settings-discord", sub: "settings", label: "Vérifier toute la configuration du bot", section: D_REG, anchor: "Vérification", keywords: "diagnostic tester token salons panneau accès" },
 
   // ── Bot Discord › Encodage ────────────────────────────────────────────
   { window: "settings-discord", sub: "encoding", label: "Messages du bot Discord",  section: D_ENC, anchor: "Messages", keywords: "notifications alertes embed" },
@@ -159,14 +162,16 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-discord", sub: "encoding", label: "Envoyer un exemple de message", section: D_ENC, anchor: "Envoyer un exemple", keywords: "test envoi" },
 
   // ── Export et import (portés par la fenêtre Sauvegardes et par Sauvegardes ▸ du menu) ──
-  { window: "settings-backups", label: "Exporter la configuration",  section: "Sauvegardes", anchor: "Exporter la configuration", keywords: "sauvegarde backup json fichier chemins locaux" },
-  { window: "settings-backups", label: "Importer une configuration", section: "Sauvegardes", anchor: "Importer une configuration", keywords: "restaurer json fichier synchroniser machines" },
+  { window: "settings-backups", label: "Exporter la configuration",  section: BK, anchor: "Emporter cette configuration", keywords: "sauvegarde backup json fichier chemins locaux" },
+  { window: "settings-backups", label: "Importer une configuration", section: BK, anchor: "Reprendre une configuration", keywords: "restaurer json fichier synchroniser machines" },
 
   // ── Sauvegardes ────────────────────────────────────────
-  { window: "settings-backups", label: "Sauvegarde automatique",    section: "Sauvegardes", keywords: "backup périodique activer désactiver" },
-  { window: "settings-backups", label: "Fréquence",                 section: "Sauvegardes", keywords: "heures jours semaine intervalle backup" },
-  { window: "settings-backups", label: "Sauvegarder maintenant",    section: "Sauvegardes", anchor: "Sauvegardes disponibles", keywords: "créer backup manuelle dossier ouvrir" },
-  { window: "settings-backups", label: "Sauvegardes disponibles",   section: "Sauvegardes", keywords: "restaurer supprimer liste date taille raison" },
+  { window: "settings-backups", label: "Sauvegarde automatique",    section: BK, keywords: "backup périodique activer désactiver" },
+  { window: "settings-backups", label: "Fréquence",                 section: BK, keywords: "heures jours semaine intervalle backup" },
+  { window: "settings-backups", label: "Sauvegarder maintenant",    section: BK, anchor: "Sauvegardes disponibles", keywords: "créer backup manuelle dossier ouvrir" },
+  { window: "settings-backups", label: "Sauvegardes disponibles",   section: BK, keywords: "restaurer supprimer liste date taille raison" },
+  { window: "settings-backups", label: "Réinitialiser une partie des réglages", section: BK, anchor: "Ce qui reviendra", keywords: "remise à zéro valeurs d'origine par défaut reset préréglages raccourcis nommage apparence" },
+  { window: "settings-backups", label: "Réinitialiser toute l'application", section: BK, anchor: "Toute l'application", keywords: "remise à zéro complète valeurs d'origine par défaut reset redémarrer tout effacer" },
 ];
 
 export const SETTINGS_INDEX: readonly SettingsEntry[] = SETTINGS_RAW;

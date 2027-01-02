@@ -18,7 +18,7 @@
   import { settingsConfig } from "#lib/stores/app/settingsConfig.svelte";
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
   import { computePendingPaths } from "#lib/fileTable/sortFilter";
-  import { filesOfWork, workKeyOf, workProgress, workSummary, workViews, type WorkView } from "#lib/fileTable/queueViewsModel";
+  import { filesOfWork, workKeys, workProgress, workSummary, workViews, type WorkView } from "#lib/fileTable/queueViewsModel";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
@@ -38,6 +38,7 @@
 
   const summary = $derived(queueSummary(encoder.files));
 
+  const workKeyOf = $derived(workKeys(encoder.files));
   /** Œuvre du fichier focalisé (curseur de la file / inspecteur). */
   const currentKey = $derived.by(() => {
     const p = inspector.focusedPath;
@@ -163,7 +164,7 @@
         <WorkPoster title={w.title} {files} size="row" />
         <span class="v-text">
           <span class="v-name">{w.title}</span>
-          <span class="v-line">{[sum.season || (w.kind === "movie" && sum.year ? `Film ${sum.year}` : sum.meta.split(" · ")[0]), progress.done > 0 ? `${progress.done} / ${progress.total}` : progress.total > 1 ? `${progress.total} ép.` : "", mb > 0 ? compactSize(mb) : ""].filter(Boolean).join(" · ")}</span>
+          <span class="v-line">{[sum.season || (w.kind === "movie" && sum.year ? `Film ${sum.year}` : sum.meta.split(" · ")[0]), progress.done > 0 ? `${progress.done} / ${progress.total}` : progress.total > 1 ? w.kind === "movie" ? `${progress.total} fichiers` : `${progress.total} ép.` : "", mb > 0 ? compactSize(mb) : ""].filter(Boolean).join(" · ")}</span>
         </span>
         {#if progress.tone}<span class="v-dot v-dot--{progress.tone}" aria-hidden="true"></span>{/if}
       </Button>

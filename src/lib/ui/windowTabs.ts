@@ -8,7 +8,6 @@ export const APPEARANCE_TABS = [
   { id: "theme", label: "Thème" },
   { id: "size", label: "Taille et textes" },
   { id: "queue", label: "File d'attente" },
-  { id: "reset", label: "Réinitialisation" },
 ] as const satisfies readonly TabDef[];
 export type AppearanceTabId = (typeof APPEARANCE_TABS)[number]["id"];
 
@@ -17,14 +16,14 @@ export const DISCORD_TABS = [
   { id: "overview", label: "Vue d'ensemble" },
   { id: "encoding", label: "Encodage" },
   { id: "calendar", label: "Calendrier" },
-  { id: "settings", label: "Réglages" },
+  { id: "settings", label: "Connexion et accès" },
+  { id: "journal", label: "Journal" },
 ] as const satisfies readonly TabDef[];
 
 /** Onglets de Paramètres › Détection. */
 export const DETECTION_TABS = [
-  { id: "overview", label: "Vue d'ensemble" },
-  { id: "kept", label: "Recherches gardées" },
-  { id: "requests", label: "Requêtes" },
+  { id: "settings", label: "Réglages" },
+  { id: "searches", label: "Recherches" },
 ] as const satisfies readonly TabDef[];
 export type DetectionTabId = (typeof DETECTION_TABS)[number]["id"];
 
@@ -66,16 +65,18 @@ export const EXCLUSIONS_TABS = [
 ] as const satisfies readonly TabDef[];
 export type ExclusionsTabId = (typeof EXCLUSIONS_TABS)[number]["id"];
 
-/** Onglets affichés dans Paramètres › Notifications : les vues « windows » et « codec » partagent le second. */
-export const NOTIFICATIONS_PAGES = [
-  { id: "app", label: "Dans l'application" },
-  { id: "windows", label: "Windows et codecs" },
-] as const satisfies readonly TabDef[];
-export type NotificationsPageId = (typeof NOTIFICATIONS_PAGES)[number]["id"];
-
-/** Vues de Paramètres › Notifications (valeurs de `NAV_ALLOWED.settingsNotifications`). */
+/** Onglets de Paramètres › Notifications et Windows (valeurs de `NAV_ALLOWED.settingsNotifications`). */
 export const NOTIFICATIONS_TABS = [
-  { id: "app", label: "Application" },
+  { id: "app", label: "Messages de l'app" },
   { id: "windows", label: "Windows" },
-  { id: "codec", label: "Alertes codec" },
+  { id: "codec", label: "Alertes de codec" },
 ] as const satisfies readonly TabDef[];
+export type NotificationsTabId = (typeof NOTIFICATIONS_TABS)[number]["id"];
+
+/** Onglets de Paramètres › Sauvegardes et réinitialisation. */
+export const BACKUPS_TABS = [
+  { id: "backups", label: "Sauvegardes" },
+  { id: "transfer", label: "Autre PC" },
+  { id: "reset", label: "Réinitialiser" },
+] as const satisfies readonly TabDef[];
+export type BackupsTabId = (typeof BACKUPS_TABS)[number]["id"];

@@ -2,12 +2,12 @@
 //  - Vues : les filtres de statut existants (`StatusFilter`), avec leur compteur ; une vue vide est masquée, sauf « Tous »
 //    et la vue active (on doit toujours pouvoir la voir et en sortir).
 //  - Œuvres : les séries détectées dans les noms (`seriesInfo`), dans l'ordre de première apparition, puis les films
-//    (un film = une œuvre), triés par titre.
+//    (un film = une œuvre, toutes ses versions réunies), triés par titre.
 //  - Par œuvre : son avancement (compteur « terminés / total », pastille d'état) et le résumé de son infobulle.
 
-import { isPersonal, mediaTypeName, mediaTypeOf } from "#lib/stores/files/personalVideo";
+import { mediaTypeName, mediaTypeOf } from "#lib/stores/files/personalVideo";
 import type { AppFile } from "#lib/stores/types";
-import { fileMediaKind, seriesInfo, type StatusCounts, type StatusFilter } from "./sortFilter";
+import { isMovieFile, movieKeys, seriesInfo, type StatusCounts, type StatusFilter } from "./sortFilter";
 import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
 import { isSuspect } from "#lib/stores/encoding/resultVerdict";
 import { workTmdbRef } from "./posterModel";
@@ -59,33 +59,44 @@ export function seriesViews(files: readonly AppFile[]): SeriesView[] {
   return [...out.values()];
 }
 
-/** Une œuvre de la colonne de vues : une série (ses épisodes) ou un film (un fichier). */
+/** Une œuvre de la colonne de vues : une série (ses épisodes) ou un film (ses versions). `path` : premier fichier du film. */
 export type WorkView =
   | { kind: "series"; key: string; norm: string; title: string; count: number }
-  | { kind: "movie"; key: string; path: string; title: string; count: 1 };
-
-const isMovieFile = (f: AppFile) => { if (isPersonal(f)) return false; const k = fileMediaKind(f); return k === "movie" || k === "animation_movie"; };
+  | { kind: "movie"; key: string; path: string; title: string; count: number };
 
 /** Séries (ordre d'apparition) puis films sans série (par titre). */
 export function workViews(files: readonly AppFile[]): WorkView[] {
   const series: WorkView[] = seriesViews(files).map((s) => ({ kind: "series", key: `series:${s.norm}`, ...s }));
-  const movies: WorkView[] = files
-    .filter((f) => !seriesInfo(f) && isMovieFile(f))
-    .map((f) => ({ kind: "movie" as const, key: `movie:${f.path}`, path: f.path, title: f.cleaned?.title?.trim() || f.output_name, count: 1 as const }))
-    .sort((a, b) => a.title.localeCompare(b.title, "fr", { sensitivity: "base", numeric: true }));
-  return [...series, ...movies];
+  const keyOf = workKeys(files);
+  const movies = new Map<string, WorkView>();
+  for (const f of files) {
+    if (!isMovieFile(f)) continue;
+    const key = keyOf(f)!;
+    const w = movies.get(key);
+    if (w) w.count++;
+    else movies.set(key, { kind: "movie", key, path: f.path, title: f.cleaned?.title?.trim() || f.output_name, count: 1 });
+  }
+  return [...series, ...[...movies.values()].sort((a, b) => a.title.localeCompare(b.title, "fr", { sensitivity: "base", numeric: true }))];
 }
 
-/** Clé d'œuvre d'un fichier (même clé que `WorkView.key`), ou null s'il n'appartient à aucune œuvre. */
-export function workKeyOf(f: AppFile): string | null {
-  const s = seriesInfo(f);
-  if (s) return `series:${s.norm}`;
-  return isMovieFile(f) ? `movie:${f.path}` : null;
+/**
+ * Clé d'œuvre des fichiers de `files` (même clé que `WorkView.key`), ou null s'il n'appartient à aucune œuvre. La file
+ * entière est nécessaire : une version sans identifiant TMDB rejoint le film identifié de même titre (`movieKeys`).
+ */
+export function workKeys(files: readonly AppFile[]): (f: AppFile) => string | null {
+  const movies = movieKeys(files);
+  return (f) => {
+    const s = seriesInfo(f);
+    if (s) return `series:${s.norm}`;
+    const key = movies.get(f.path);
+    return key === undefined ? null : `movie:${key}`;
+  };
 }
 
 /** Fichiers d'une œuvre, dans l'ordre de la liste. */
 export function filesOfWork(files: readonly AppFile[], w: WorkView): AppFile[] {
-  return files.filter((f) => workKeyOf(f) === w.key);
+  const keyOf = workKeys(files);
+  return files.filter((f) => keyOf(f) === w.key);
 }
 
 export interface WorkProgress {
@@ -148,7 +159,7 @@ export function workSummary(w: WorkView, files: readonly AppFile[], pending: Rea
     else if (seasons.length > 1) season = `Saisons ${seasons[0]} à ${seasons[seasons.length - 1]}`;
     if (season) parts.push(season);
     parts.push(plural(files.length, "épisode"));
-  }
+  } else if (files.length > 1) parts.push(plural(files.length, "version"));
   const size = files.reduce((n, f) => n + (f.size_mb || 0), 0);
   if (size > 0) parts.push(formatSize(size));
 

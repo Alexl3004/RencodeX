@@ -277,7 +277,7 @@ fn no_encoding() -> Embed {
 
 /// Où activer la liste blanche, avec les noms affichés par l'app (voir `BotAccess.svelte`).
 const WHITELIST_HINT: &str = "Pour programmer la veille ou l'arrêt depuis Discord, limitez d'abord le bot à des personnes \
-    choisies : Paramètres › Bot Discord › Réglages › Qui peut piloter.";
+    choisies : Paramètres › Bot Discord › Connexion et accès › Qui peut piloter.";
 
 /// Réponse à `/fin` et sa visibilité (publique quand le choix est enregistré : on voit qui l'a programmé).
 fn end_command(app: &AppHandle, choice: Option<&str>, by: &str) -> (Embed, bool) {
@@ -1100,7 +1100,9 @@ mod tests {
     fn whitelist_hint_names_the_real_panel() {
         let page = include_str!("../../../src/ui/setting/bot/BotAccess.svelte");
         assert!(page.contains("title=\"Qui peut piloter\""));
-        assert!(WHITELIST_HINT.contains("Paramètres › Bot Discord › Réglages › Qui peut piloter"));
+        let tabs = include_str!("../../../src/lib/ui/windowTabs.ts");
+        assert!(tabs.contains("label: \"Connexion et accès\""));
+        assert!(WHITELIST_HINT.contains("Paramètres › Bot Discord › Connexion et accès › Qui peut piloter"));
     }
 
     #[test]

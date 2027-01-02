@@ -26,7 +26,7 @@
   import LotWorkHead from "./LotWorkHead.svelte";
   import "./lot.css";
   import { lotGroups, type LotGroup } from "#lib/review/lotGroups";
-  import { workKeyOf } from "#lib/fileTable/queueViewsModel";
+  import { workKeys } from "#lib/fileTable/queueViewsModel";
   import { episodeTitleOf } from "#lib/fileTable/rowModel";
   import type { WorkSizes } from "#lib/fileTable/queueHead";
   import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
@@ -117,6 +117,7 @@
     const at = new Map((summary?.files ?? []).map((r, i) => [r.path, i] as const));
     const kinds = TAB_KINDS.find((t) => t.id === tab)?.kinds;
     const list = (view?.rows ?? []).filter((r) => !kinds || kinds.includes(r.kind)).sort((a, b) => (at.get(a.path) ?? 0) - (at.get(b.path) ?? 0));
+    const workKeyOf = workKeys([...fileOf.values()]);
     return lotGroups(list, (r) => { const f = fileOf.get(r.path); return (f && workKeyOf(f)) ?? r.path; }, false);
   });
   const isClosed = (g: LotGroup<BatchRow>) => g.rows.length > 1 && closed.has(g.key);

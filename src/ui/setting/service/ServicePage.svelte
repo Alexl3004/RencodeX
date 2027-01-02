@@ -8,7 +8,7 @@
   import WindowBody from "#components/windows/WindowBody.svelte";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
 
-  let { header, tools, example = false, tabs, tab, ontab, label, idPrefix = "service", children }: {
+  let { header, tools, example = false, tabs, tab, ontab, label, idPrefix = "service", footer, children }: {
     header: Snippet;
     /** Filtres de la page, à droite sur la ligne des onglets. */
     tools?: Snippet;
@@ -20,6 +20,8 @@
     /** Nom de la page (liste d'onglets). */
     label: string;
     idPrefix?: string;
+    /** Barre d'enregistrement (<ServiceSave>), fixe en bas. */
+    footer?: Snippet;
     children: Snippet;
   } = $props();
 
@@ -38,7 +40,7 @@
   {/if}
 {/snippet}
 
-<WindowBody header={top}>
+<WindowBody header={top} {footer}>
   {#if tabs && tab}
     <div class="page" id={panelDomId(idPrefix, tab)} role="tabpanel" aria-labelledby={tabDomId(idPrefix, tab)}>{@render children()}</div>
   {:else}

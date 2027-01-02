@@ -3,6 +3,7 @@
   import { Check, X, Film } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Field } from "#components/base";
+  import ServiceFoot from "#components/setting/service/ServiceFoot.svelte";
   import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import {
     renderDiscordMarkdown, embedColorHex, previewTimeLabel, layoutFields,
@@ -52,7 +53,7 @@
 
   let {
     notifType, label, catalog, discordFields, note, onNoteChange, interval, onIntervalChange,
-    onToggleField, onToggleAllFields, canTest, onTest,
+    onToggleField, onToggleAllFields, canTest, onTest, off = false, oncommands,
   }: {
     notifType: string;
     label: string;
@@ -69,6 +70,9 @@
     canTest: boolean;
     /** Envoie un exemple de ce type ; rejette avec le message d'erreur de Discord. */
     onTest: (notifType: string) => Promise<void>;
+    /** Le message est coupé : son contenu reste réglable. */
+    off?: boolean;
+    oncommands: () => void;
   } = $props();
 
   const uid = $props.id();
@@ -138,16 +142,10 @@
 </script>
 
 <!-- Contenu d'un message : ce qu'il contient, sa note, puis l'aperçu exact. -->
-<ServicePanel title={label}>
-  {#snippet actions()}
-    <Button variant="secondary" busy={testState === "sending"} disabled={!canTest}
-      title={canTest ? "Envoie cet exemple dans le salon des messages" : "Il faut un token et un salon des messages"} onclick={runTest}>Envoyer un exemple</Button>
-  {/snippet}
+<ServicePanel title={label} note={off ? "Ce message est coupé, son contenu reste réglable" : "Ce message est envoyé"}>
   <div class="nr">
     <div class="nr-head">
       <span>Contenu du message</span>
-      {#if testState === "ok"}<span class="nr-ok" role="status"><Check class="ico-sm" aria-hidden="true" /> Envoyé</span>
-      {:else if testError}<span class="nr-ko" role="alert"><X class="ico-sm" aria-hidden="true" /> {testError}</span>{/if}
       <span class="nr-acts">
         <Button variant="ghost" size="sm" onclick={() => onToggleAllFields(notifType, true)} aria-label="Cocher tous les champs">Tout</Button>
         <Button variant="ghost" size="sm" onclick={() => onToggleAllFields(notifType, false)} aria-label="Décocher tous les champs">Aucun</Button>
@@ -244,14 +242,24 @@
     {/if}
     </div>
   </div>
+  <div class="nr-gap"></div>
+  <ServiceFoot>
+    <Button variant="secondary" busy={testState === "sending"} disabled={!canTest}
+      title={canTest ? "Envoie cet exemple dans le salon des messages" : "Il faut un token et un salon des messages"} onclick={runTest}>Envoyer un exemple</Button>
+    {#if testState === "ok"}<span class="nr-ok" role="status"><Check class="ico-sm" aria-hidden="true" /> Envoyé</span>
+    {:else if testError}<span class="nr-ko" role="alert"><X class="ico-sm" aria-hidden="true" /> {testError}</span>{/if}
+    <Button variant="ghost" class="nr-cmds" onclick={oncommands}>Commandes à taper dans Discord…</Button>
+  </ServiceFoot>
 </ServicePanel>
 
 <style>
   .nr { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); font-size: var(--fs-sm); color: var(--color-text); }
   .nr-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: var(--ctl-h-sm); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .nr-gap { flex: none; height: var(--sp-5); }
+  :global(.btn.nr-cmds) { margin-left: auto; }
   .nr-acts { display: flex; margin-left: auto; }
   .nr-sub { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .nr-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-5); }
+  .nr-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--ctl-h-lg) * 4), 1fr)); gap: var(--sp-3) var(--sp-5); }
   .nr-fields label { display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0; line-height: 1.42; }
   .nr-every { display: flex; align-items: center; gap: var(--sp-3); }
   .nr-every :global(.nr-num) { width: calc(var(--ctl-h-lg) * 2); }

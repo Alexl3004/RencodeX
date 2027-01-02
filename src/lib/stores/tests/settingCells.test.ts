@@ -1,12 +1,16 @@
 import { expect, it } from "vitest";
-import { exclusionsTab, langTagsTab, templateTab, appearanceTab, libraryTab, notificationsPage, queueView, verifyTab } from "../../ui/settingCells";
-import detectionPage from "../../../ui/setting/detection/DetectionOverview.svelte?raw";
+import { exclusionsTab, langTagsTab, templateTab, appearanceTab, backupsTab, libraryTab, notificationsPage, queueView, verifyTab } from "../../ui/settingCells";
+import detectionPage from "../../../ui/setting/detection/DetectionSettings.svelte?raw";
+import detectionWindow from "../../../ui/windows/SettingsDetectionWindow.svelte?raw";
+import openSubtitlesWindow from "../../../ui/windows/SettingsOpenSubtitlesWindow.svelte?raw";
+import resetPage from "../../../ui/setting/ResetPanel.svelte?raw";
+import windowsAlerts from "../../../ui/setting/notifications/WindowsIntegration.svelte?raw";
+import codecAlerts from "../../../ui/setting/notifications/CodecAlerts.svelte?raw";
 import openSubtitlesPage from "../../../ui/setting/OpenSubtitlesTab.svelte?raw";
 import ffmpegPage from "../../../ui/setting/FfmpegTab.svelte?raw";
 import backupsPage from "../../../ui/setting/BackupsPanel.svelte?raw";
 import libraryPage from "../../../ui/setting/LibraryTab.svelte?raw";
 import appMessages from "../../../ui/setting/notifications/AppMessages.svelte?raw";
-import systemAlerts from "../../../ui/setting/notifications/SystemAlerts.svelte?raw";
 import themePage from "../../../ui/setting/ThemePicker.svelte?raw";
 import sizePage from "../../../ui/setting/AppearanceSizeGroup.svelte?raw";
 import queuePage from "../../../ui/setting/AppearanceQueueGroup.svelte?raw";
@@ -36,7 +40,7 @@ import { DETECTION_KEY_ANCHOR } from "../app/detectionMenuModel";
 import { OS_CREDENTIALS_ANCHOR, OS_LANGUAGES_ANCHOR } from "../app/opensubtitlesMenuModel";
 
 it("Détection et OpenSubtitles : la recherche et les menus visent un texte affiché dès l'ouverture", () => {
-  const pages = { "settings-detection": norm(detectionPage), "settings-opensubtitles": norm(openSubtitlesPage) };
+  const pages = { "settings-detection": norm(detectionPage + detectionWindow), "settings-opensubtitles": norm(openSubtitlesPage + openSubtitlesWindow) };
   const wanted = SETTINGS_INDEX.filter((e) => e.window in pages && !e.label.startsWith("Attribution")).map((e) => [e.window, e.anchor ?? e.label]);
   wanted.push(["settings-detection", DETECTION_KEY_ANCHOR], ["settings-opensubtitles", OS_CREDENTIALS_ANCHOR], ["settings-opensubtitles", OS_LANGUAGES_ANCHOR]);
   expect(wanted.length).toBeGreaterThan(9);
@@ -56,21 +60,21 @@ it("FFmpeg, Sauvegardes, Rangement et Notifications : chaque réglage cherché e
   const of = (win: string) => SETTINGS_INDEX.filter((e) => e.window === win).map((e) => ({ sub: e.sub, anchor: e.anchor ?? e.label }));
   const has = (page: string, anchor: string) => expect(norm(page), anchor).toMatch(new RegExp(`[">]\\s*${norm(anchor)}`));
   for (const { anchor } of of("settings-ffmpeg")) has(ffmpegPage, anchor);
-  for (const { anchor } of of("settings-backups")) has(backupsPage, anchor);
+  for (const { anchor } of of("settings-backups")) { has(backupsPage + resetPage, anchor); expect(backupsTab(anchor), anchor).not.toBeNull(); }
   const library = of("settings-library");
   expect(library).toHaveLength(10);
   for (const { anchor } of library) { has(libraryPage, anchor); expect(libraryTab(anchor), anchor).not.toBeNull(); }
   const notifications = of("settings-notifications");
-  expect(notifications).toHaveLength(9);
+  expect(notifications).toHaveLength(10);
   for (const { sub, anchor } of notifications) {
-    has(sub === "app" ? appMessages : systemAlerts, anchor);
-    expect(notificationsPage(anchor), anchor).toBe(sub === "app" ? "app" : "windows");
+    has({ app: appMessages, windows: windowsAlerts, codec: codecAlerts }[sub as "app" | "windows" | "codec"], anchor);
+    expect(notificationsPage(anchor), anchor).toBe(sub);
   }
 });
 it("Apparence, Animations et Sortie : chaque réglage cherché existe, dans le bon onglet", () => {
   const of = (win: string) => SETTINGS_INDEX.filter((e) => e.window === win).map((e) => e.anchor ?? e.label);
   const has = (page: string, anchor: string) => expect(norm(page), anchor).toMatch(new RegExp(`[">]\\s*${norm(anchor)}`));
-  const pages = { theme: themePage, size: sizePage, queue: queuePage, reset: "" };
+  const pages = { theme: themePage, size: sizePage, queue: queuePage };
   const appearance = of("settings-appearance");
   expect(appearance.length).toBeGreaterThan(20);
   for (const anchor of appearance) {
@@ -78,7 +82,7 @@ it("Apparence, Animations et Sortie : chaque réglage cherché existe, dans le b
     expect(tab, anchor).not.toBeNull();
     has(pages[tab!], anchor);
   }
-  expect(["Image", "Infos sous l'image", "Infos de la sous-ligne", "Contenu de la file"].map(queueView)).toEqual(["grid", "grid", "list", null]);
+  expect(["Image", "Infos sous l'image", "Infos de la sous-ligne", "Lignes de la liste", "Éléments par ligne", "Vue réglée"].map(queueView)).toEqual(["grid", "grid", "list", "list", "grid", null]);
   for (const anchor of of("settings-motion")) has(motionPage, anchor);
   for (const anchor of of("settings-paths")) has(pathsPage + existsPage, anchor);
 });

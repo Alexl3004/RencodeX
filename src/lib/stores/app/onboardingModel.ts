@@ -267,11 +267,11 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
     title: "Paramètres",
     items: [
       { key: "appearance", label: "Apparence",     where: "Paramètres › Apparence et Animations", desc: "Thèmes perso, zoom, densité, taille du texte, polices ; animations à part." },
-      { key: "notifications", label: "Notifications", where: "Paramètres › Notifications", desc: "Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1." },
+      { key: "notifications", label: "Notifications", where: "Paramètres › Notifications et Windows", desc: "Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1." },
       { key: "paths",      label: "Chemins",       where: "Encodage › Sortie",                  desc: "Dossiers de sortie récents et par défaut." },
       { key: "shortcuts",  label: "Raccourcis",    where: "Paramètres › Raccourcis",    desc: "Tous les raccourcis clavier sont modifiables." },
       { key: "discord",    label: "Discord",       where: "Paramètres › Bot Discord",       desc: "Notifications riches et bot de commandes (jeton chiffré)." },
-      { key: "transfer",   label: "Transfert",     where: "Paramètres › Sauvegardes",     desc: "Sauvegarde, export et import de la configuration." },
+      { key: "transfer",   label: "Transfert",     where: "Paramètres › Sauvegardes et réinitialisation",     desc: "Sauvegarde, export et import de la configuration." },
     ],
   },
 ] as const;

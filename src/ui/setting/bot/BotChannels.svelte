@@ -1,24 +1,14 @@
-<!-- BotChannels.svelte — salon des messages, salon des commandes (collés sous forme de lien ou d'identifiant) et mentions. -->
+<!-- BotChannels.svelte — salon des messages et mentions, sous la liste des messages (onglet Encodage). -->
 <script lang="ts">
   import { Field } from "#components/base";
   import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
-  import BotField from "./BotField.svelte";
+  import BotChannel from "./BotChannel.svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";
-  import { channelIdFrom, isSnowflake } from "./botHelpers";
 
-  let { form, diag, envToken, envCmd, envLog }: {
-    form: BotConfigForm; diag: BotDiagnostic; envToken: boolean; envCmd: boolean; envLog: boolean;
+  let { form, diag, envToken, envLog }: {
+    form: BotConfigForm; diag: BotDiagnostic; envToken: boolean; envLog: boolean;
   } = $props();
-
-  const hasToken = $derived(!!form.token.trim() || envToken);
-  /** Un test réussi peut révéler un salon jusque-là introuvable : on redemande son nom. */
-  const test = async (run: () => Promise<boolean>) => { if (await run()) await form.refreshChannels(); };
-  const aside = (id: string) => { const n = form.channelName(id); return n ? `#${n}` : null; };
-  const warn = (id: string) => !id.trim() ? null
-    : !isSnowflake(id) ? "Ce n'est pas un salon. Copiez son lien depuis Discord."
-    : form.channelName(id) === null ? "Salon introuvable, ou le bot n'y a pas accès." : null;
-  const fromEnv = (variable: string) => `Champ vide : le salon vient de la variable ${variable}.`;
 
   const c = $derived(cfg.form);
   const mentions = $derived(c.discord_mention_on_error || c.discord_mention_on_summary);
@@ -27,19 +17,7 @@
   const digitsOnly = (v: unknown): string => String(v).replace(/\D/g, "").slice(0, 20);
 </script>
 
-<BotField id="bot-log-channel" label="Salon des messages" aside={aside(form.logCh)} warn={warn(form.logCh)}
-  hint={envLog ? fromEnv("RENCODEX_DISCORD_LOG_CHANNEL") : "Début, fin et erreurs. Tester y envoie un vrai message."} testKey="log" {diag}
-  canTest={hasToken && !!form.logCh.trim()} ontest={() => void test(diag.logChannel)}>
-  <Field id="bot-log-channel" mono bind:value={() => form.logCh, (v) => { form.logCh = channelIdFrom(String(v)); diag.forget("log"); }}
-    placeholder="Lien ou identifiant du salon" autocomplete="off" />
-</BotField>
-
-<BotField id="bot-cmd-channel" label="Salon des commandes" aside={aside(form.cmd)} warn={warn(form.cmd)}
-  hint={envCmd ? fromEnv("RENCODEX_DISCORD_CMD_CHANNEL") : "Où vous tapez /status, /pause… Peut être le même."} testKey="cmd" {diag}
-  canTest={hasToken && !!form.cmd.trim()} ontest={() => void test(diag.cmdChannel)}>
-  <Field id="bot-cmd-channel" mono bind:value={() => form.cmd, (v) => { form.cmd = channelIdFrom(String(v)); diag.forget("cmd", "panel"); }}
-    placeholder="Lien ou identifiant du salon" autocomplete="off" />
-</BotField>
+<BotChannel kind="log" {form} {diag} {envToken} env={envLog} />
 <p class="bc-help">Pour copier un salon : clic droit dessus dans Discord, puis « Copier le lien ».</p>
 
 <fieldset class="bc-ping">

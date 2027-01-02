@@ -75,7 +75,7 @@ L'éditeur de préréglage règle les pistes gardées et les pistes par défaut 
 
 Réencoder une source déjà en HEVC ou AV1 ajoute une seconde compression avec perte. L'application le signale à deux endroits : un **badge** sur la ligne du tableau (« Mode copie » si la copie est conseillée, « HEVC / AV1 hors copie » sinon, avec teinte et liseré de la ligne) et un **bandeau** dans la fenêtre d'infos du fichier avec un bouton « Passer en copie ». Ni l'un ni l'autre n'apparaît quand le profil du fichier est déjà en copie.
 
-Tout se règle dans **Paramètres › Notifications › Windows et codecs** (valeurs par défaut = comportement historique) :
+Tout se règle dans **Paramètres › Notifications et Windows › Alertes de codec** (valeurs par défaut = comportement historique) :
 
 | Réglage | Valeurs | Effet |
 | --- | --- | --- |

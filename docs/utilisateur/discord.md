@@ -8,7 +8,7 @@ Bibliothèque : **Twilight 0.16** (gateway WebSocket + HTTP) avec `rustls-native
 
 1. Créer une application et un bot dans le [portail développeur Discord](https://discord.com/developers/applications). Aucun intent privilégié n'est nécessaire.
 2. Inviter le bot avec les scopes `bot` et `applications.commands`, et les droits : voir le salon, envoyer des messages, intégrer des liens.
-3. Dans **Paramètres › Bot Discord**, coller le token (onglet Réglages), choisir les salons (onglet Encodage), puis cliquer sur **Démarrer**.
+3. Dans **Paramètres › Bot Discord**, coller le token (onglet Connexion et accès), choisir les salons (onglet Encodage), puis cliquer sur **Démarrer**.
 
 ## La page Bot Discord
 
@@ -17,9 +17,10 @@ En haut, toujours visible : l'état du bot, sa dernière activité et les bouton
 | Onglet | Contenu |
 | ------ | ------- |
 | **Vue d'ensemble** | Encodage et Calendrier, chacun avec son interrupteur et ses chiffres clés ; derniers messages envoyés (ou refusés, avec la raison) ; état des services |
-| **Encodage** | Les cinq messages : un clic affiche le contenu, la note et l'aperçu exact du message choisi. Salon des messages, salon des commandes (coller le lien du salon, d'un de ses messages, ou l'identifiant), mentions, liste des commandes |
+| **Encodage** | Les cinq messages : un clic affiche le contenu, la note et l'aperçu exact du message choisi. Salon des messages (coller le lien du salon, d'un de ses messages, ou l'identifiant), mentions, liste des commandes |
 | **Calendrier** | Seulement sur le PC relié (voir _Calendrier des sorties_) |
-| **Réglages** | Token, serveur et invitation, aide pour obtenir un token, vérification complète ; personnes autorisées ; journal du bot |
+| **Connexion et accès** | Token, serveur et invitation, aide pour obtenir un token, salon des commandes ; personnes autorisées ; vérification complète |
+| **Journal** | Le journal du bot, entier ou **Erreurs seulement** |
 
 **Désactiver l'encodage** (`discord_encoding_off`) : le bot reste connecté, mais n'envoie plus de message, son panneau n'est plus mis à jour et ses commandes répondent « Encodage désactivé ». Le calendrier continue. **Arrêter le bot** n'arrête pas non plus le calendrier : il est publié en ligne, seul son interrupteur le coupe.
 

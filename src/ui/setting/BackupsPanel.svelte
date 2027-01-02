@@ -1,9 +1,13 @@
-<!-- BackupsPanel.svelte — Paramètres › Sauvegardes : état en tête, liste en pleine hauteur, puis sauvegarde automatique, export et import. -->
+<!-- BackupsPanel.svelte — Paramètres › Sauvegardes et réinitialisation : état en tête, puis trois onglets (sauvegardes ;
+     autre PC : export et import ; réinitialiser : voir ResetPanel). -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { Save, Trash2 } from "@lucide/svelte";
   import { Button, EmptyState, Select, Switch } from "#components/base";
+  import ResetPanel from "./ResetPanel.svelte";
+  import ServiceFoot from "./service/ServiceFoot.svelte";
+  import ServiceGrid from "./service/ServiceGrid.svelte";
   import ServiceHeader from "./service/ServiceHeader.svelte";
   import ServicePage from "./service/ServicePage.svelte";
   import ServicePanel from "./service/ServicePanel.svelte";
@@ -14,6 +18,10 @@
     type BackupInfo, type BackupReason, type BackupSettings,
   } from "#lib/stores/prefs/backup";
   import { exportConfig, importConfigFromFile, transfer } from "#lib/actions/configTransfer.svelte";
+
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { BACKUPS_TABS, type BackupsTabId } from "#lib/ui/windowTabs";
+  import { backupsTab } from "#lib/ui/settingCells";
 
   interface Props {
     /** Reçoit le JSON d'une sauvegarde et la restaure (confirmation comprise) ; `false` = sauvegarde inexploitable. */
@@ -36,6 +44,16 @@
     "pre-reset":  "Avant réinitialisation",
   };
 
+  let tab = $state<BackupsTabId>("backups");
+  // Réglage choisi dans la palette, la recherche ou le menu : ouvre l'onglet qui le contient.
+  $effect(() => {
+    const p = windows.pendingAnchor;
+    const wanted = p?.id === "settings-backups" ? backupsTab(p.anchor) : null;
+    if (wanted) untrack(() => (tab = wanted));
+  });
+  /** Export avec les dossiers de ce PC. */
+  let withPaths = $state(false);
+
   let settings = $state<BackupSettings>({ ...DEFAULT_BACKUP_SETTINGS });
   let backups  = $state<BackupInfo[]>([]);
   let loading  = $state(true);
@@ -56,13 +74,13 @@
   const kept = $derived(`${backups.length} gardée${backups.length > 1 ? "s" : ""}, ${formatSize(backups.reduce((n, b) => n + b.size, 0))}`);
   const title = $derived(
     loading ? "Sauvegardes"
-    : !settings.enabled ? "La sauvegarde automatique est désactivée"
+    : !settings.enabled ? "La sauvegarde automatique est coupée"
     : last ? "Votre configuration est sauvegardée" : "Aucune sauvegarde pour le moment",
   );
   const detail = $derived(
     loading ? ""
     : feedback?.ok ? feedback.text
-    : last ? `Dernière sauvegarde le ${formatDate(last.createdAt)} · ${kept}`
+    : last ? `La dernière le ${formatDate(last.createdAt)}, ${kept}`
     : settings.enabled ? "La première sera créée quand un réglage changera" : "Une sauvegarde reste créée avant chaque import ou réinitialisation",
   );
 
@@ -92,7 +110,7 @@
     settings = next;
     try {
       settings = await setBackupSettings(next);
-      flash(true, settings.enabled ? "Réglages enregistrés." : "Sauvegardes automatiques désactivées.");
+      flash(true, settings.enabled ? "Réglages enregistrés." : "Sauvegarde automatique coupée.");
       if (settings.enabled) {
         await runAutoBackup(); // le délai est peut-être déjà écoulé avec la nouvelle fréquence
         await refresh();
@@ -148,7 +166,7 @@
   }
 </script>
 
-<ServicePage label="Sauvegardes">
+<ServicePage label="Sauvegardes et réinitialisation" tabs={BACKUPS_TABS} {tab} ontab={(id) => (tab = id)} idPrefix="backups">
   {#snippet header()}
     <ServiceHeader {title} {detail} detailOk={!!feedback?.ok} color="var(--color-{loading || !settings.enabled ? 'subtext' : last ? 'success' : 'warning'})"
       alert={feedback && !feedback.ok ? { title: "L'action a échoué.", text: feedback.text, tone: "danger" } : null}>
@@ -157,9 +175,9 @@
     </ServiceHeader>
   {/snippet}
 
-  <div class="bk">
-    <ServicePanel title="Sauvegardes disponibles">
-      {#snippet actions()}<Button variant="secondary" onclick={openFolder}>Ouvrir le dossier</Button>{/snippet}
+  {#if tab === "backups"}
+  <ServiceGrid>
+    <ServicePanel title="Sauvegardes disponibles" note="Les 5 dernières de chaque origine sont gardées">
       <div class="list">
         {#if loading}
           <EmptyState title="Chargement…" busy delay={200} />
@@ -190,44 +208,51 @@
           </table>
         {/if}
       </div>
-      <p class="foot">Les 5 dernières de chaque origine sont gardées. Restaurer demande confirmation et ne change pas les chemins de ce PC.</p>
+      <ServiceFoot note="Restaurer demande confirmation et ne change pas les chemins de ce PC.">
+        <Button variant="secondary" onclick={openFolder}>Ouvrir le dossier</Button>
+      </ServiceFoot>
     </ServicePanel>
 
-    <div class="stack">
-      <ServicePanel title="Sauvegarde automatique">
-        {#snippet actions()}<Switch checked={settings.enabled} label="Sauvegarde automatique" disabled={loading} onchange={(v) => saveSettings({ ...settings, enabled: v })} />{/snippet}
-        <ServiceRow label="Fréquence" detail="Seulement si un réglage a changé" disabled={!settings.enabled} wrap>
-          <Select
-            class="w-48"
-            aria-label="Fréquence des sauvegardes automatiques"
-            disabled={loading || !settings.enabled}
-            value={settings.intervalHours}
-            onchange={(v) => saveSettings({ ...settings, intervalHours: v })}
-            options={[
-              ...FREQUENCIES.map((f) => ({ value: f.hours, label: f.label })),
-              ...(FREQUENCIES.some((f) => f.hours === settings.intervalHours) ? [] : [{ value: settings.intervalHours, label: `Toutes les ${settings.intervalHours} h` }]),
-            ]}
-          />
-        </ServiceRow>
-        <ServiceRow label="Toujours créée" detail="Avant chaque import et chaque réinitialisation, même si l'automatique est désactivée" wrap />
-      </ServicePanel>
-      <ServicePanel title="Exporter la configuration" note="Un fichier à emporter sur un autre PC : préréglages, nommage, thème, raccourcis, Discord. Jamais le token du bot.">
-        <div class="end">
-          <Button variant="secondary" onclick={() => exportConfig()} disabled={transfer.busy || busy}>Exporter…</Button>
-          <Button variant="ghost" onclick={() => exportConfig({ withPaths: true })} disabled={transfer.busy || busy}>Avec les chemins locaux…</Button>
-        </div>
-      </ServicePanel>
-      <ServicePanel title="Importer une configuration" note="Vos chemins locaux et les préréglages déjà présents sont gardés. RenCodeX sauvegarde d'abord l'état actuel, puis redémarre.">
-        <div class="end"><Button variant="secondary" onclick={() => importConfigFromFile()} disabled={transfer.busy || busy}>Choisir un fichier…</Button></div>
-      </ServicePanel>
-    </div>
-  </div>
+    <ServicePanel title="Sauvegarde automatique">
+      {#snippet actions()}<Switch checked={settings.enabled} label="Sauvegarde automatique" disabled={loading} onchange={(v) => saveSettings({ ...settings, enabled: v })} />{/snippet}
+      <ServiceRow label="Fréquence" detail="Seulement si un réglage a changé" disabled={!settings.enabled} wrap>
+        <Select
+          class="w-48"
+          aria-label="Fréquence des sauvegardes automatiques"
+          disabled={loading || !settings.enabled}
+          value={settings.intervalHours}
+          onchange={(v) => saveSettings({ ...settings, intervalHours: v })}
+          options={[
+            ...FREQUENCIES.map((f) => ({ value: f.hours, label: f.label })),
+            ...(FREQUENCIES.some((f) => f.hours === settings.intervalHours) ? [] : [{ value: settings.intervalHours, label: `Toutes les ${settings.intervalHours} h` }]),
+          ]}
+        />
+      </ServiceRow>
+      <ServiceRow label="Avant un import ou une réinitialisation" detail="Toujours faite, même sans sauvegarde automatique" wrap><span class="sub">Toujours</span></ServiceRow>
+      <ServiceRow label="Contenu" detail="Réglages, préréglages, nommage, thème et raccourcis. Jamais le token du bot" wrap />
+    </ServicePanel>
+  </ServiceGrid>
+  {:else if tab === "transfer"}
+  <ServiceGrid>
+    <ServicePanel title="Emporter cette configuration" note="Un fichier à ouvrir sur un autre PC">
+      <ServiceRow label="Contenu" detail="Préréglages, nommage, thème, raccourcis et Discord" wrap />
+      <ServiceRow label="Jamais inclus" detail="Le token du bot, les clés et les mots de passe" wrap />
+      <ServiceRow label="Dossiers de ce PC" detail="Inutiles sur un autre ordinateur" wrap>
+        <Switch checked={withPaths} label="Inclure les dossiers de ce PC" onchange={(v) => (withPaths = v)} />
+      </ServiceRow>
+      <ServiceFoot><Button variant="secondary" onclick={() => exportConfig(withPaths ? { withPaths: true } : undefined)} disabled={transfer.busy || busy}>Exporter…</Button></ServiceFoot>
+    </ServicePanel>
+    <ServicePanel title="Reprendre une configuration" note="RenCodeX redémarre ensuite">
+      <ServiceRow label="Ce qui est gardé" detail="Vos dossiers et les préréglages déjà présents" wrap />
+      <ServiceRow label="Par sécurité" detail="L'état actuel est sauvegardé d'abord" wrap />
+      <ServiceFoot><Button variant="secondary" onclick={() => importConfigFromFile()} disabled={transfer.busy || busy}>Choisir un fichier…</Button></ServiceFoot>
+    </ServicePanel>
+  </ServiceGrid>
+  {:else}<ResetPanel />{/if}
 </ServicePage>
 
 <style>
-  .bk { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: var(--sp-6); }
-  .stack { display: grid; grid-template-rows: 1fr auto auto; gap: var(--sp-6); min-width: 0; }
-  .list { flex: 1 1 0; min-height: calc(var(--ctl-h-lg) * 7); overflow-y: auto; }
+  .list { flex: 1 1 0; min-height: calc(var(--ctl-h-lg) * 7); overflow-y: auto; margin-bottom: var(--sp-5); }
   table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); color: var(--color-text); }
   th, td { height: var(--ctl-h-lg); box-sizing: border-box; padding: 0 var(--sp-4); border-bottom: 1px solid var(--color-border); text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
   th { position: sticky; top: 0; z-index: 1; background: var(--color-layer-2); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
@@ -237,13 +262,6 @@
   /* Largeur fixe : la demande de confirmation ne décale rien. */
   .acts { width: calc(var(--ctl-h-lg) * 4); }
   .acts div { display: flex; justify-content: flex-end; gap: var(--sp-2); }
-  .list p, .foot { margin: 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
-  .foot { padding-top: var(--sp-5); }
-  .end { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-5); }
+  .list p { margin: 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  @container win (max-width: 900px) {
-    .bk { grid-template-columns: minmax(0, 1fr); }
-    .stack { grid-template: auto 1fr / repeat(2, minmax(0, 1fr)); }
-    .stack > :global(:first-child) { grid-column: 1 / -1; }
-  }
 </style>

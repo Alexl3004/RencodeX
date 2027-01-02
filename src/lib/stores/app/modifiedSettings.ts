@@ -83,6 +83,9 @@ const TRACKED: readonly Tracked[] = [
   { id: "nativeNotifyFile", label: "Notification Windows pour chaque fichier", windowId: "settings-notifications", anchor: "Pour chaque fichier", fmt: onOff },
 ];
 
+/** Nombre de réglages suivis (phrase de la Vue d'ensemble). */
+export const TRACKED_COUNT = TRACKED.length;
+
 /** Emplacement lisible d'une section : « Espace › Section ». */
 export function whereOf(id: WindowId): string {
   const space = spaceOf(id)?.label;

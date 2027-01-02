@@ -1,8 +1,8 @@
-<!-- ServiceHeader.svelte — tête des pages Détection, OpenSubtitles et Bot Discord : état en clair, précision dessous, actions à droite, et une ligne d'alerte avec sa solution. -->
+<!-- ServiceHeader.svelte — tête des pages de réglages : état en clair, précision dessous, actions à droite, et une ligne d'alerte avec sa solution. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { title, detail, detailOk = false, color, mark, actions, alert, alertActions }: {
+  let { title, detail, detailOk = false, color, mark, instant = false, actions, alert, alertActions }: {
     title: string;
     detail: string;
     /** La précision annonce une réussite (test de connexion). */
@@ -11,6 +11,8 @@
     color?: string;
     /** Icône ou initiale, dans le rond. Absente (file d'attente) : texte seul. */
     mark?: Snippet;
+    /** Page sans bouton « Enregistrer » : le dit, avant les actions. */
+    instant?: boolean;
     actions?: Snippet;
     alert?: { title: string; text: string; tone: "warning" | "danger" } | null;
     alertActions?: Snippet;
@@ -23,6 +25,7 @@
     <h1>{title}</h1>
     <div class={["svh-detail", detailOk && "svh-detail--ok"]} title={detail}>{detail}</div>
   </div>
+  {#if instant}<span class="svh-auto">Enregistré aussitôt</span>{/if}
   {@render actions?.()}
 </div>
 {#if alert}
@@ -45,6 +48,7 @@
     position: absolute; right: -2px; bottom: -2px; box-sizing: border-box; width: 14px; height: 14px;
     border: 3px solid var(--color-layer-1); border-radius: var(--radius-full); background: var(--status-color);
   }
+  .svh-auto { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); }
   .svh-text { flex: 1 1 0; min-width: calc(var(--ctl-h-lg) * 4); }
   h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; color: var(--color-text); }
   .svh-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: calc(var(--fs-xs) * 1.42); font-size: var(--fs-xs); line-height: 1.42; font-variant-numeric: tabular-nums; color: var(--color-subtext); }

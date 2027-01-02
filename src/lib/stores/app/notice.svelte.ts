@@ -34,7 +34,7 @@ export const NOTICE_RESUME_MIN_MS = 2000;
 export type NoticePauseReason = "hover" | "focus" | "window";
 
 let current = $state<Notice | null>(null);
-/** Réglages utilisateur (Paramètres › Notifications › Application), fournis par NoticeBar ; défauts sinon. */
+/** Réglages utilisateur (Paramètres › Notifications et Windows › Messages de l'app), fournis par NoticeBar ; défauts sinon. */
 let readPrefs: () => NoticePrefs = () => DEFAULT_NOTICE_PREFS;
 let seq = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;

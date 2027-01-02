@@ -1,29 +1,33 @@
-<!-- SettingsDetectionWindow.svelte — Paramètres › Détection : état en tête, puis trois onglets (vue d'ensemble, recherches
-     gardées, requêtes) qui occupent toute la fenêtre. Pas de barre d'enregistrement : les interrupteurs s'appliquent tout de
-     suite et la clé s'enregistre par son propre bouton. -->
+<!-- SettingsDetectionWindow.svelte — Paramètres › Détection (TMDB) : état et interrupteur en tête, puis deux onglets (réglages,
+     recherches : gardées ou de cette session). Pas de barre d'enregistrement : les interrupteurs s'appliquent tout de suite et
+     la clé s'enregistre par son propre bouton. -->
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import { ScanSearch } from "@lucide/svelte";
-  import { Button, Tabs } from "#components/base";
-  import WindowBody from "./WindowBody.svelte";
+  import { Button, Segmented } from "#components/base";
   import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
-  import DetectionOverview from "#components/setting/detection/DetectionOverview.svelte";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
+  import ServicePage from "#components/setting/service/ServicePage.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import DetectionSettings from "#components/setting/detection/DetectionSettings.svelte";
   import DetectionRequests from "#components/setting/detection/DetectionRequests.svelte";
   import KeptSearches from "#components/setting/detection/KeptSearches.svelte";
-  import TmdbAttribution from "#components/setting/TmdbAttribution.svelte";
   import { formatAgo } from "#components/setting/bot/botModel";
   import { detectionSettings as d } from "#lib/stores/prefs/detectionSettings.svelte";
   import { detectionHistory } from "#lib/stores/prefs/detectionHistory.svelte";
   import { formatTitle } from "#lib/stores/prefs/detectionHistory";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { DETECTION_TABS, type DetectionTabId } from "#lib/ui/windowTabs";
-  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
 
   const KEY_ID = "detection-tmdb-key";
-  let tab = $state<DetectionTabId>("overview");
-  // Réglage choisi dans la palette, la recherche ou le menu : tous sont dans la vue d'ensemble.
+  let tab = $state<DetectionTabId>("settings");
+  type Shown = "kept" | "session";
+  let shown = $state<Shown>("kept");
+  const SHOWN: { id: Shown; label: string }[] = [{ id: "kept", label: "Gardées" }, { id: "session", label: "Cette session" }];
+  const ON = [{ id: "on", label: "Activée" }, { id: "off", label: "Coupée" }] as const;
+  // Réglage choisi dans la palette, la recherche ou le menu : tous sont dans « Réglages ».
   $effect(() => {
-    if (windows.pendingAnchor?.id === "settings-detection" && windows.pendingAnchor.anchor) untrack(() => (tab = "overview"));
+    if (windows.pendingAnchor?.id === "settings-detection" && windows.pendingAnchor.anchor) untrack(() => (tab = "settings"));
   });
 
   let now = $state(Date.now());
@@ -36,7 +40,7 @@
   const missing = $derived(d.loaded && d.enabled && !d.hasKey);
   const failed = $derived(d.testResult && !d.testResult.ok ? d.testResult.message : null);
   const last = $derived(detectionHistory.entries[0]);
-  const title = $derived(!d.loaded ? "Détection" : d.active ? "La détection est active" : missing ? "La détection attend une clé" : "La détection est désactivée");
+  const title = $derived(!d.loaded ? "Détection" : d.active ? "La détection est active" : missing ? "La détection attend une clé" : "La détection est coupée");
   const detail = $derived(
     !d.loaded ? ""
     : d.testResult?.ok ? d.testResult.message
@@ -44,35 +48,29 @@
     : missing ? "Les types viennent du nom et des pistes" : "Les types viennent du nom et des pistes. Aucune requête ne part.",
   );
   async function typeKey() {
-    tab = "overview";
+    tab = "settings";
     await tick();
     document.getElementById(KEY_ID)?.focus();
   }
 </script>
 
-<WindowBody>
+<ServicePage label="Détection (TMDB)" tabs={DETECTION_TABS} {tab} ontab={(id) => (tab = id)} idPrefix="detection" example={tab === "settings"}>
   {#snippet header()}
-    <ServiceHeader {title} {detail} detailOk={!!d.testResult?.ok} color="var(--color-{d.active ? 'success' : missing ? 'warning' : 'subtext'})"
+    <ServiceHeader instant {title} {detail} detailOk={!!d.testResult?.ok} color="var(--color-{d.active ? 'success' : missing ? 'warning' : 'subtext'})"
       alert={missing && d.keyDraft.trim() === "" ? { title: "Il manque la clé TMDB.", text: "Elle est gratuite, sur themoviedb.org.", tone: "warning" }
         : failed ? { title: "Le test a échoué.", text: failed, tone: "danger" } : null}>
       {#snippet mark()}<ScanSearch class="ico" />{/snippet}
-      {#snippet actions()}<Button variant="secondary" busy={d.testing} disabled={d.keyDraft.trim() === "" && !d.hasKey} onclick={() => d.testConnection()}>Tester la connexion</Button>{/snippet}
+      {#snippet actions()}<Segmented label="Détection" options={ON} value={d.enabled ? "on" : "off"} disabled={!d.loaded || d.saving} onchange={(v) => void d.setEnabled(v === "on")} /><Button variant="secondary" busy={d.testing} disabled={d.keyDraft.trim() === "" && !d.hasKey} onclick={() => d.testConnection()}>Tester la connexion</Button>{/snippet}
       {#snippet alertActions()}<Button variant="secondary" size="sm" onclick={typeKey}>{missing ? "Saisir la clé" : "Changer la clé"}</Button>{/snippet}
     </ServiceHeader>
-    <div class="tabs"><Tabs tabs={DETECTION_TABS} activeId={tab} onChange={(id) => (tab = id as DetectionTabId)} label="Détection" idPrefix="detection" /></div>
   {/snippet}
-  <div class="page" id={panelDomId("detection", tab)} role="tabpanel" aria-labelledby={tabDomId("detection", tab)}>
-    {#if tab === "overview"}<DetectionOverview keyId={KEY_ID} onopen={(id) => (tab = id)} />
-    {:else}<div class="card">{#if tab === "kept"}<KeptSearches />{:else}<DetectionRequests />{/if}</div>{/if}
-    <TmdbAttribution inline />
-  </div>
-</WindowBody>
-
-<style>
-  .tabs { padding: 0 var(--sp-6); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border); }
-  .tabs :global(.tabs) { border-bottom: 0; }
-  .tabs :global(.tab) { height: var(--ctl-h-lg); font-size: var(--fs-body-lg); }
-  /* Les panneaux descendent jusqu'en bas de la fenêtre ; trop petite, la page défile. */
-  .page { box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-6); }
-  .card { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; padding: var(--sp-6) var(--sp-7); background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--r-card); }
-</style>
+  {#if tab === "settings"}<DetectionSettings keyId={KEY_ID} onopen={() => { shown = "kept"; tab = "searches"; }} />
+  {:else}
+    <ServiceGrid cols="stack">
+      <ServicePanel title="Recherches" note={shown === "kept" ? "Gardées sur ce PC. En supprimer une la fera redemander à TMDB" : "Les 100 dernières, effacées à la fermeture de l'app"}>
+        {#snippet actions()}<Segmented label="Recherches affichées" options={SHOWN} value={shown} onchange={(v) => (shown = v)} />{/snippet}
+        {#if shown === "kept"}<KeptSearches />{:else}<DetectionRequests />{/if}
+      </ServicePanel>
+    </ServiceGrid>
+  {/if}
+</ServicePage>

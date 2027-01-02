@@ -287,6 +287,40 @@ function normalizeTitle(t: string): string {
     .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+/** Un film (pas un épisode) : type détecté ou choisi « film », vidéos personnelles exclues. */
+export function isMovieFile(f: AppFile): boolean {
+  if (seriesInfo(f) || isPersonal(f)) return false;
+  const k = fileMediaKind(f);
+  return k === "movie" || k === "animation_movie";
+}
+
+/** Identifiant TMDB d'un film : la détection d'abord, sinon celui écrit dans le nom source (« tmdb-1003596 », « tmdbid=1003596 »). */
+function movieTmdbId(f: AppFile): number | null {
+  const r = f.remote_kind;
+  if (r?.provider === "tmdb" && r.media_type === "movie" && r.provider_id !== null) return r.provider_id;
+  const m = /(?<![a-z0-9])tmdb(?:id)?[-=_ ]?(\d+)/i.exec(f.filename);
+  return m ? Number(m[1]) : null;
+}
+
+const movieName = (f: AppFile) => normalizeTitle(`${(f.cleaned?.title ?? "").trim() || f.output_name} ${(f.cleaned?.year ?? "").trim()}`);
+
+/**
+ * Clé du film de chaque fichier : les versions d'un même film (définition, codec, langue, source) partagent la même.
+ *  - L'identifiant TMDB décide : même identifiant = même film ; deux identifiants = deux films, même à titre égal.
+ *  - Sans identifiant : titre et année. Un tel fichier rejoint le film identifié du même titre et de la même année,
+ *    sauf si plusieurs films identifiés les portent (on ne devine pas).
+ */
+export function movieKeys(files: readonly AppFile[]): Map<string, string> {
+  const movies = files.filter(isMovieFile).map((f) => ({ path: f.path, id: movieTmdbId(f), name: movieName(f) }));
+  const idsOfName = new Map<string, Set<number>>();
+  for (const m of movies) if (m.id !== null) (idsOfName.get(m.name) ?? idsOfName.set(m.name, new Set()).get(m.name)!).add(m.id);
+  return new Map(movies.map((m) => {
+    const ids = idsOfName.get(m.name);
+    const id = m.id ?? (ids?.size === 1 ? [...ids][0] : null);
+    return [m.path, id !== null ? `tmdb-${id}` : m.name || m.path];
+  }));
+}
+
 /** Métadonnées de série d'un fichier : un titre ET un marqueur d'épisode sont nécessaires (un film n'en a pas). */
 export function seriesInfo(f: AppFile): SeriesInfo | null {
   const title = (f.cleaned?.title ?? "").trim();
@@ -303,12 +337,18 @@ export function hasSeriesMeta(files: readonly AppFile[]): boolean {
   return files.some((f) => seriesInfo(f) !== null);
 }
 
+/** Vrai si au moins deux fichiers sont des versions du même film. */
+function hasMovieVersions(files: readonly AppFile[]): boolean {
+  const keys = [...movieKeys(files).values()];
+  return new Set(keys).size < keys.length;
+}
+
 /**
- * Groupement réellement appliqué : « Saison » et « Série » retombent sur « Aucun » tant qu'aucun fichier
- * n'a de métadonnées de série/saison (liste de films, fichiers pas encore analysés…). « Statut » s'applique toujours.
+ * Groupement réellement appliqué : « Saison » et « Série » retombent sur « Aucun » tant qu'aucun fichier n'a de
+ * métadonnées de série/saison et qu'aucun film n'a plusieurs versions (rien à regrouper). « Statut » s'applique toujours.
  */
 export function resolveGroupBy(groupBy: GroupBy, files: readonly AppFile[]): GroupBy {
-  if ((groupBy === "season" || groupBy === "series") && !hasSeriesMeta(files)) return "none";
+  if ((groupBy === "season" || groupBy === "series") && !hasSeriesMeta(files) && !hasMovieVersions(files)) return "none";
   return groupBy;
 }
 
@@ -385,22 +425,22 @@ export function groupFiles(
     }
   }
   // Sans métadonnées de série : chaque FILM est une œuvre, titrée comme une série (« Titre · Film · 2024 »), dans
-  // l'ordre de première apparition ; plusieurs fichiers d'un même film (même titre normalisé) restent ensemble.
+  // l'ordre de première apparition ; les versions d'un même film (`movieKeys`) restent ensemble.
   // Le reste (ni série ni film) va en dernier, dans « Sans série ».
-  const isMovie = (f: AppFile) => { if (isPersonal(f)) return false; const k = fileMediaKind(f); return k === "movie" || k === "animation_movie"; };
+  const keys = movieKeys(files);
   const movies = new Map<string, { title: string; year: string; files: AppFile[] }>();
   const others: AppFile[] = [];
   for (const f of loose) {
-    if (!isMovie(f)) { others.push(f); continue; }
+    const key = keys.get(f.path);
+    if (key === undefined) { others.push(f); continue; }
     const title = (f.cleaned?.title ?? "").trim() || f.output_name;
     const year = (f.cleaned?.year ?? "").trim();
-    const norm = normalizeTitle(`${title} ${year}`) || f.path;
-    const m = movies.get(norm);
-    if (m) m.files.push(f);
-    else movies.set(norm, { title, year, files: [f] });
+    const m = movies.get(key);
+    if (m) { m.files.push(f); m.year ||= year; }
+    else movies.set(key, { title, year, files: [f] });
   }
-  for (const [norm, m] of movies) {
-    groups.push(makeGroup(`${groupBy}:movie:${norm}`, [m.title, dominantKindLabel(m.files), m.year].filter(Boolean), m.files));
+  for (const [key, m] of movies) {
+    groups.push(makeGroup(`${groupBy}:movie:${key}`, [m.title, dominantKindLabel(m.files), m.year].filter(Boolean), m.files));
   }
   const personal = others.filter((f) => isPersonal(f));
   const rest = others.filter((f) => !isPersonal(f));

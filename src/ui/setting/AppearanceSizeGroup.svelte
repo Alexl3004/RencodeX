@@ -1,26 +1,20 @@
 <!-- AppearanceSizeGroup.svelte — Paramètres › Apparence › Taille et textes :
-     zoom, taille du texte, densité, coins, polices ; lignes de la file, grille et page Calendrier. Les libellés sont ceux de
+     aperçu en haut, puis interface (zoom, densité, coins, page Calendrier) et textes (taille, polices). Les libellés sont ceux de
      settingsIndex.ts : la recherche retrouve la ligne par son texte, ne pas les renommer. -->
 <script lang="ts">
-  import { Field, Segmented, Select, Switch } from "#components/base";
+  import { Button, Field, Segmented, Select, Switch } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
-  import GridSizeControls from "#components/fileTable/GridSizeControls.svelte";
   import { calendarPage } from "#lib/stores/app/calendarPage.svelte";
   import ServiceGrid from "./service/ServiceGrid.svelte";
   import ServicePanel from "./service/ServicePanel.svelte";
   import ServiceRow from "./service/ServiceRow.svelte";
-  import { UI_SCALES, RADIUS_RANGE, type Density, type FontScale, type ListLines } from "#lib/stores/appearance/appearanceModel";
+  import { UI_SCALES, RADIUS_RANGE, type Density, type FontScale } from "#lib/stores/appearance/appearanceModel";
 
   const DENSITIES: { id: Density; label: string; hint: string }[] = [
     { id: "compact",     label: "Compact",     hint: "−15 %" },
     { id: "normal",      label: "Normal",      hint: "100 %" },
     { id: "comfortable", label: "Confortable", hint: "+15 %" },
-  ];
-
-  const LIST_LINES: { id: ListLines; label: string }[] = [
-    { id: "two", label: "Deux lignes" },
-    { id: "one", label: "Une ligne" },
   ];
 
   const FONT_SCALES: { id: FontScale; label: string; hint: string }[] = [
@@ -39,16 +33,23 @@
   const MONO_FONTS = ["Cascadia Mono", "Cascadia Code", "Consolas", "JetBrains Mono", "Fira Code", "Source Code Pro", "Courier New", "Lucida Console"];
 </script>
 
+<ServiceGrid cols="stack">
+  <ServicePanel title="Aperçu" note="Suit chaque choix de cette page">
+    <div class="demo" inert>
+      <div class="demo-row">
+        <span class="demo-name">Mon film (2024)<small>2160p, HEVC, 8,2 Go</small></span>
+        <code>C:\Vidéos\Mon film (2024).mkv</code>
+        <Button variant="primary">Encoder</Button>
+      </div>
+    </div>
+  </ServicePanel>
 <ServiceGrid>
   <ServicePanel title="Interface">
-    <ServiceRow label="Taille de l'interface" detail="Zoom de toute l'interface" wrap>
+    <ServiceRow label="Taille de l'interface" detail="Agrandit tout" wrap>
       <Select class="w-48" aria-label="Taille de l'interface" options={fromSegments(UI_SCALES.map((v) => ({ id: v, label: `${v} %` })))}
         value={appearance.uiScale} onchange={(v) => appearance.setUiScale(v)} />
     </ServiceRow>
-    <ServiceRow label="Taille du texte" detail="Les textes seulement : icônes, boutons et marges ne changent pas" wrap>
-      <Select class="w-48" aria-label="Taille du texte" options={fromSegments(FONT_SCALES)} value={appearance.fontScale} onchange={(v) => appearance.setFontScale(v)} />
-    </ServiceRow>
-    <ServiceRow label="Densité" detail="Navigation et lignes de la file" wrap>
+    <ServiceRow label="Densité" detail="Hauteur de la navigation et des lignes" wrap>
       <Segmented label="Densité" options={DENSITIES.map(({ id, label }) => ({ id, label }))} value={appearance.density} onchange={(v) => appearance.setDensity(v)} />
     </ServiceRow>
     <ServiceRow label="Arrondi des coins" detail="{appearance.radius} px, {radiusName}">
@@ -57,6 +58,15 @@
           aria-valuetext="{appearance.radius} px, {radiusName}" oninput={(e) => appearance.setRadius(+(e.currentTarget as HTMLInputElement).value)} />
         <span class="sample" aria-hidden="true"></span>
       </span>
+    </ServiceRow>
+    <ServiceRow label="Page Calendrier" detail="Dans la barre de gauche. Masquée, la recherche l'ouvre toujours" wrap>
+      <Switch checked={calendarPage.shown} onchange={(v) => calendarPage.set(v)} label="Afficher la page Calendrier" />
+    </ServiceRow>
+  </ServicePanel>
+
+  <ServicePanel title="Textes">
+    <ServiceRow label="Taille du texte" detail="Les textes seulement : icônes, boutons et marges ne changent pas" wrap>
+      <Select class="w-48" aria-label="Taille du texte" options={fromSegments(FONT_SCALES)} value={appearance.fontScale} onchange={(v) => appearance.setFontScale(v)} />
     </ServiceRow>
     <ServiceRow label="Police de l'interface" detail="Une police installée sur ce PC. Vide : police par défaut." wrap>
       <span class="font"><Field mono list="ap-fonts-ui" placeholder="Par défaut" spellcheck={false} aria-label="Police de l'interface" value={appearance.fontUi}
@@ -69,20 +79,16 @@
     <datalist id="ap-fonts-ui">{#each UI_FONTS as f}<option value={f}></option>{/each}</datalist>
     <datalist id="ap-fonts-mono">{#each MONO_FONTS as f}<option value={f}></option>{/each}</datalist>
   </ServicePanel>
-
-  <ServicePanel title="Listes et navigation">
-    <ServiceRow label="Lignes de la liste" detail="Une ligne : le nom seul, le reste dans l'infobulle. Deux lignes : nom et détails." wrap>
-      <Segmented label="Lignes de la liste" options={LIST_LINES} value={appearance.listLines} onchange={(v) => appearance.setListLines(v)} />
-    </ServiceRow>
-    <ServiceRow label="Éléments par ligne" detail="File en grille. Taille fixe : tous les éléments ont la taille choisie. Auto : chaque œuvre remplit sa ligne." wrap><GridSizeControls part="cols" size="md" /></ServiceRow>
-    <ServiceRow label="Taille des éléments" detail="File en grille : taille des éléments, ou de leur image avec un nombre par ligne" wrap><GridSizeControls part="scale" /></ServiceRow>
-    <ServiceRow label="Page Calendrier" detail="Les sorties à venir, dans la barre de gauche. Masquée, elle reste accessible par la recherche." wrap>
-      <Switch checked={calendarPage.shown} onchange={(v) => calendarPage.set(v)} label="Afficher la page Calendrier" />
-    </ServiceRow>
-  </ServicePanel>
+</ServiceGrid>
 </ServiceGrid>
 
 <style>
+  /* Une ligne de la file, avec les vrais jetons de densité, d'arrondi et de police. */
+  .demo { display: grid; align-items: center; min-height: calc(var(--ctl-h-lg) * 2); margin-top: var(--sp-4); padding: var(--sp-5) var(--sp-6); background: var(--color-layer-0); border: 1px solid var(--color-border); border-radius: var(--r-card); }
+  .demo-row { display: flex; align-items: center; gap: var(--sp-6); min-height: var(--row-h, 44px); padding: 0 var(--sp-6); background: var(--color-layer-2); border: 1px solid var(--color-border2); border-radius: var(--radius-md); }
+  .demo-name { flex: 1 1 0; min-width: 0; font-size: var(--fs-body-lg); line-height: 1.42; color: var(--color-text); }
+  .demo-name small { display: block; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .demo code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
   .slider { flex: none; display: flex; align-items: center; gap: var(--sp-5); width: calc(var(--ctl-h-lg) * 5); }
   .slider input { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent-fill); }
   .sample { flex: none; width: var(--ctl-h-sm); height: var(--ctl-h-sm); background: var(--color-accent-fill); border-radius: var(--radius-md); }
