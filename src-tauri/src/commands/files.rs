@@ -489,7 +489,7 @@ pub fn reset_subtitle_extraction() {
 /// `-ss` avant `-i` : ffmpeg part de l'image clé précédente puis décode jusqu'au temps demandé (recherche exacte, active
 /// par défaut), donc deux fichiers interrogés au même temps donnent la même image.
 fn thumbnail_args(ts: &str, path: &str, out: &str, full: bool) -> Vec<String> {
-    let mut a: Vec<String> = vec!["-ss".into(), ts.into(), "-i".into(), path.into(), "-frames:v".into(), "1".into()];
+    let mut a: Vec<String> = vec!["-threads".into(), STILL_THREADS.into(), "-ss".into(), ts.into(), "-i".into(), path.into(), "-frames:v".into(), "1".into()];
     if full {
         a.extend(["-pix_fmt".into(), "rgb24".into()]);
     } else {
@@ -519,7 +519,7 @@ fn timestamp_secs(ts: &str) -> Option<f64> {
 fn transport_still_args(at: f64, path: &str, out: &str) -> Vec<String> {
     let start = format!("{:.6}", at - 5.0);
     let pick = format!("select=gte(t\\,{at:.6})");
-    ["-copyts", "-seek_timestamp", "1", "-ss", &start, "-i", path, "-frames:v", "1", "-vf", &pick, "-pix_fmt", "rgb24", "-y", out]
+    ["-threads", STILL_THREADS, "-copyts", "-seek_timestamp", "1", "-ss", &start, "-i", path, "-frames:v", "1", "-vf", &pick, "-pix_fmt", "rgb24", "-y", out]
         .map(String::from)
         .to_vec()
 }
@@ -536,6 +536,14 @@ async fn paired_still_args(ts: &str, path: &str, played: &str, out: &str) -> Opt
     args.extend(thumbnail_args(&format!("{at:.6}"), path, out, true));
     Some(args)
 }
+
+/// Fils de décodage d'une image fixe. Par défaut FFmpeg en ouvre un par cœur, chacun avec ses images décodées : ~700 Mo
+/// en 4K 10 bits pour une seule vignette.
+const STILL_THREADS: &str = "2";
+/// Images fixes calculées en même temps dans toute l'app ; les suivantes attendent leur tour.
+static STILL_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+/// Au-delà, l'image est abandonnée et son FFmpeg arrêté (disque saturé, fichier abîmé).
+const STILL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Génère une image fixe depuis un fichier vidéo via ffmpeg.
 /// Retourne le contenu encodé en base64 (vignette JPEG), ou une URI `data:image/png;base64,…` en mode `full`.
@@ -563,20 +571,23 @@ pub async fn generate_thumbnail(path: String, timestamp: Option<String>, full: O
     let tmp_path = std::env::temp_dir().join(format!("renc_thumb_{:x}.{}", hash, ext));
     let out = tmp_path.to_str().ok_or("Chemin temporaire invalide")?;
 
+    let _slot = STILL_SLOTS.acquire().await.map_err(|e| e.to_string())?;
     let mut cmd = tokio::process::Command::new(&cfg.ffmpeg_path);
     let paired = match played.as_deref().filter(|_| full) {
         Some(played) => paired_still_args(&ts, &path, played, out).await,
         None => None,
     };
     cmd.args(paired.unwrap_or_else(|| thumbnail_args(&ts, &path, out, full)));
-    // Windows : pas de fenêtre console
+    cmd.stdin(std::process::Stdio::null()).kill_on_drop(true);
+    // Windows : pas de fenêtre console, priorité sous la normale (une image ne doit gêner ni l'encodage ni le PC).
     #[cfg(target_os = "windows")]
-    cmd.creation_flags(0x08000000);
+    cmd.creation_flags(0x08000000 | 0x4000);
 
-    let output = cmd
-        .output()
-        .await
-        .map_err(|e| format!("ffmpeg introuvable : {}", e))?;
+    let Ok(output) = tokio::time::timeout(STILL_TIMEOUT, cmd.output()).await else {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err("Image trop longue à calculer.".into());
+    };
+    let output = output.map_err(|e| format!("ffmpeg introuvable : {}", e))?;
 
     if !output.status.success() {
         // Nettoyage fichier partiel
@@ -949,7 +960,7 @@ mod thumbnail_args_tests {
     #[test]
     fn flux_ts_part_plus_tot_et_choisit_l_image() {
         let a = transport_still_args(12.5, "in.ts", "out.png");
-        assert_eq!(a[..7], ["-copyts", "-seek_timestamp", "1", "-ss", "7.500000", "-i", "in.ts"]);
+        assert_eq!(a[..9], ["-threads", "2", "-copyts", "-seek_timestamp", "1", "-ss", "7.500000", "-i", "in.ts"]);
         assert!(a.contains(&"select=gte(t\\,12.500000)".to_string()));
     }
 
@@ -969,13 +980,13 @@ mod thumbnail_args_tests {
     #[test]
     fn vignette_reste_un_jpeg_480() {
         let a = thumbnail_args("00:00:30", "in.mkv", "out.jpg", false);
-        assert_eq!(a, ["-ss", "00:00:30", "-i", "in.mkv", "-frames:v", "1", "-vf", "scale=480:-1", "-q:v", "3", "-y", "out.jpg"]);
+        assert_eq!(a, ["-threads", "2", "-ss", "00:00:30", "-i", "in.mkv", "-frames:v", "1", "-vf", "scale=480:-1", "-q:v", "3", "-y", "out.jpg"]);
     }
 
     #[test]
     fn pleine_definition_sans_mise_a_l_echelle() {
         let a = thumbnail_args("00:00:03.320", "in.mkv", "out.png", true);
-        assert_eq!(a, ["-ss", "00:00:03.320", "-i", "in.mkv", "-frames:v", "1", "-pix_fmt", "rgb24", "-y", "out.png"]);
+        assert_eq!(a, ["-threads", "2", "-ss", "00:00:03.320", "-i", "in.mkv", "-frames:v", "1", "-pix_fmt", "rgb24", "-y", "out.png"]);
         assert!(!a.iter().any(|x| x.starts_with("scale")));
     }
 }
